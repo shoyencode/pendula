@@ -1,24 +1,24 @@
-# 3C — Construction locale du pilote ELF Linux
+# 3C — Local build of the Linux ELF pilot
 
-Commande privée, hors CLI et hors [paquets de sources `full` et `reader`](DISTRIBUTION.md).
-Elle prend une seule source `.pdl` et une seule racine. Le contrat
-[3A](NATIVE-LINUX.md) définit l'admission et le lanceur ; la construction
-ne recopie ni le frontal ni le filtre. Les seules racines que l'émetteur
-sélectionne sont `Demo::maximum`, `Precise::successor` et
+Private command, outside the CLI and outside the [source packages `full` and `reader`](DISTRIBUTION.md).
+It takes a single `.pdl` source and a single root. The
+[3A](NATIVE-LINUX.md) contract defines the admission and the launcher; the build
+copies neither the front end nor the filter. The only roots that the emitter
+selects are `Demo::maximum`, `Precise::successor` and
 `Precise::incrementOrKeep`.
 
-## Utiliser la chaîne locale
+## Use the local toolchain
 
-Depuis la racine d'une copie Git Linux de confiance, utiliser Git, Python
-3.11 ou ultérieur, la distribution locale Lean 4.37.1 (avec Lake), GCC et
-binutils (`ld.bfd`, `readelf`) déjà disponibles. Ne pas employer un lanceur
-qui téléchargerait Lean. Sous WSL 2, garder les sources et les sorties
-sur le système de fichiers Linux, sans réutiliser les objets Lake Windows.
+From the root of a trusted Linux Git copy, use Git, Python
+3.11 or later, the local Lean 4.37.1 distribution (with Lake), GCC and
+binutils (`ld.bfd`, `readelf`) already available. Do not use a launcher
+that would download Lean. Under WSL 2, keep the sources and the outputs
+on the Linux file system, without reusing the Windows Lake objects.
 
 ```sh
 export PATH="$HOME/.pendula-tools/lean-4.37.1-linux/bin:$PATH"
 lake --no-cache --rehash build +Pendula.Eval
-# Continuer seulement si Lake a réussi.
+# Continue only if Lake succeeded.
 delivery=$(mktemp -d -p "$HOME" pendula-3c.XXXXXXXX)
 python3 tools/build-pilot-linux.py --entry Demo::maximum \
   --source examples/Demo.pdl --out "$delivery/maximum"
@@ -28,63 +28,63 @@ python3 tools/build-pilot-linux.py --entry Precise::incrementOrKeep \
   --source examples-precise/Precise.pdl --out "$delivery/keep"
 ```
 
-Le parent de `--out` doit exister hors de toute copie Git, et `--out`
-ne doit pas exister, même vide. Le dossier neuf est créé en mode `0700`
-(éventuellement plus restrictif selon l'`umask`) ; une seconde tentative
-ne le réutilise pas. Fixer la révision Git, les sources et l'environnement
-avant de lancer la construction. Le SHA de `HEAD` n'identifie pas à lui
-seul une copie modifiée : consulter aussi `git-status.stdout` et
-l'empreinte du `.pdl`. Le chemin `--source` est transmis tel quel à
-l'émetteur, donc il peut se retrouver dans les diagnostics incorporés.
+The parent of `--out` must exist outside any Git copy, and `--out`
+must not exist, even empty. The new folder is created in mode `0700`
+(possibly more restrictive according to the `umask`); a second attempt
+does not reuse it. Fix the Git revision, the sources and the environment
+before starting the build. The SHA of `HEAD` does not by itself identify
+a modified copy: also consult `git-status.stdout` and
+the hash of the `.pdl`. The `--source` path is passed as such to the
+emitter, so it may end up in the embedded diagnostics.
 
-## Lire le dossier privé
+## Read the private folder
 
-1. `build.json` (`formatVersion: 1`) consigne l'hôte, `HEAD`, la racine,
-   le chemin et le SHA-256 de la source, et les SHA-256 du C, de l'objet
-   et de l'image présents. Une seconde lecture de la source après une
-   construction réussie détecte un changement visible de ses octets ;
-   elle ne constitue pas un instantané atomique.
-2. `commands.jsonl` relie chaque phase à son répertoire courant, ses
-   arguments, le chemin d'outil sélectionné par `PATH`, son statut
-   (ou `null` en cas de non-lancement ou délai) et ses flux bruts.
-   Les journaux de version couvrent Git (révision et état de la copie),
-   Lake, Lean, GCC, le `ld.bfd` indiqué par GCC et `readelf` ; la version
-   de Python est dans `build.json`. Le délai de 120 s est par commande,
-   pas un changement du budget K/2.
-3. L'émission, GCC C11 en objet (`-O0 -g -Wall -Wextra -Werror
-   -pedantic`) et la liaison GCC avec `-fuse-ld=bfd` sont des commandes
-   distinctes. Les rapports `pilot.o-readelf.stdout` et
-   `pilot.elf-readelf.stdout` conservent les en-têtes, segments, sections
-   dynamiques, symboles et relocalisations disponibles. L'objet doit être
-   `REL`, l'image `DYN` ou `EXEC` avec l'interpréteur déclaré
-   `/lib64/ld-linux-x86-64.so.2`, tous deux ELF64 x86-64. Les entrées
-   `NEEDED` et les chemins dynamiques, s'ils existent, sont déclaratifs ;
-   aucune dépendance chargée n'est observée.
+1. `build.json` (`formatVersion: 1`) records the host, `HEAD`, the root,
+   the path and the SHA-256 of the source, and the SHA-256 of the C, the object
+   and the image present. A second read of the source after a
+   successful build detects a visible change of its bytes;
+   it does not constitute an atomic snapshot.
+2. `commands.jsonl` links each phase to its current directory, its
+   arguments, the path of the tool selected by `PATH`, its status
+   (or `null` in case of non-launch or timeout) and its raw streams.
+   The version logs cover Git (revision and state of the copy),
+   Lake, Lean, GCC, the `ld.bfd` indicated by GCC and `readelf`; the Python
+   version is in `build.json`. The 120 s timeout is per command,
+   not a change of the K/2 budget.
+3. Emission, GCC C11 into an object (`-O0 -g -Wall -Wextra -Werror
+   -pedantic`) and GCC linking with `-fuse-ld=bfd` are distinct
+   commands. The reports `pilot.o-readelf.stdout` and
+   `pilot.elf-readelf.stdout` keep the headers, segments, dynamic
+   sections, symbols and relocations available. The object must be
+   `REL`, the image `DYN` or `EXEC` with the declared interpreter
+   `/lib64/ld-linux-x86-64.so.2`, both ELF64 x86-64. The
+   `NEEDED` entries and the dynamic paths, if they exist, are declarative;
+   no loaded dependency is observed.
 
-Consommer une image seulement si la commande retourne **0** et le
-rapport complet indique `status: "built"` ; stdout donne alors
-le chemin de `pilot.elf`. En cas de refus, la commande retourne **1**,
-ne publie pas de chemin sur stdout et indique la phase sur stderr.
-`build.json`, s'il a pu être écrit, indique `status: "refused"` et la
-phase de l'échec. `pilot-emit.stderr` conserve le diagnostic original,
-avec site, propriétaire et clause si l'émetteur les fournit. Un refus
-d'émission ne produit ni C, ni objet, ni ELF ; un échec ultérieur peut
-laisser des fichiers intermédiaires (y compris une image non validée),
-conservés comme pièces et non comme résultats. Un rapport manquant,
-incomplet ou interrompu ne vaut pas succès.
+Consume an image only if the command returns **0** and the
+full report states `status: "built"`; stdout then gives
+the path of `pilot.elf`. In case of refusal, the command returns **1**,
+publishes no path on stdout and states the phase on stderr.
+`build.json`, if it could be written, states `status: "refused"` and the
+phase of the failure. `pilot-emit.stderr` keeps the original diagnostic,
+with site, owner and clause if the emitter supplies them. A refusal
+of emission produces neither C, nor object, nor ELF; a later failure may
+leave intermediate files (including a non-validated image),
+kept as pieces and not as results. A missing,
+incomplete or interrupted report does not count as success.
 
-Le dossier n'embarque ni outils ni bibliothèques. La commande ne lance
-pas l'ELF, ne qualifie pas sa redistribution et ne prouve ni équivalence
-K/2–ELF, ni reproductibilité octet pour octet, ni identité des objets
-chargés. Les chemins et l'environnement influencent les pièces. Les
-preuves [K/2](PROOF.md) et les contrôles de référence restent séparés.
-Le seul environnement éprouvé ici est Ubuntu x86-64 sous WSL 2 ; aucun
-verdict 3D ou J3 n'en découle.
+The folder embeds neither tools nor libraries. The command does not launch
+the ELF, does not qualify its redistribution and proves neither K/2–ELF
+equivalence, nor byte-for-byte reproducibility, nor the identity of the loaded
+objects. Paths and environment influence the pieces. The
+[K/2](PROOF.md) proofs and the reference checks remain separate.
+The only environment exercised here is Ubuntu x86-64 under WSL 2; no
+3D or J3 verdict follows from it.
 
-## Rejouer les contrôles 3C
+## Replay the 3C checks
 
-Dans une copie propre, après la même construction Lake, avec trois
-destinations neuves dans un parent privé extérieur au dépôt :
+In a clean copy, after the same Lake build, with three
+new destinations in a private parent outside the repository:
 
 ```sh
 python3 -B tools/test-build-pilot-linux.py "$delivery/build-tests"
@@ -92,8 +92,8 @@ python3 -B tools/test-pilot-maximum.py "$delivery/pilot"
 python3 -B tools/test-pilot-observation.py "$delivery/observation"
 ```
 
-Le premier contrôle confronte les trois images de la commande aux
-attendus littéraux et à l'oracle `UnitK.run`, puis vérifie le refus hors
-fragment, un unique échec de compilation GCC sur un en-tête absent et
-les refus de destination. Les deux autres conservent les corpus de
-31 attendus et 29 essais de collecte V6, sans changer leurs oracles.
+The first check confronts the three images of the command with the
+literal expected values and with the `UnitK.run` oracle, then checks the refusal outside the
+fragment, a single GCC compilation failure on an absent header and
+the destination refusals. The other two keep the corpora of
+31 expected values and 29 V6 collection trials, without changing their oracles.
