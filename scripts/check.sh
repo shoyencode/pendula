@@ -13,3 +13,4 @@ lake="${XDG_CACHE_HOME:-$HOME/.cache}/pendula-lean/$(sed -n 's/^sha256=//p' scri
 # The findings of K/2's counter-review that are settled.
 "$lake" env lean -DwarningAsError=true TestPilotCallLimit.lean
 "$lake" env lean -DwarningAsError=true TestPilotReport.lean
+"$lake" env lean -DwarningAsError=true TestPilotComparisonVerdict.lean
