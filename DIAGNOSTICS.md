@@ -169,7 +169,7 @@ servers themselves are outside the batch.
 | P1201–P1204 | Open obligation or limit, replay disagreement, invalid certificate, toolchain not found. |
 | P1301–P1303 | Stale subject, divergent package or unavailable approval. |
 | P1401–P1402 | Invalid file selection or arguments. |
-| P1501–P1506 | Typing, declarations, resolution, patterns, missing source or module. |
+| P1501–P1506 | Typing, declarations, resolution, error reasons, missing source or module. |
 | P1601–P1607 | Unknown type, empty record, duplicate, absent or unknown field, invalid projection or schema too large. |
 | P1900 | Technical error without a more specific diagnostic. |
 | P2001–P2006 | Reduced domain, weakened guarantee, interface change, incomplete prerequisites, reverse difference or behavior change. |
@@ -240,7 +240,7 @@ of contract (`CONTRACT_BREAKING` or `CONTRACT_CHANGED`) is distinct from an
 allowed variation of body (`DIFFERENT_ALLOWED`) or an excluded one
 (`DIFFERENT_EXCLUDED`). The other cases are reported separately: incomparable
 signature, refuted prerequisite, `COMPILE_ERROR`, `PROOF_NOT_FOUND` or `LIMIT`.
-A limit or a construction error is never a proof of difference.
+A limit or a build error is never a proof of difference.
 A comparison in progress can distinguish `ELIMINATION_LIMIT` (budget of the
 bound computation) from `NO_DERIVATION` (no justification). Replay alone
 does not run the search again: faced with an open goal, it reports the limits
