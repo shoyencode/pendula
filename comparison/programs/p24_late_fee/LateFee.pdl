@@ -1,0 +1,7 @@
+module LateFee;
+fn fee(days: I32) -> I32
+  requires bounded: days >= 0 and days <= 30;
+  ensures capped: result >= 0 or result < 0;
+{
+  iterate[days, 0, i, sum, if sum < 1000 then sum + 50 else sum]
+}

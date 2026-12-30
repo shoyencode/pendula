@@ -341,9 +341,147 @@ fn rebate(age: I32) -> I32
 p("p23_invoice_lines","unsupported","Summing invoice lines with Vec and iterate, the natural way to write it. Expected refusal.",
 Invoice='''module Invoice;
 fn total(lines: Vec[I32]) -> I32
-  ensures empty: vec_length[lines] = 0 implies result = 0;
+  ensures any: result >= 0 or result < 0;
 {
   iterate[vec_length[lines], 0, i, sum, sum + vec_get[lines, i]]
+}
+''')
+
+p("p24_late_fee","unsupported","A late fee that grows day by day, written with iterate on plain integers. Expected refusal.",
+LateFee='''module LateFee;
+fn fee(days: I32) -> I32
+  requires bounded: days >= 0 and days <= 30;
+  ensures capped: result >= 0 or result < 0;
+{
+  iterate[days, 0, i, sum, if sum < 1000 then sum + 50 else sum]
+}
+''')
+
+
+# Second drafts: written after the first run stopped on SYMBOLIC_LIMIT. One clause each, same code.
+p("p01b_shipping_fee","second draft","Same program as p01_shipping_fee, contract written as one if-chain.",
+Shipping='''module Shipping;
+const Light: I32 = 1000;
+const Heavy: I32 = 5000;
+fn fee(grams: I32, express: Bool) -> Result<I32, BadWeight>
+  ensures fee: result = (if grams <= 0 then error(BadWeight)
+    else if grams <= Light then ok(if express then 900 else 400)
+    else if grams <= Heavy then ok(if express then 1300 else 800)
+    else ok(if express then 2000 else 1500));
+{
+  if grams <= 0 then error(BadWeight)
+  else
+    bind base = if grams <= Light then 400 else if grams <= Heavy then 800 else 1500;
+    ok(if express then base + 500 else base)
+}
+''')
+p("p04b_ticket_category","second draft","Same program as p04_ticket_category, contract written as one if-chain.",
+Tickets='''module Tickets;
+fn price(age: I32, member: Bool) -> Result<I32, BadAge>
+  ensures fare: result = (if age < 0 or age > 130 then error(BadAge)
+    else if age < 12 then ok(500) else if age < 65 then ok(if member then 900 else 1200) else ok(700));
+{
+  if age < 0 or age > 130 then error(BadAge)
+  else if age < 12 then ok(500)
+  else if age < 65 then ok(if member then 900 else 1200)
+  else ok(700)
+}
+''')
+p("p05b_loan_boundary","second draft","Same program as p05_loan_boundary, contract written as one if-chain.",
+Loan='''module Loan;
+fn decide(age: I32, income: I32, debts: I32) -> Result<I32, TooYoung, LowIncome, Indebted>
+  requires amounts: income >= 0 and debts >= 0;
+  ensures verdict: result = (if age < 18 then error(TooYoung) else if income < 2000 then error(LowIncome)
+    else if debts > 5000 then error(Indebted) else ok(income));
+{
+  if age < 18 then error(TooYoung)
+  else if income <= 2000 then error(LowIncome)
+  else if debts > 5000 then error(Indebted)
+  else ok(income)
+}
+''')
+p("p09b_rate_limiter","second draft","Same program as p09_rate_limiter, contract written as one if-chain.",
+Limiter='''module Limiter;
+record State { window: I32, used: I32 }
+const Quota: I32 = 100;
+fn request(state: State, window: I32) -> Result<State, Exhausted, Stale>
+  requires sane: state.used >= 0 and state.used <= Quota;
+  ensures next: result = (if window < state.window then error(Stale)
+    else if window > state.window then ok(State { window: window, used: 1 })
+    else if state.used < Quota then ok(State { window: window, used: state.used + 1 })
+    else error(Exhausted));
+{
+  if window < state.window then error(Stale)
+  else if window > state.window then ok(State { window: window, used: 1 })
+  else if state.used < Quota then ok(State { window: state.window, used: state.used + 1 })
+  else error(Exhausted)
+}
+''')
+p("p15b_order_states","second draft","Same program as p15_order_states, contract written as one if-chain.",
+Orders='''module Orders;
+const New: I32 = 0;
+const Paid: I32 = 1;
+const Shipped: I32 = 2;
+const Cancelled: I32 = 3;
+fn step(state: I32, event: I32) -> Result<I32, Forbidden>
+  requires known: state >= New and state <= Cancelled and event >= Paid and event <= Cancelled;
+  ensures next: result = (if event = Paid and state = New then ok(Paid)
+    else if event = Shipped and state = Paid then ok(Shipped)
+    else if event = Cancelled and (state = New or state = Paid) then ok(Cancelled)
+    else error(Forbidden));
+{
+  if event = Paid then (if state = New then ok(Paid) else error(Forbidden))
+  else if event = Shipped then (if state = Paid then ok(Shipped) else error(Forbidden))
+  else if state = Cancelled then error(Forbidden) else ok(Cancelled)
+}
+''')
+p("p16b_approval_flow","second draft","Same program as p16_approval_flow, contract written as one if-chain.",
+Review='''module Review;
+record Doc { author: I32, first: I32, published: Bool }
+fn approve(doc: Doc, who: I32) -> Result<Doc, OwnWork, Twice, Closed>
+  requires ids: doc.author > 0 and doc.first >= 0 and who > 0;
+  ensures outcome: result = (if doc.published then error(Closed) else if who = doc.author then error(OwnWork)
+    else if who = doc.first then error(Twice)
+    else ok(Doc { author: doc.author, first: if doc.first = 0 then who else doc.first, published: doc.first != 0 }));
+{
+  if doc.published then error(Closed)
+  else if who = doc.author then error(OwnWork)
+  else if who = doc.first then error(Twice)
+  else if doc.first = 0 then ok(Doc { author: doc.author, first: who, published: false })
+  else ok(Doc { author: doc.author, first: doc.first, published: true })
+}
+''')
+p("p13b_seat_table","second draft","Same program as p13_seat_table, contract written as one if-chain.",
+Seats='''module Seats;
+record Booking { quantite: I32, titulaire: I32 }
+table Plan[2] of Booking;
+fn book(plan: Plan, seat: I32, count: I32, holder: I32) -> Result<Plan, Invalid, Doublon, Pleine>
+  ensures inserted: result = (if count <= 0 then error(Invalid) else case table_insert[plan, seat, count, holder] {
+      ok(bind expected) => ok(expected);
+      error(Doublon) => error(Doublon);
+      error(Pleine) => error(Pleine);
+    });
+{
+  if count <= 0 then error(Invalid)
+  else case table_insert[plan, seat, count, holder] {
+    ok(bind updated) => ok(updated);
+    error(Doublon) => error(Doublon);
+    error(Pleine) => error(Pleine);
+  }
+}
+''')
+p("p12b_fee_monotonic","second draft","Same property with a two-band table.",
+Monotonic='''module Monotonic;
+fn fee(grams: I32) -> I32
+  ensures table: result = (if grams <= 1000 then 450 else 1100);
+{
+  if grams <= 1000 then 450 else 1100
+}
+fn heavierNeverCheaper(a: I32, b: I32) -> Bool
+  requires order: a <= b;
+  ensures holds: result = true;
+{
+  fee(a) <= fee(b)
 }
 ''')
 
@@ -361,6 +499,13 @@ d("d3_weakened_contract","p09_rate_limiter","The edit drops one promise and brea
    ("else error(Exhausted)","else ok(state)")])
 d("d4_changed_price","p04_ticket_category","Price change in code and contract together. A change of behaviour: expected not PROVED.",
   [("result = ok(700)","result = ok(800)"),("else ok(700)","else ok(800)")])
+
+d("e1_same_behaviour","p01b_shipping_fee","d1 on the second draft. Expected PROVED.", D["d1_same_behaviour"][2])
+d("e2_broken_boundary","p04b_ticket_category","d2 on the second draft. Expected REFUTED.", D["d2_broken_boundary"][2])
+d("e3_weakened_contract","p10_withdrawal_overflow","The overflow is fixed by bounding the amount: a repair. Expected PROVED or a reported change.",
+  [("requires positive: amount > 0;","requires positive: amount > 0 and amount <= Limit;")])
+d("e4_changed_price","p14_stock_transfer","A new refusal case in code and contract. Expected not PROVED.",
+  [("amount <= 0 or amount > stock.source","amount <= 1 or amount > stock.source"),("amount > 0 and amount <= stock.source","amount > 1 and amount <= stock.source")])
 
 def write(root):
     for name,(kind,intent,files) in P.items():

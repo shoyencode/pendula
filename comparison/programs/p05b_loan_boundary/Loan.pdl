@@ -1,0 +1,11 @@
+module Loan;
+fn decide(age: I32, income: I32, debts: I32) -> Result<I32, TooYoung, LowIncome, Indebted>
+  requires amounts: income >= 0 and debts >= 0;
+  ensures verdict: result = (if age < 18 then error(TooYoung) else if income < 2000 then error(LowIncome)
+    else if debts > 5000 then error(Indebted) else ok(income));
+{
+  if age < 18 then error(TooYoung)
+  else if income <= 2000 then error(LowIncome)
+  else if debts > 5000 then error(Indebted)
+  else ok(income)
+}

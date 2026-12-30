@@ -1,0 +1,16 @@
+module Orders;
+const New: I32 = 0;
+const Paid: I32 = 1;
+const Shipped: I32 = 2;
+const Cancelled: I32 = 3;
+fn step(state: I32, event: I32) -> Result<I32, Forbidden>
+  requires known: state >= New and state <= Cancelled and event >= Paid and event <= Cancelled;
+  ensures next: result = (if event = Paid and state = New then ok(Paid)
+    else if event = Shipped and state = Paid then ok(Shipped)
+    else if event = Cancelled and (state = New or state = Paid) then ok(Cancelled)
+    else error(Forbidden));
+{
+  if event = Paid then (if state = New then ok(Paid) else error(Forbidden))
+  else if event = Shipped then (if state = Paid then ok(Shipped) else error(Forbidden))
+  else if state = Cancelled then error(Forbidden) else ok(Cancelled)
+}

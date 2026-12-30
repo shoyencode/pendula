@@ -1,0 +1,3618 @@
+[
+ {
+  "case": "p01_shipping_fee",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.304,
+    "mib": 715,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.042,
+    "mib": 66,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.395,
+    "mib": 728,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.038,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p02_loyalty_discount",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.62,
+    "mib": 1671,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.706,
+    "mib": 494,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.043,
+    "mib": 766,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.129,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.542,
+  "prove_mib": 464,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p03_coupon_floor",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.049,
+    "mib": 1638,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.229,
+    "mib": 443,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.454,
+    "mib": 763,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.137,
+    "mib": 68,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.24,
+  "prove_mib": 442,
+  "prove_message": "At least one requirement failed.\nerror[P1102] The returned result violates the indicated guarantee. (POSTCONDITION)\n  Coupons.pdl:5:11\n  |   ensures amount:\n  |           ^^^^^^\n  Coupons::payable : amount\n  Observed result : -1\n  Input : (price=0, first=1, second=0)\n  Allowed results : 0\n  Next: Replay this input and correct the branch without weakening the contract.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p04_ticket_category",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.284,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.361,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.055,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 64,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p05_loan_boundary",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.284,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 66,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.37,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.056,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p06_opening_hours",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.397,
+    "mib": 1700,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.55,
+    "mib": 505,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.773,
+    "mib": 761,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.164,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.565,
+  "prove_mib": 504,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p07_meeting_overlap",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.098,
+    "mib": 1645,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.26,
+    "mib": 453,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 2.043,
+    "mib": 763,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.18,
+    "mib": 67,
+    "answer": "REFUTED P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.263,
+  "prove_mib": 452,
+  "prove_message": "At least one requirement failed.\nerror[P1102] The returned result violates the indicated guarantee. (POSTCONDITION)\n  Slots.pdl:5:11\n  |   ensures halfOpen: result = (a.start < b.end and b.start < a.end);\n  |           ^^^^^^^^\n  Slots::overlaps : halfOpen\n  Observed result : true\n  Input : (a=Slots::Slot{start:0,end:1}, b=Slots::Slot{start:-1,end:0})\n  Allowed results : false\n  Next: Replay this input and correct the branch without weakening the contract.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p08_shift_duration",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.075,
+    "mib": 1638,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.267,
+    "mib": 440,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.663,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.075,
+    "mib": 69,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.26,
+  "prove_mib": 441,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p09_rate_limiter",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.289,
+    "mib": 751,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.036,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.375,
+    "mib": 761,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.058,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p10_withdrawal_overflow",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.103,
+    "mib": 1646,
+    "answer": "REFUTED P1103 OVERFLOW",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.26,
+    "mib": 457,
+    "answer": "REFUTED P1103 OVERFLOW",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 0.975,
+    "mib": 764,
+    "answer": "REFUTED P1103 OVERFLOW",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.1,
+    "mib": 67,
+    "answer": "REFUTED P1103 OVERFLOW",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.261,
+  "prove_mib": 456,
+  "prove_message": "At least one requirement failed.\nerror[P1103] This intermediate computation exceeds the I32 range. (OVERFLOW)\n  Bank.pdl:10:22\n  |   bind total = spent + amount;\n  |                      ^\n  Bank::withdraw\n  Input : (spent=50000, amount=2147433648)\n  Allowed results : error(Refused)\n  50000 + 2147433648\n  Next: Handle the boundary before computing. A final result in range is not sufficient.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p11_bounds_only",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.026,
+    "mib": 1627,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.196,
+    "mib": 433,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 0.538,
+    "mib": 764,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.07,
+    "mib": 70,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.202,
+  "prove_mib": 432,
+  "prove_message": "At least one requirement failed.\nerror[P1001] The contract allows several results for the same input. (NON_UNIQUE)\n  Clamp.pdl:3:11\n  |   ensures within: result >= 16 and result <= 24;\n  |           ^^^^^^\n  Clamp::setpoint : within\n  Input : (wanted=0)\n  Allowed results : 17, 16\n  Next: Specify the expected result for each case, including boundary values.\n  The implementation satisfies the clauses. They do not specify a unique result.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p12_fee_monotonic",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.281,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 66,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.369,
+    "mib": 762,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.06,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p13_seat_table",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.281,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.36,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.055,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.034,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p14_stock_transfer",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.342,
+    "mib": 1682,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.468,
+    "mib": 491,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.055,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.107,
+    "mib": 65,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.478,
+  "prove_mib": 491,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p15_order_states",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.288,
+    "mib": 745,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.036,
+    "mib": 62,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.361,
+    "mib": 757,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.055,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 64,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p16_approval_flow",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.279,
+    "mib": 745,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.036,
+    "mib": 64,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.359,
+    "mib": 755,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.055,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.034,
+  "prove_mib": 66,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p17_never_odd",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.054,
+    "mib": 1631,
+    "answer": "INDETERMINATE P1201 OPEN NO_DERIVATION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.205,
+    "mib": 437,
+    "answer": "INDETERMINATE P1201 OPEN NO_DERIVATION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.479,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN NO_DERIVATION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.066,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 OPEN NO_DERIVATION",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.208,
+  "prove_mib": 438,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Instalments.pdl:2:4\n  | fn total(half: I32) -> I32\n  |    ^^^^^\n  Instalments::total\n  execution : No derivation is available. (NO_DERIVATION)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p18_account_checks",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.382,
+    "mib": 1703,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.517,
+    "mib": 507,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 1.307,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.127,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.541,
+  "prove_mib": 511,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Checks.pdl:3:11\n  |   ensures all: result = (a and b and c and d and e and f and g and h and i and j);\n  |           ^^^\n  Checks::accept : all\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p19_cart_extras",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.276,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.036,
+    "mib": 62,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.363,
+    "mib": 762,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.056,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.036,
+  "prove_mib": 63,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "p20_missing_guard",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.149,
+    "mib": 1636,
+    "answer": "REFUTED P1101 PRECONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.288,
+    "mib": 439,
+    "answer": "REFUTED P1101 PRECONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 0.708,
+    "mib": 764,
+    "answer": "REFUTED P1101 PRECONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.085,
+    "mib": 69,
+    "answer": "REFUTED P1101 PRECONDITION",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.293,
+  "prove_mib": 436,
+  "prove_message": "At least one requirement failed.\nerror[P1101] This call violates the callee's precondition. (PRECONDITION)\n  Basket.pdl:7:3\n  |   Catalog::lineFee(quantity)\n  |   ^^^^^^^\n  Basket::fee -> Catalog::lineFee : positive\n  Clause : Catalog.pdl:3:12\n  Input : (quantity=0)\n  Allowed results : 250\n  Next: Check the arguments at the call site and handle the out-of-domain case.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p21_clashing_rules",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.134,
+    "mib": 1646,
+    "answer": "REFUTED P1003 CONTRADICTORY_POST P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.275,
+    "mib": 457,
+    "answer": "REFUTED P1003 CONTRADICTORY_POST P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 0.645,
+    "mib": 764,
+    "answer": "REFUTED P1003 CONTRADICTORY_POST P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.091,
+    "mib": 68,
+    "answer": "REFUTED P1003 CONTRADICTORY_POST P1102 POSTCONDITION",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.318,
+  "prove_mib": 456,
+  "prove_message": "At least one requirement failed.\nerror[P1003] The guarantees rule out every result for this input. (CONTRADICTORY_POST)\n  Pricing.pdl:2:4\n  | fn charge(amount: I32) -> I32\n  |    ^^^^^^\n  Pricing::charge : freeOver, minimum, otherwise\n  Input : (amount=101)\n  Next: Review all clauses that apply to this input before changing the implementation.\nerror[P1102] The returned result violates the indicated guarantee. (POSTCONDITION)\n  Pricing.pdl:5:11\n  |   ensures minimum: result >= 5;\n  |           ^^^^^^^\n  Pricing::charge : minimum\n  Observed result : 0\n  Input : (amount=101)\n  Next: Replay this input and correct the branch without weakening the contract.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p22_impossible_precondition",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.056,
+    "mib": 1627,
+    "answer": "REFUTED P1002 EMPTY_DOMAIN",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.204,
+    "mib": 433,
+    "answer": "REFUTED P1002 EMPTY_DOMAIN",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 0.376,
+    "mib": 764,
+    "answer": "REFUTED P1002 EMPTY_DOMAIN",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.057,
+    "mib": 68,
+    "answer": "REFUTED P1002 EMPTY_DOMAIN",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.22,
+  "prove_mib": 432,
+  "prove_message": "At least one requirement failed.\nerror[P1002] No input of the declared type satisfies the preconditions. (EMPTY_DOMAIN)\n  Minor.pdl:2:4\n  | fn rebate(age: I32) -> I32\n  |    ^^^^^^\n  Minor::rebate : adult, student\n  Next: Compare the bounds and constants with a call that should be allowed.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p23_invoice_lines",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.276,
+    "mib": 750,
+    "answer": "INDETERMINATE P1900 IO [Invoice.pdl:2:10: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1900 IO [Invoice.pdl:2:10: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.367,
+    "mib": 762,
+    "answer": "INDETERMINATE P1900 IO [Invoice.pdl:2:10: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 68,
+    "answer": "INDETERMINATE P1900 IO [Invoice.pdl:2:10: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 65,
+  "prove_message": "error[P1900] The operation could not complete. (IO)\n  Invoice.pdl:2:10: READER_VECTOR_UNSUPPORTED: vecteur expérimental\n  Next: Check files, permissions and tool versions."
+ },
+ {
+  "case": "p24_late_fee",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.278,
+    "mib": 750,
+    "answer": "INDETERMINATE P1900 IO [LateFee.pdl:6:3: READER_ITERATE_UNSUPPORTED: parcours expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.036,
+    "mib": 65,
+    "answer": "INDETERMINATE P1900 IO [LateFee.pdl:6:3: READER_ITERATE_UNSUPPORTED: parcours expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.364,
+    "mib": 762,
+    "answer": "INDETERMINATE P1900 IO [LateFee.pdl:6:3: READER_ITERATE_UNSUPPORTED: parcours expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.058,
+    "mib": 68,
+    "answer": "INDETERMINATE P1900 IO [LateFee.pdl:6:3: READER_ITERATE_UNSUPPORTED: parcours expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.034,
+  "prove_mib": 65,
+  "prove_message": "error[P1900] The operation could not complete. (IO)\n  LateFee.pdl:6:3: READER_ITERATE_UNSUPPORTED: parcours expérimental\n  Next: Check files, permissions and tool versions."
+ },
+ {
+  "case": "d1_same_behaviour",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.379,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.058,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p01_shipping_fee"
+ },
+ {
+  "case": "d1_same_behaviour-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.038,
+    "mib": 66,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.381,
+    "mib": 740,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.062,
+    "mib": 68,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p01_shipping_fee"
+ },
+ {
+  "case": "d2_broken_boundary",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.038,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.388,
+    "mib": 742,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.061,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04_ticket_category"
+ },
+ {
+  "case": "d2_broken_boundary-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.039,
+    "mib": 65,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.387,
+    "mib": 740,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 68,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04_ticket_category"
+ },
+ {
+  "case": "d3_weakened_contract",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.038,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.376,
+    "mib": 740,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p09_rate_limiter"
+ },
+ {
+  "case": "d3_weakened_contract-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.373,
+    "mib": 738,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.06,
+    "mib": 67,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p09_rate_limiter"
+ },
+ {
+  "case": "d4_changed_price",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.038,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.372,
+    "mib": 740,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04_ticket_category"
+ },
+ {
+  "case": "d4_changed_price-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.038,
+    "mib": 65,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.374,
+    "mib": 738,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.058,
+    "mib": 67,
+    "answer": "INDETERMINATE LIMIT P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04_ticket_category"
+ },
+ {
+  "case": "ex-demo",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.561,
+    "mib": 1666,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.543,
+    "mib": 475,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.111,
+    "mib": 763,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.111,
+    "mib": 68,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.559,
+  "prove_mib": 457,
+  "prove_message": "At least one requirement failed.\nerror[P1001] The contract allows several results for the same input. (NON_UNIQUE)\n  Demo.pdl:18:11\n  |   ensures monotone: result >= n;\n  |           ^^^^^^^^\n  Demo::incrementOrKeep : monotone\n  Input : (n=0)\n  Allowed results : 1, 0\n  Next: Specify the expected result for each case, including boundary values.\n  The implementation satisfies the clauses. They do not specify a unique result.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-stock",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.188,
+    "mib": 1650,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.337,
+    "mib": 457,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.594,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.073,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.322,
+  "prove_mib": 457,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-noyau-all",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.324,
+    "mib": 752,
+    "answer": "INDETERMINATE P1900 IO [Circuit.pdl:8:8: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.042,
+    "mib": 69,
+    "answer": "INDETERMINATE P1900 IO [Circuit.pdl:8:8: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.412,
+    "mib": 764,
+    "answer": "INDETERMINATE P1900 IO [Circuit.pdl:8:8: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.063,
+    "mib": 70,
+    "answer": "INDETERMINATE P1900 IO [Circuit.pdl:8:8: READER_VECTOR_UNSUPPORTED: vecteur expérimental]",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.039,
+  "prove_mib": 67,
+  "prove_message": "error[P1900] The operation could not complete. (IO)\n  Circuit.pdl:8:8: READER_VECTOR_UNSUPPORTED: vecteur expérimental\n  Next: Check files, permissions and tool versions."
+ },
+ {
+  "case": "ex-noyau-decision",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.615,
+    "mib": 1675,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.736,
+    "mib": 482,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 2.281,
+    "mib": 763,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.202,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.723,
+  "prove_mib": 483,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-noyau-opcodes",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 2.782,
+    "mib": 1735,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 1.755,
+    "mib": 514,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 4.606,
+    "mib": 763,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.441,
+    "mib": 69,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 2.118,
+  "prove_mib": 514,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-noyau-naturals",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 3.096,
+    "mib": 1716,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 2.102,
+    "mib": 532,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 4.287,
+    "mib": 765,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.345,
+    "mib": 70,
+    "answer": "REFUTED P1001 NON_UNIQUE",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 2.078,
+  "prove_mib": 531,
+  "prove_message": "At least one requirement failed.\nerror[P1001] The contract allows several results for the same input. (NON_UNIQUE)\n  Naturels.pdl:7:4\n  | fn valid(n: Nat60) -> Bool {\n  |    ^^^^^\n  NoyauNat::valid\n  Input : (n=NoyauNat::Nat60{low:0,high:0})\n  Allowed results : false, true\n  Next: Specify the expected result for each case, including boundary values.\n  The implementation satisfies the clauses. They do not specify a unique result.\nerror[P1001] The contract allows several results for the same input. (NON_UNIQUE)\n  Naturels.pdl:11:4\n  | fn add(a: Nat60, b: Nat60) -> Result<Nat60, Invalid, Limit> {\n  |    ^^^\n  NoyauNat::add\n  Input : (a=NoyauNat::Nat60{low:0,high:0}, b=NoyauNat::Nat60{low:0,high:0})\n  Allowed results : ok(NoyauNat::Nat60{low:1,high:0}), ok(NoyauNat::Nat60{low:0,high:0})\n  Next: Specify the expected result for each case, including boundary values.\n  The implementation satisfies the clauses. They do not specify a unique result.\nerror[P1001] The contract allows several results for the same input. (NON_UNIQUE)\n  Naturels.pdl:21:4\n  | fn le(a: Nat60, b: Nat60) -> Result<Bool, Invalid> {\n  |    ^^\n  NoyauNat::le\n  Input : (a=NoyauNat::Nat60{low:0,high:0}, b=NoyauNat::Nat60{low:0,high:0})\n  Allowed results : ok(false), ok(true)\n  Next: Specify the expected result for each case, including boundary values.\n  The implementation satisfies the clauses. They do not specify a unique result.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-noyau-blocks",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.302,
+    "mib": 1645,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.331,
+    "mib": 465,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.783,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.08,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.354,
+  "prove_mib": 465,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-precise",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.787,
+    "mib": 1683,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.946,
+    "mib": 491,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.667,
+    "mib": 758,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.145,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.826,
+  "prove_mib": 490,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-records",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.595,
+    "mib": 1663,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.532,
+    "mib": 479,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.176,
+    "mib": 763,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.116,
+    "mib": 70,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.54,
+  "prove_mib": 475,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "ex-tables",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.924,
+    "mib": 1717,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.953,
+    "mib": 522,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 5.181,
+    "mib": 765,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.414,
+    "mib": 70,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.957,
+  "prove_mib": 519,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Temoin.pdl:7:11\n  |   ensures exacte: result = table_empty[T];\n  |           ^^^^^^\n  Temoin::vide : exacte\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Temoin.pdl:10:4\n  | fn lire(t: T, k: I32) -> Result<Paire, Absent>\n  |    ^^^^\n  Temoin::lire\n  execution : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Temoin.pdl:11:11\n  |   ensures exacte: result = table_get[t, k];\n  |           ^^^^^^\n  Temoin::lire : exacte\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Temoin.pdl:14:4\n  | fn inserer(t: T, k: I32, q: I32, h: I32) -> Result<T, Doublon, Pleine>\n  |    ^^^^^^^\n  Temoin::inserer\n  execution : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Temoin.pdl:15:11\n  |   ensures exacte: result = table_insert[t, k, q, h];\n  |           ^^^^^^\n  Temoin::inserer : exacte\n  unique : Fo"
+ },
+ {
+  "case": "ex-transitions",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.323,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.04,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.43,
+    "mib": 762,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.068,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.041,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "ex-certificates-maximum",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 0.286,
+    "mib": 748,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.379,
+    "mib": 761,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.061,
+    "mib": 67,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "existing examples"
+ },
+ {
+  "case": "size-functions-50",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 5.569,
+    "mib": 1635,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 4.083,
+    "mib": 443,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 11.259,
+    "mib": 769,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.733,
+    "mib": 73,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 4.21,
+  "prove_mib": 439,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-functions-200",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 18.099,
+    "mib": 1636,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 15.928,
+    "mib": 452,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 34.426,
+    "mib": 778,
+    "answer": "PROVED",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"approval\":\"unchecked\",\"assumptions\":[\"K/2 pure-i32-v1\",\"I32: v = value + 2147483648, 0 <= v <= 4294967295\",\"Bool: false = 0, true = 1\",\"as_int: Int\",\"Result: tag 0 = ok\",\"Pilote expérimental : supposés corrects, frontal, lecteur K/2, traduction symbolique, encodages hôte, contrôleur Pendula et son évaluateur en Lean.\"],\"axioms\":[],\"baseline\":null,\"baselineK\":null,\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"changes\":[],\"command\":\"verify\",\"compilation\":\"SUCCEEDED\",\"constants\":[],\"coverage\":{\"byProperty\":{\"domain_inhabited\":{\"counts\":{\"INHABITED\":200},\"total\":200},\"postconditions_defined\":{\"counts\":{\"PROVED\":200},\"total\":200},\"result_uniqueness\":{\"counts\":{\"PROVED\":200},\"total\":200},\"total_correctness\":{\"counts\":{\"PROVED\":200},\"total\":200}},\"functions\":200,\"withPostconditions\":200},\"diagnostics\":[],\"exitCode\":0,\"functions\":[{\"changes\":[],\"classification\":null,\"clauses\":[{\"expression\":\"(Bool and (Bool >= (I32 ref result) (I32 ref a)) (Bool >= (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"upper\",\"location\":{\"column\":11,\"endColumn\":16,\"endLine\":3,\"file\":\"Many.pdl\",\"line\":3,\"normalizedByteEnd\":62,\"normalizedByteStart\":57,\"rawByteEnd\":62,\"rawByteStart\":57}},{\"expression\":\"(Bool or (Bool = (I32 ref result) (I32 ref a)) (Bool = (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"member\",\"location\":{\"column\":11,\"endColumn\":17,\"endLine\":4,\"file\":\"Many.pdl\",\"line\":4,\"normalizedByteEnd\":109,\"normalizedByteStart\":103,\"rawByteEnd\":109,\"rawByteStart\":103}}],\"location\":{\"column\":4,\"endColumn\":11,\"endLine\":2,\"file\":\"Many.pdl\",\"line\":2,\"normalizedByteEnd\":23,\"normalizedByteStart\":16,\"rawByteEnd\":23,\"rawByteStart\":16},\"name\":\"Many::larger0\",\"obligations\":[{\"id\":\"domain_inhabited\",\"quantifier\":\"exists\",\"statement\":\"exists v0..v5 : Nat, g7\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\",\"status\":\"INHABITED\",\"witness\":{\"after\":null,\"allowedResults\":[],\"before\":null,\"candidate\":null,\"inputs\":{\"a\":0,\"b\":0}}},{\"id\":\"total_correctness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g43\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and false\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := g3 and true\\n    g9 := g8 or g6\\n    g10 := v1 + 2147483648 <= v0 + 2147483648\\n    g11 := v0 + 2147483648 <= v0 + 2147483648\\n    g12 := g11 and g10\\n    g13 := g11 and g11\\n    g14 := v0 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and true\\n    g20 := g17 or g19\\n    g21 := g12 and g20\\n    g22 := not g12\\n    g23 := g22 and true\\n    g24 := g21 or g23\\n    g25 := g10 and g24\\n    g26 := not g10\\n    g27 := v1 + 2147483648 <= v1 + 2147483648\\n    g28 := g14 and g27\\n    g29 := g10 and g14\\n    g30 := g27 and g27\\n    g31 := g29 or g30\\n    g32 := g31 and false\\n    g33 := not g31\\n    g34 := g33 and true\\n    g35 := g32 or g34\\n    g36 := g28 and g35\\n    g37 := not g28\\n    g38 := g37 and true\\n    g39 := g36 or g38\\n    g40 := g26 and g39\\n    g41 := g25 or g40\\n    g42 := g9 and g41\\n    g43 := g7 or g42\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"postconditions_defined\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g29\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and false\\n    g20 := g17 or g19\\n    g21 := g11 and g20\\n    g22 := not g11\\n    g23 := g22 and false\\n    g24 := g21 or g23\\n    g25 := g8 and g24\\n    g26 := not g8\\n    g27 := g26 and false\\n    g28 := g25 or g27\\n    g29 := g7 and g28\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"result_uniqueness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g60\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := v4 <= 4294967295\\n    g18 := v0 + 2147483648 <= v4 + 2147483648\\n    g19 := v1 + 2147483648 <= v4 + 2147483648\\n    g20 := g18 and g19\\n    g21 := v4 + 2147483648 <= v0 + 2147483648\\n    g22 := g21 and g18\\n    g23 := v4 + 2147483648 <= v1 + 2147483648\\n    g24 := g23 and g19\\n    g25 := g22 or g24\\n    g26 := v2 + 2147483648 <= v4 + 2147483648\\n    g27 := v4 + 2147483648 <= v2 + 2147483648\\n    g28 := g26 and g27\\n    g29 := not g28\\n    g30 := g25 and g29\\n    g31 := not g25\\n    g32 := g31 and false\\n    g33 := g30 or g32\\n    g34 := g20 and g33\\n    g35 := not g20\\n    g36 := g35 and false\\n    g37 := g34 or g36\\n    g38 := g17 and g37\\n    g39 := not g17\\n    g40 := g39 and false\\n    g41 := g38 or g40\\n    g42 := g16 and g41\\n    g43 := not g16\\n    g44 := g25 and false\\n    g45 := g44 or g32\\n    g46 := g20 and g45\\n    g47 := g46 or g36\\n    g48 := g17 and g47\\n    g49 := g48 or g40\\n "
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 2.772,
+    "mib": 77,
+    "answer": "PROVED",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"approval\":\"unchecked\",\"assumptions\":[\"K/2 pure-i32-v1\",\"I32: v = value + 2147483648, 0 <= v <= 4294967295\",\"Bool: false = 0, true = 1\",\"as_int: Int\",\"Result: tag 0 = ok\",\"Pilote expérimental : supposés corrects, frontal, lecteur K/2, traduction symbolique, encodages hôte, contrôleur Pendula et son évaluateur en Lean.\"],\"axioms\":[],\"baseline\":null,\"baselineK\":null,\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"changes\":[],\"command\":\"verify\",\"compilation\":\"SUCCEEDED\",\"constants\":[],\"coverage\":{\"byProperty\":{\"domain_inhabited\":{\"counts\":{\"INHABITED\":200},\"total\":200},\"postconditions_defined\":{\"counts\":{\"PROVED\":200},\"total\":200},\"result_uniqueness\":{\"counts\":{\"PROVED\":200},\"total\":200},\"total_correctness\":{\"counts\":{\"PROVED\":200},\"total\":200}},\"functions\":200,\"withPostconditions\":200},\"diagnostics\":[],\"exitCode\":0,\"functions\":[{\"changes\":[],\"classification\":null,\"clauses\":[{\"expression\":\"(Bool and (Bool >= (I32 ref result) (I32 ref a)) (Bool >= (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"upper\",\"location\":{\"column\":11,\"endColumn\":16,\"endLine\":3,\"file\":\"Many.pdl\",\"line\":3,\"normalizedByteEnd\":62,\"normalizedByteStart\":57,\"rawByteEnd\":62,\"rawByteStart\":57}},{\"expression\":\"(Bool or (Bool = (I32 ref result) (I32 ref a)) (Bool = (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"member\",\"location\":{\"column\":11,\"endColumn\":17,\"endLine\":4,\"file\":\"Many.pdl\",\"line\":4,\"normalizedByteEnd\":109,\"normalizedByteStart\":103,\"rawByteEnd\":109,\"rawByteStart\":103}}],\"location\":{\"column\":4,\"endColumn\":11,\"endLine\":2,\"file\":\"Many.pdl\",\"line\":2,\"normalizedByteEnd\":23,\"normalizedByteStart\":16,\"rawByteEnd\":23,\"rawByteStart\":16},\"name\":\"Many::larger0\",\"obligations\":[{\"id\":\"domain_inhabited\",\"quantifier\":\"exists\",\"statement\":\"exists v0..v5 : Nat, g7\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\",\"status\":\"INHABITED\",\"witness\":{\"after\":null,\"allowedResults\":[],\"before\":null,\"candidate\":null,\"inputs\":{\"a\":0,\"b\":0}}},{\"id\":\"total_correctness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g43\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and false\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := g3 and true\\n    g9 := g8 or g6\\n    g10 := v1 + 2147483648 <= v0 + 2147483648\\n    g11 := v0 + 2147483648 <= v0 + 2147483648\\n    g12 := g11 and g10\\n    g13 := g11 and g11\\n    g14 := v0 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and true\\n    g20 := g17 or g19\\n    g21 := g12 and g20\\n    g22 := not g12\\n    g23 := g22 and true\\n    g24 := g21 or g23\\n    g25 := g10 and g24\\n    g26 := not g10\\n    g27 := v1 + 2147483648 <= v1 + 2147483648\\n    g28 := g14 and g27\\n    g29 := g10 and g14\\n    g30 := g27 and g27\\n    g31 := g29 or g30\\n    g32 := g31 and false\\n    g33 := not g31\\n    g34 := g33 and true\\n    g35 := g32 or g34\\n    g36 := g28 and g35\\n    g37 := not g28\\n    g38 := g37 and true\\n    g39 := g36 or g38\\n    g40 := g26 and g39\\n    g41 := g25 or g40\\n    g42 := g9 and g41\\n    g43 := g7 or g42\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"postconditions_defined\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g29\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and false\\n    g20 := g17 or g19\\n    g21 := g11 and g20\\n    g22 := not g11\\n    g23 := g22 and false\\n    g24 := g21 or g23\\n    g25 := g8 and g24\\n    g26 := not g8\\n    g27 := g26 and false\\n    g28 := g25 or g27\\n    g29 := g7 and g28\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"result_uniqueness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g60\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := v4 <= 4294967295\\n    g18 := v0 + 2147483648 <= v4 + 2147483648\\n    g19 := v1 + 2147483648 <= v4 + 2147483648\\n    g20 := g18 and g19\\n    g21 := v4 + 2147483648 <= v0 + 2147483648\\n    g22 := g21 and g18\\n    g23 := v4 + 2147483648 <= v1 + 2147483648\\n    g24 := g23 and g19\\n    g25 := g22 or g24\\n    g26 := v2 + 2147483648 <= v4 + 2147483648\\n    g27 := v4 + 2147483648 <= v2 + 2147483648\\n    g28 := g26 and g27\\n    g29 := not g28\\n    g30 := g25 and g29\\n    g31 := not g25\\n    g32 := g31 and false\\n    g33 := g30 or g32\\n    g34 := g20 and g33\\n    g35 := not g20\\n    g36 := g35 and false\\n    g37 := g34 or g36\\n    g38 := g17 and g37\\n    g39 := not g17\\n    g40 := g39 and false\\n    g41 := g38 or g40\\n    g42 := g16 and g41\\n    g43 := not g16\\n    g44 := g25 and false\\n    g45 := g44 or g32\\n    g46 := g20 and g45\\n    g47 := g46 or g36\\n    g48 := g17 and g47\\n    g49 := g48 or g40\\n "
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 16.273,
+  "prove_mib": 390,
+  "prove_message": "error[P1201] The check was inconclusive. (KERNEL_STEPS)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-functions-250",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 16.184,
+    "mib": 1638,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 14.76,
+    "mib": 452,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 43.537,
+    "mib": 775,
+    "answer": "PROVED",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"approval\":\"unchecked\",\"assumptions\":[\"K/2 pure-i32-v1\",\"I32: v = value + 2147483648, 0 <= v <= 4294967295\",\"Bool: false = 0, true = 1\",\"as_int: Int\",\"Result: tag 0 = ok\",\"Pilote expérimental : supposés corrects, frontal, lecteur K/2, traduction symbolique, encodages hôte, contrôleur Pendula et son évaluateur en Lean.\"],\"axioms\":[],\"baseline\":null,\"baselineK\":null,\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"changes\":[],\"command\":\"verify\",\"compilation\":\"SUCCEEDED\",\"constants\":[],\"coverage\":{\"byProperty\":{\"domain_inhabited\":{\"counts\":{\"INHABITED\":250},\"total\":250},\"postconditions_defined\":{\"counts\":{\"PROVED\":250},\"total\":250},\"result_uniqueness\":{\"counts\":{\"PROVED\":250},\"total\":250},\"total_correctness\":{\"counts\":{\"PROVED\":250},\"total\":250}},\"functions\":250,\"withPostconditions\":250},\"diagnostics\":[],\"exitCode\":0,\"functions\":[{\"changes\":[],\"classification\":null,\"clauses\":[{\"expression\":\"(Bool and (Bool >= (I32 ref result) (I32 ref a)) (Bool >= (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"upper\",\"location\":{\"column\":11,\"endColumn\":16,\"endLine\":3,\"file\":\"Many.pdl\",\"line\":3,\"normalizedByteEnd\":62,\"normalizedByteStart\":57,\"rawByteEnd\":62,\"rawByteStart\":57}},{\"expression\":\"(Bool or (Bool = (I32 ref result) (I32 ref a)) (Bool = (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"member\",\"location\":{\"column\":11,\"endColumn\":17,\"endLine\":4,\"file\":\"Many.pdl\",\"line\":4,\"normalizedByteEnd\":109,\"normalizedByteStart\":103,\"rawByteEnd\":109,\"rawByteStart\":103}}],\"location\":{\"column\":4,\"endColumn\":11,\"endLine\":2,\"file\":\"Many.pdl\",\"line\":2,\"normalizedByteEnd\":23,\"normalizedByteStart\":16,\"rawByteEnd\":23,\"rawByteStart\":16},\"name\":\"Many::larger0\",\"obligations\":[{\"id\":\"domain_inhabited\",\"quantifier\":\"exists\",\"statement\":\"exists v0..v5 : Nat, g7\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\",\"status\":\"INHABITED\",\"witness\":{\"after\":null,\"allowedResults\":[],\"before\":null,\"candidate\":null,\"inputs\":{\"a\":0,\"b\":0}}},{\"id\":\"total_correctness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g43\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and false\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := g3 and true\\n    g9 := g8 or g6\\n    g10 := v1 + 2147483648 <= v0 + 2147483648\\n    g11 := v0 + 2147483648 <= v0 + 2147483648\\n    g12 := g11 and g10\\n    g13 := g11 and g11\\n    g14 := v0 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and true\\n    g20 := g17 or g19\\n    g21 := g12 and g20\\n    g22 := not g12\\n    g23 := g22 and true\\n    g24 := g21 or g23\\n    g25 := g10 and g24\\n    g26 := not g10\\n    g27 := v1 + 2147483648 <= v1 + 2147483648\\n    g28 := g14 and g27\\n    g29 := g10 and g14\\n    g30 := g27 and g27\\n    g31 := g29 or g30\\n    g32 := g31 and false\\n    g33 := not g31\\n    g34 := g33 and true\\n    g35 := g32 or g34\\n    g36 := g28 and g35\\n    g37 := not g28\\n    g38 := g37 and true\\n    g39 := g36 or g38\\n    g40 := g26 and g39\\n    g41 := g25 or g40\\n    g42 := g9 and g41\\n    g43 := g7 or g42\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"postconditions_defined\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g29\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and false\\n    g20 := g17 or g19\\n    g21 := g11 and g20\\n    g22 := not g11\\n    g23 := g22 and false\\n    g24 := g21 or g23\\n    g25 := g8 and g24\\n    g26 := not g8\\n    g27 := g26 and false\\n    g28 := g25 or g27\\n    g29 := g7 and g28\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"result_uniqueness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g60\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := v4 <= 4294967295\\n    g18 := v0 + 2147483648 <= v4 + 2147483648\\n    g19 := v1 + 2147483648 <= v4 + 2147483648\\n    g20 := g18 and g19\\n    g21 := v4 + 2147483648 <= v0 + 2147483648\\n    g22 := g21 and g18\\n    g23 := v4 + 2147483648 <= v1 + 2147483648\\n    g24 := g23 and g19\\n    g25 := g22 or g24\\n    g26 := v2 + 2147483648 <= v4 + 2147483648\\n    g27 := v4 + 2147483648 <= v2 + 2147483648\\n    g28 := g26 and g27\\n    g29 := not g28\\n    g30 := g25 and g29\\n    g31 := not g25\\n    g32 := g31 and false\\n    g33 := g30 or g32\\n    g34 := g20 and g33\\n    g35 := not g20\\n    g36 := g35 and false\\n    g37 := g34 or g36\\n    g38 := g17 and g37\\n    g39 := not g17\\n    g40 := g39 and false\\n    g41 := g38 or g40\\n    g42 := g16 and g41\\n    g43 := not g16\\n    g44 := g25 and false\\n    g45 := g44 or g32\\n    g46 := g20 and g45\\n    g47 := g46 or g36\\n    g48 := g17 and g47\\n    g49 := g48 or g40\\n "
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 3.679,
+    "mib": 78,
+    "answer": "PROVED",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"approval\":\"unchecked\",\"assumptions\":[\"K/2 pure-i32-v1\",\"I32: v = value + 2147483648, 0 <= v <= 4294967295\",\"Bool: false = 0, true = 1\",\"as_int: Int\",\"Result: tag 0 = ok\",\"Pilote expérimental : supposés corrects, frontal, lecteur K/2, traduction symbolique, encodages hôte, contrôleur Pendula et son évaluateur en Lean.\"],\"axioms\":[],\"baseline\":null,\"baselineK\":null,\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"changes\":[],\"command\":\"verify\",\"compilation\":\"SUCCEEDED\",\"constants\":[],\"coverage\":{\"byProperty\":{\"domain_inhabited\":{\"counts\":{\"INHABITED\":250},\"total\":250},\"postconditions_defined\":{\"counts\":{\"PROVED\":250},\"total\":250},\"result_uniqueness\":{\"counts\":{\"PROVED\":250},\"total\":250},\"total_correctness\":{\"counts\":{\"PROVED\":250},\"total\":250}},\"functions\":250,\"withPostconditions\":250},\"diagnostics\":[],\"exitCode\":0,\"functions\":[{\"changes\":[],\"classification\":null,\"clauses\":[{\"expression\":\"(Bool and (Bool >= (I32 ref result) (I32 ref a)) (Bool >= (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"upper\",\"location\":{\"column\":11,\"endColumn\":16,\"endLine\":3,\"file\":\"Many.pdl\",\"line\":3,\"normalizedByteEnd\":62,\"normalizedByteStart\":57,\"rawByteEnd\":62,\"rawByteStart\":57}},{\"expression\":\"(Bool or (Bool = (I32 ref result) (I32 ref a)) (Bool = (I32 ref result) (I32 ref b)))\",\"kind\":\"ensures\",\"label\":\"member\",\"location\":{\"column\":11,\"endColumn\":17,\"endLine\":4,\"file\":\"Many.pdl\",\"line\":4,\"normalizedByteEnd\":109,\"normalizedByteStart\":103,\"rawByteEnd\":109,\"rawByteStart\":103}}],\"location\":{\"column\":4,\"endColumn\":11,\"endLine\":2,\"file\":\"Many.pdl\",\"line\":2,\"normalizedByteEnd\":23,\"normalizedByteStart\":16,\"rawByteEnd\":23,\"rawByteStart\":16},\"name\":\"Many::larger0\",\"obligations\":[{\"id\":\"domain_inhabited\",\"quantifier\":\"exists\",\"statement\":\"exists v0..v5 : Nat, g7\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\",\"status\":\"INHABITED\",\"witness\":{\"after\":null,\"allowedResults\":[],\"before\":null,\"candidate\":null,\"inputs\":{\"a\":0,\"b\":0}}},{\"id\":\"total_correctness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g43\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and false\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := g3 and true\\n    g9 := g8 or g6\\n    g10 := v1 + 2147483648 <= v0 + 2147483648\\n    g11 := v0 + 2147483648 <= v0 + 2147483648\\n    g12 := g11 and g10\\n    g13 := g11 and g11\\n    g14 := v0 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and true\\n    g20 := g17 or g19\\n    g21 := g12 and g20\\n    g22 := not g12\\n    g23 := g22 and true\\n    g24 := g21 or g23\\n    g25 := g10 and g24\\n    g26 := not g10\\n    g27 := v1 + 2147483648 <= v1 + 2147483648\\n    g28 := g14 and g27\\n    g29 := g10 and g14\\n    g30 := g27 and g27\\n    g31 := g29 or g30\\n    g32 := g31 and false\\n    g33 := not g31\\n    g34 := g33 and true\\n    g35 := g32 or g34\\n    g36 := g28 and g35\\n    g37 := not g28\\n    g38 := g37 and true\\n    g39 := g36 or g38\\n    g40 := g26 and g39\\n    g41 := g25 or g40\\n    g42 := g9 and g41\\n    g43 := g7 or g42\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"postconditions_defined\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g29\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := g16 and false\\n    g18 := not g16\\n    g19 := g18 and false\\n    g20 := g17 or g19\\n    g21 := g11 and g20\\n    g22 := not g11\\n    g23 := g22 and false\\n    g24 := g21 or g23\\n    g25 := g8 and g24\\n    g26 := not g8\\n    g27 := g26 and false\\n    g28 := g25 or g27\\n    g29 := g7 and g28\",\"status\":\"PROVED\",\"witness\":null},{\"id\":\"result_uniqueness\",\"quantifier\":\"forall_not\",\"statement\":\"forall v0..v5 : Nat, not g60\\n    g0 := v0 <= 4294967295\\n    g1 := true and g0\\n    g2 := v1 <= 4294967295\\n    g3 := g1 and g2\\n    g4 := g3 and true\\n    g5 := not g3\\n    g6 := g5 and false\\n    g7 := g4 or g6\\n    g8 := v2 <= 4294967295\\n    g9 := v0 + 2147483648 <= v2 + 2147483648\\n    g10 := v1 + 2147483648 <= v2 + 2147483648\\n    g11 := g9 and g10\\n    g12 := v2 + 2147483648 <= v0 + 2147483648\\n    g13 := g12 and g9\\n    g14 := v2 + 2147483648 <= v1 + 2147483648\\n    g15 := g14 and g10\\n    g16 := g13 or g15\\n    g17 := v4 <= 4294967295\\n    g18 := v0 + 2147483648 <= v4 + 2147483648\\n    g19 := v1 + 2147483648 <= v4 + 2147483648\\n    g20 := g18 and g19\\n    g21 := v4 + 2147483648 <= v0 + 2147483648\\n    g22 := g21 and g18\\n    g23 := v4 + 2147483648 <= v1 + 2147483648\\n    g24 := g23 and g19\\n    g25 := g22 or g24\\n    g26 := v2 + 2147483648 <= v4 + 2147483648\\n    g27 := v4 + 2147483648 <= v2 + 2147483648\\n    g28 := g26 and g27\\n    g29 := not g28\\n    g30 := g25 and g29\\n    g31 := not g25\\n    g32 := g31 and false\\n    g33 := g30 or g32\\n    g34 := g20 and g33\\n    g35 := not g20\\n    g36 := g35 and false\\n    g37 := g34 or g36\\n    g38 := g17 and g37\\n    g39 := not g17\\n    g40 := g39 and false\\n    g41 := g38 or g40\\n    g42 := g16 and g41\\n    g43 := not g16\\n    g44 := g25 and false\\n    g45 := g44 or g32\\n    g46 := g20 and g45\\n    g47 := g46 or g36\\n    g48 := g17 and g47\\n    g49 := g48 or g40\\n "
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 15.628,
+  "prove_mib": 387,
+  "prove_message": "error[P1201] The check was inconclusive. (KERNEL_STEPS)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-functions-1200",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 20.091,
+    "mib": 1655,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 20.307,
+    "mib": 442,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 196.35,
+    "mib": 777,
+    "answer": "INDETERMINATE P1201 K2_PILOT_LIMIT [PILOT_STEPS]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"proof\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1201\",\"counterexample\":null,\"detail\":\"PILOT_STEPS\",\"expected\":null,\"function\":null,\"kind\":\"K2_PILOT_LIMIT\",\"location\":null,\"message\":\"Le contrôle n'a pas permis de conclure.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"INDETERMINATE\",\"suggestion\":\"Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle.\"}],\"exitCode\":2,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"INDETERMINATE\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 12.302,
+    "mib": 104,
+    "answer": "INDETERMINATE P1201 K2_PILOT_LIMIT [PILOT_STEPS]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"proof\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1201\",\"counterexample\":null,\"detail\":\"PILOT_STEPS\",\"expected\":null,\"function\":null,\"kind\":\"K2_PILOT_LIMIT\",\"location\":null,\"message\":\"Le contrôle n'a pas permis de conclure.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"INDETERMINATE\",\"suggestion\":\"Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle.\"}],\"exitCode\":2,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"INDETERMINATE\",\"target\":\"K/2\",\"verbose\":true}\n"
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 16.148,
+  "prove_mib": 400,
+  "prove_message": "error[P1201] The check was inconclusive. (KERNEL_STEPS)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-functions-1400",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 18.434,
+    "mib": 1649,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 15.635,
+    "mib": 471,
+    "answer": "INDETERMINATE P1201 KERNEL_STEPS",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 188.28,
+    "mib": 791,
+    "answer": "INDETERMINATE P1201 K2_PILOT_LIMIT [PILOT_STEPS]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"proof\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1201\",\"counterexample\":null,\"detail\":\"PILOT_STEPS\",\"expected\":null,\"function\":null,\"kind\":\"K2_PILOT_LIMIT\",\"location\":null,\"message\":\"Le contrôle n'a pas permis de conclure.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"INDETERMINATE\",\"suggestion\":\"Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle.\"}],\"exitCode\":2,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"INDETERMINATE\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 15.547,
+    "mib": 108,
+    "answer": "INDETERMINATE P1201 K2_PILOT_LIMIT [PILOT_STEPS]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"proof\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1201\",\"counterexample\":null,\"detail\":\"PILOT_STEPS\",\"expected\":null,\"function\":null,\"kind\":\"K2_PILOT_LIMIT\",\"location\":null,\"message\":\"Le contrôle n'a pas permis de conclure.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"INDETERMINATE\",\"suggestion\":\"Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle.\"}],\"exitCode\":2,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"INDETERMINATE\",\"target\":\"K/2\",\"verbose\":true}\n"
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 22.088,
+  "prove_mib": 407,
+  "prove_message": "error[P1201] The check was inconclusive. (KERNEL_STEPS)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-tiers-8",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 2.12,
+    "mib": 1741,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 1.105,
+    "mib": 568,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.491,
+    "mib": 765,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.138,
+    "mib": 64,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 2.004,
+  "prove_mib": 504,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-tiers-16",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.285,
+    "mib": 753,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.374,
+    "mib": 761,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 64,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.036,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-tiers-24",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.291,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.365,
+    "mib": 762,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.056,
+    "mib": 63,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.036,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-tiers-48",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.289,
+    "mib": 751,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.375,
+    "mib": 763,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.053,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.036,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-tiers-64",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.29,
+    "mib": 752,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.37,
+    "mib": 761,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.057,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.034,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "size-flags-4",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.337,
+    "mib": 1661,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.409,
+    "mib": 474,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.322,
+    "mib": 763,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.128,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.381,
+  "prove_mib": 474,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-flags-7",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.756,
+    "mib": 1727,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.781,
+    "mib": 533,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 4.118,
+    "mib": 763,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.359,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.796,
+  "prove_mib": 533,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-flags-8",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.305,
+    "mib": 1673,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.366,
+    "mib": 483,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.93,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.098,
+    "mib": 69,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 1.196,
+  "prove_mib": 418,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Flags.pdl:3:11\n  |   ensures all: result = (f0 and f1 and f2 and f3 and f4 and f5 and f6 and f7);\n  |           ^^^\n  Flags::accept : all\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-flags-9",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.282,
+    "mib": 1687,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.435,
+    "mib": 497,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 1.095,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.113,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.437,
+  "prove_mib": 495,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Flags.pdl:3:11\n  |   ensures all: result = (f0 and f1 and f2 and f3 and f4 and f5 and f6 and f7 and f8);\n  |           ^^^\n  Flags::accept : all\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p01b_shipping_fee",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.502,
+    "mib": 1685,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.693,
+    "mib": 508,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.055,
+    "mib": 759,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.108,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.661,
+  "prove_mib": 508,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p04b_ticket_category",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.319,
+    "mib": 1675,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.47,
+    "mib": 489,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.764,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.088,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.463,
+  "prove_mib": 488,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p05b_loan_boundary",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 1,
+    "seconds": 1.065,
+    "mib": 1630,
+    "answer": "REFUTED P1102 POSTCONDITION P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.198,
+    "mib": 433,
+    "answer": "REFUTED P1102 POSTCONDITION P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.185,
+    "mib": 763,
+    "answer": "REFUTED P1102 POSTCONDITION P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.121,
+    "mib": 68,
+    "answer": "REFUTED P1102 POSTCONDITION P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 1,
+  "prove_seconds": 0.215,
+  "prove_mib": 434,
+  "prove_message": "At least one requirement failed.\nerror[P1102] The returned result violates the indicated guarantee. (POSTCONDITION)\n  Loan.pdl:4:11\n  |   ensures verdict: result = (if age < 18 then error(TooYoung) else if income < 2000 then error(LowIncome)\n  |           ^^^^^^^\n  Loan::decide : verdict\n  Observed result : error(LowIncome)\n  Input : (age=18, income=2000, debts=5001)\n  Allowed results : error(Indebted)\n  Next: Replay this input and correct the branch without weakening the contract.\nerror[P1201] The check was inconclusive. (OPEN)\n  Loan.pdl:4:11\n  |   ensures verdict: result = (if age < 18 then error(TooYoung) else if income < 2000 then error(LowIncome)\n  |           ^^^^^^^\n  Loan::decide : verdict\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=REFUTED approval=unchecked publication=NO"
+ },
+ {
+  "case": "p09b_rate_limiter",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.181,
+    "mib": 1650,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.296,
+    "mib": 462,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.64,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.077,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.314,
+  "prove_mib": 460,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Limiter.pdl:6:11\n  |   ensures next: result = (if window < state.window then error(Stale)\n  |           ^^^^\n  Limiter::request : next\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p15b_order_states",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.04,
+    "mib": 1629,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.196,
+    "mib": 437,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.422,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.062,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.2,
+  "prove_mib": 435,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Orders.pdl:6:4\n  | fn step(state: I32, event: I32) -> Result<I32, Forbidden>\n  |    ^^^^\n  Orders::step\n  execution : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Orders.pdl:8:11\n  |   ensures next: result = (if event = Paid and state = New then ok(Paid)\n  |           ^^^^\n  Orders::step : next\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p16b_approval_flow",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.112,
+    "mib": 1636,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.223,
+    "mib": 446,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.514,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.087,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.222,
+  "prove_mib": 445,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Review.pdl:3:4\n  | fn approve(doc: Doc, who: I32) -> Result<Doc, OwnWork, Twice, Closed>\n  |    ^^^^^^^\n  Review::approve\n  execution : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Review.pdl:5:11\n  |   ensures outcome: result = (if doc.published then error(Closed) else if who = doc.author then error(OwnWork)\n  |           ^^^^^^^\n  Review::approve : outcome\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p13b_seat_table",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.215,
+    "mib": 1645,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.319,
+    "mib": 453,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.839,
+    "mib": 766,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.113,
+    "mib": 70,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.313,
+  "prove_mib": 452,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Seats.pdl:4:4\n  | fn book(plan: Plan, seat: I32, count: I32, holder: I32) -> Result<Plan, Invalid, Doublon, Pleine>\n  |    ^^^^\n  Seats::book\n  execution : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nerror[P1201] The check was inconclusive. (OPEN)\n  Seats.pdl:5:11\n  |   ensures inserted: result = (if count <= 0 then error(Invalid) else case table_insert[plan, seat, count, holder] {\n  |           ^^^^^^^^\n  Seats::book : inserted\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "p12b_fee_monotonic",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.259,
+    "mib": 1663,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.532,
+    "mib": 479,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.622,
+    "mib": 757,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.073,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "written for this comparison",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.424,
+  "prove_mib": 478,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "e1_same_behaviour",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 1.327,
+    "mib": 501,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 2.386,
+    "mib": 755,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.267,
+    "mib": 68,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p01b_shipping_fee"
+ },
+ {
+  "case": "e1_same_behaviour-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 1.669,
+    "mib": 504,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 3.201,
+    "mib": 756,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.266,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p01b_shipping_fee"
+ },
+ {
+  "case": "e2_broken_boundary",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.723,
+    "mib": 489,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.438,
+    "mib": 757,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.138,
+    "mib": 68,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04b_ticket_category"
+ },
+ {
+  "case": "e2_broken_boundary-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.763,
+    "mib": 488,
+    "answer": "REFUTED P1201 OPEN BRANCH_LIMIT P2002 COMP-2 P2005 REVERSE-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.744,
+    "mib": 755,
+    "answer": "REFUTED P1201 OPEN BRANCH_LIMIT P2002 COMP-2 P2005 REVERSE-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.163,
+    "mib": 70,
+    "answer": "REFUTED P1201 OPEN BRANCH_LIMIT P2002 COMP-2 P2005 REVERSE-2",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p04b_ticket_category"
+ },
+ {
+  "case": "e3_weakened_contract",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.395,
+    "mib": 462,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.178,
+    "mib": 756,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.118,
+    "mib": 69,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p10_withdrawal_overflow"
+ },
+ {
+  "case": "e3_weakened_contract-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.385,
+    "mib": 461,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 1.176,
+    "mib": 754,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.118,
+    "mib": 68,
+    "answer": "REFUTED P1103 OVERFLOW P2004 NOT_TOTAL",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p10_withdrawal_overflow"
+ },
+ {
+  "case": "e4_changed_price",
+  "command": "diff",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.79,
+    "mib": 499,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 2.412,
+    "mib": 756,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.213,
+    "mib": 68,
+    "answer": "REFUTED P2002 COMP-2",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p14_stock_transfer"
+ },
+ {
+  "case": "e4_changed_price-mutation",
+  "command": "mutations",
+  "runs": {
+   "official-compiled": {
+    "exit": 1,
+    "seconds": 0.85,
+    "mib": 500,
+    "answer": "REFUTED P2002 COMP-2 P2005 REVERSE-2 P2006 BEHAVIOR",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 1,
+    "seconds": 3.7,
+    "mib": 756,
+    "answer": "REFUTED P2002 COMP-2 P2005 REVERSE-2 P2006 BEHAVIOR",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 1,
+    "seconds": 0.308,
+    "mib": 67,
+    "answer": "REFUTED P2002 COMP-2 P2005 REVERSE-2 P2006 BEHAVIOR",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "changes",
+  "baseline": "p14_stock_transfer"
+ },
+ {
+  "case": "size-clauses-1",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.403,
+    "mib": 1637,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.245,
+    "mib": 443,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 0.548,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.069,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.242,
+  "prove_mib": 435,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-clauses-2",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 0,
+    "seconds": 1.375,
+    "mib": 1689,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 0,
+    "seconds": 0.455,
+    "mib": 501,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 0,
+    "seconds": 1.044,
+    "mib": 764,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 0,
+    "seconds": 0.107,
+    "mib": 67,
+    "answer": "PROVED",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 0,
+  "prove_seconds": 0.484,
+  "prove_mib": 500,
+  "prove_message": "All strict profile obligations hold.\nK/2 strict=PROVED approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-clauses-3",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.031,
+    "mib": 1635,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.224,
+    "mib": 445,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.421,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.061,
+    "mib": 67,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.222,
+  "prove_mib": 444,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Clauses.pdl:2:4\n  | fn same(x: I32) -> I32\n  |    ^^^^\n  Clauses::same : base, c0, c1, c2\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-clauses-4",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.111,
+    "mib": 1653,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.279,
+    "mib": 461,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.545,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.072,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.285,
+  "prove_mib": 460,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Clauses.pdl:2:4\n  | fn same(x: I32) -> I32\n  |    ^^^^\n  Clauses::same : base, c0, c1, c2, c3\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-clauses-5",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 1.385,
+    "mib": 1695,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.474,
+    "mib": 503,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.948,
+    "mib": 764,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.109,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 OPEN BRANCH_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "from prove",
+  "prove_exit": 2,
+  "prove_seconds": 0.469,
+  "prove_mib": 502,
+  "prove_message": "The check is incomplete.\nerror[P1201] The check was inconclusive. (OPEN)\n  Clauses.pdl:2:4\n  | fn same(x: I32) -> I32\n  |    ^^^^\n  Clauses::same : base, c0, c1, c2, c3, c4\n  unique : Formula expansion exceeds the limits. (BRANCH_LIMIT)\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule.\nK/2 strict=INDETERMINATE approval=unchecked publication=NO"
+ },
+ {
+  "case": "size-clauses-6",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 2,
+    "seconds": 0.276,
+    "mib": 750,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 2,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 2,
+    "seconds": 0.352,
+    "mib": 762,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-compiled": {
+    "exit": 2,
+    "seconds": 0.053,
+    "mib": 68,
+    "answer": "INDETERMINATE P1201 SYMBOLIC_LIMIT",
+    "same_as_official": true,
+    "unstable": false
+   }
+  },
+  "group": "sizes",
+  "certificate": "empty stub",
+  "prove_exit": 2,
+  "prove_seconds": 0.035,
+  "prove_mib": 65,
+  "prove_message": "error[P1201] The check was inconclusive. (SYMBOLIC_LIMIT)\n  SYMBOLIC_LIMIT\n  Next: Inspect the obligation and reported limit. An unfinished search does not refute the rule."
+ },
+ {
+  "case": "long-exponents-1",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 2.753,
+    "mib": 753,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 2.381,
+    "mib": 70,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.358,
+    "mib": 723,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.055,
+    "mib": 68,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "official-fixed-interpreted": {
+    "exit": 3,
+    "seconds": 0.28,
+    "mib": 714,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   },
+   "official-fixed-compiled": {
+    "exit": 3,
+    "seconds": 0.038,
+    "mib": 65,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   }
+  },
+  "group": "long numbers"
+ },
+ {
+  "case": "long-exponents-5",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 12.647,
+    "mib": 721,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 12.8,
+    "mib": 69,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.385,
+    "mib": 723,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.054,
+    "mib": 68,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "official-fixed-interpreted": {
+    "exit": 3,
+    "seconds": 0.27,
+    "mib": 712,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   },
+   "official-fixed-compiled": {
+    "exit": 3,
+    "seconds": 0.036,
+    "mib": 65,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   }
+  },
+  "group": "long numbers"
+ },
+ {
+  "case": "long-exponents-40",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 100.058,
+    "mib": 726,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 101.941,
+    "mib": 72,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.379,
+    "mib": 723,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.079,
+    "mib": 67,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "official-fixed-interpreted": {
+    "exit": 3,
+    "seconds": 0.348,
+    "mib": 712,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   },
+   "official-fixed-compiled": {
+    "exit": 3,
+    "seconds": 0.037,
+    "mib": 65,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   }
+  },
+  "group": "long numbers"
+ },
+ {
+  "case": "long-digits-400000",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 62.23,
+    "mib": 725,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 48.808,
+    "mib": 77,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.546,
+    "mib": 725,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.065,
+    "mib": 69,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "official-fixed-interpreted": {
+    "exit": 3,
+    "seconds": 0.466,
+    "mib": 712,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   },
+   "official-fixed-compiled": {
+    "exit": 3,
+    "seconds": 0.043,
+    "mib": 66,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   }
+  },
+  "group": "long numbers"
+ },
+ {
+  "case": "long-digits-21",
+  "command": "verify",
+  "runs": {
+   "official-interpreted": {
+    "exit": 3,
+    "seconds": 0.288,
+    "mib": 714,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "official-compiled": {
+    "exit": 3,
+    "seconds": 0.049,
+    "mib": 62,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": true,
+    "unstable": false
+   },
+   "k2-interpreted": {
+    "exit": 3,
+    "seconds": 0.374,
+    "mib": 723,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "k2-compiled": {
+    "exit": 3,
+    "seconds": 0.055,
+    "mib": 67,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [CERT_NUMBER]",
+    "same_as_official": false,
+    "unstable": false,
+    "stdout": "{\"budgets\":{\"boundPairs\":1024,\"branches\":256,\"certificateBytes\":1048576,\"copiesPerBranch\":256,\"formulaNodes\":8192,\"pilotFormulaDepth\":4096,\"pilotVectorItems\":8192,\"pilotVisits\":200000000,\"pilotVisitsPerCall\":500000,\"pilotWorkItems\":1000000,\"rowsPerBranch\":96,\"slots\":32,\"symbolicSteps\":4096},\"classification\":null,\"command\":\"verify\",\"diagnostics\":[{\"actual\":null,\"category\":\"certificate\",\"clause\":null,\"clauseLocation\":null,\"clauses\":[],\"code\":\"P1203\",\"counterexample\":null,\"detail\":\"CERT_NUMBER\",\"expected\":null,\"function\":null,\"kind\":\"CERT_REJECTED\",\"location\":null,\"message\":\"Certificat refusé. Cela ne réfute pas le programme.\",\"obligation\":null,\"observedResult\":null,\"owner\":null,\"reason\":null,\"severity\":\"error\",\"sourceVersion\":\"current\",\"status\":\"CERT_REJECTED\",\"suggestion\":\"Vérifiez le profil et l'identité du paquet, puis régénérez le certificat dans un nouveau fichier.\"}],\"exitCode\":3,\"host\":\"x86_64-unknown-linux-gnu\",\"language\":\"fr\",\"publication\":false,\"schemaVersion\":\"1.0\",\"status\":\"CERT_REJECTED\",\"target\":\"K/2\",\"verbose\":true}\n"
+   },
+   "official-fixed-interpreted": {
+    "exit": 3,
+    "seconds": 0.286,
+    "mib": 712,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   },
+   "official-fixed-compiled": {
+    "exit": 3,
+    "seconds": 0.036,
+    "mib": 65,
+    "answer": "CERT_REJECTED P1203 CERT_REJECTED [FORMAT]",
+    "same_as_official": null,
+    "unstable": false
+   }
+  },
+  "group": "long numbers"
+ }
+]

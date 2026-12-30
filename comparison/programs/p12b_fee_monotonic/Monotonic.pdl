@@ -1,0 +1,12 @@
+module Monotonic;
+fn fee(grams: I32) -> I32
+  ensures table: result = (if grams <= 1000 then 450 else 1100);
+{
+  if grams <= 1000 then 450 else 1100
+}
+fn heavierNeverCheaper(a: I32, b: I32) -> Bool
+  requires order: a <= b;
+  ensures holds: result = true;
+{
+  fee(a) <= fee(b)
+}

@@ -27,6 +27,23 @@ Written before the first run. `kind`: correct, mistake (realistic bug), spec (th
 | `p21_clashing_rules` | spec | Two business rules overlap and demand different prices (free above 100, never below 5). Expected REFUTED: no result satisfies both. |
 | `p22_impossible_precondition` | spec | Preconditions that no input satisfies (a copy-paste slip), so every promise holds vacuously. Expected not PROVED, with an empty-domain message. |
 | `p23_invoice_lines` | unsupported | Summing invoice lines with Vec and iterate, the natural way to write it. Expected refusal. |
+| `p24_late_fee` | unsupported | A late fee that grows day by day, written with iterate on plain integers. Expected refusal. |
+
+## Added after the first run
+
+The first run stopped on `SYMBOLIC_LIMIT` for many of the programs above. These second drafts keep the
+code and write the contract more compactly, so that the two checkers have something to decide.
+
+| Program | Kind | Meant to show |
+|---|---|---|
+| `p01b_shipping_fee` | second draft | Same program as p01_shipping_fee, contract written as one if-chain. |
+| `p04b_ticket_category` | second draft | Same program as p04_ticket_category, contract written as one if-chain. |
+| `p05b_loan_boundary` | second draft | Same program as p05_loan_boundary, contract written as one if-chain. |
+| `p09b_rate_limiter` | second draft | Same program as p09_rate_limiter, contract written as one if-chain. |
+| `p15b_order_states` | second draft | Same program as p15_order_states, contract written as one if-chain. |
+| `p16b_approval_flow` | second draft | Same program as p16_approval_flow, contract written as one if-chain. |
+| `p13b_seat_table` | second draft | Same program as p13_seat_table, contract written as one if-chain. |
+| `p12b_fee_monotonic` | second draft | Same property with a two-band table. |
 
 ## Pairs for `diff`
 
@@ -36,3 +53,7 @@ Written before the first run. `kind`: correct, mistake (realistic bug), spec (th
 | `d2_broken_boundary` | `p04_ticket_category` | The edit moves the senior boundary in the code only. Expected REFUTED. |
 | `d3_weakened_contract` | `p09_rate_limiter` | The edit drops one promise and breaks it. Expected REFUTED. |
 | `d4_changed_price` | `p04_ticket_category` | Price change in code and contract together. A change of behaviour: expected not PROVED. |
+| `e1_same_behaviour` | `p01b_shipping_fee` | d1 on the second draft. Expected PROVED. (added after the first run) |
+| `e2_broken_boundary` | `p04b_ticket_category` | d2 on the second draft. Expected REFUTED. (added after the first run) |
+| `e3_weakened_contract` | `p10_withdrawal_overflow` | The overflow is fixed by bounding the amount: a repair. Expected PROVED or a reported change. (added after the first run) |
+| `e4_changed_price` | `p14_stock_transfer` | A new refusal case in code and contract. Expected not PROVED. (added after the first run) |
