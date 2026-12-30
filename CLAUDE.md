@@ -55,7 +55,7 @@ The gate refuses any change to `.github/`, `.mcp.json`, `conditions.json`, `docs
 - `Verify.lean` only starts the official checker. What it accepts is decided in `Pendula/Proof/`, and what it answers in `Pendula/Command.lean`. Change them, their tests or `certificates/` only when the issue of the mission names them.
 - The same goes for `scripts/`, `package.json`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`: a check weakened there stays weak for every later change.
 - Work on K/2 stays on its own branch until it is proven and counter-reviewed. The gate checks nothing there: run `scripts/check.sh` before every push. Then bring it to `main` in parts.
-- Never delete or weaken a Lean test to get work through. The gate does not count these tests: only the review looks. `scripts/` names every test that must run, so a missing one fails.
+- Never delete or weaken a Lean test to get work through. The gate does not count these tests: only the review looks. `scripts/` must name every test that has to run, so that a missing one fails.
 - Write what you learn in the issue of the mission.
 - Only a published version waits for the owner's click. It is not published from this repository.
 
