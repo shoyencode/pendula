@@ -22,7 +22,7 @@ In [Precise](examples-precise/Precise.pdl), the body is the same. Two
 clauses additionally require keeping the upper bound and returning the successor
 in all other cases. The implication does not compute the successor at the
 upper bound. The variant is in a separate folder so that the
-strict profile can be established without excluding a function from the candidacy.
+strict profile can be established without excluding a function from the candidate.
 
 | Folder | Body respects the clauses | Uniqueness | Local strict decision |
 |---|---|---|---|
@@ -106,7 +106,7 @@ no partial favorable report is published.
 | `defined` | Can the postconditions be evaluated on the candidate typed outcomes in the order of the clauses? `UNDEFINED_POST` indicates a computation fault in a clause. |
 | `unique` | Does the contract alone exclude two distinct outcomes for a same input? `AT_MOST_ONE` does not prove the existence of an outcome. |
 | `VACUOUS`, `CONDITIONAL` | The universal property is not enough: the domain is empty or its inhabitedness is not established. |
-| `counterexample.allowedResults` | For the input that faults the body, another answer may be allowed. It is checked without calling the body. For a non-uniqueness, two answers are supplied. |
+| `counterexample.allowedResults` | For the input on which the body fails, another answer may be allowed. It is checked without calling the body. For a non-uniqueness, two answers are supplied. |
 | `CONTRADICTORY_POST` | For the admissible input displayed, no typed outcome satisfies the contract and the clauses are defined. This diagnostic is stronger than a failure of the body. |
 | `OPEN` | Obligation without a term: number of parameters, expansion into branches or inconclusive search. |
 
@@ -140,7 +140,7 @@ no partial favorable report is published.
 5. **Check.** To exclude a branch, the weights produce an impossible
    inequality: the constant term on the left is strictly greater than
    that on the right and each of its coefficients is at least as large.
-   The variables are natural. [Logic](Pendula/Proof/Logic.lean) demonstrates
+   The variables are natural. [Logic](Pendula/Proof/Logic.lean) proves
    that covering all the branches in this way excludes any witness. The
    [Lean kernel](Pendula/Proof/Kernel.lean) must reduce the conditions of the
    rebuilt terms and accept the conclusions of the [model](Pendula/Proof/Model.lean)
@@ -214,7 +214,7 @@ before saturation, without overwriting; removal compacts and resets to zero
 the suffix. Equality of a same nominal table compares the length and the
 present associations, including the holders. The clauses of the wrappers
 specify their result relative to these primitives; their proof does not
-demonstrate independently that the primitives are faithful to the need.
+prove independently that the primitives are faithful to the need.
 
 `TestTables.lean` produces then separately replays a strict proof that
 distinguishes `Doublon` from `Pleine`, and a refutation whose read witness
