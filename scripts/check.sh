@@ -5,8 +5,14 @@ cd "$(dirname "$0")/.."
 
 bash scripts/lean.sh
 
-# The axiom guard, after the build that it reads. TestAxiomsPilot.lean is K/2's part.
+# The guards, after the build that they read. TestGuardCode.lean goes first: the files that
+# import Pendula can only be trusted once it has checked what Pendula adds to their syntax.
 lake="${XDG_CACHE_HOME:-$HOME/.cache}/pendula-lean/$(sed -n 's/^sha256=//p' scripts/lean.sh)/bin/lake"
+"$lake" build --wfail +VerifyPendula
+"$lake" env lean -DwarningAsError=true TestGuardCode.lean
+"$lake" env lean -DwarningAsError=true TestGuardStatements.lean
+
+# The axiom guard. TestAxiomsPilot.lean is K/2's part.
 "$lake" env lean -DwarningAsError=true TestAxioms.lean
 "$lake" env lean -DwarningAsError=true TestAxiomsPilot.lean
 

@@ -370,4 +370,60 @@ theorem pilotComparisonVerdict : PilotComparisonVerdict := by
       rw [empty] at inProposed
       cases inProposed
 
+/-- What `diff` and `mutations` return is the comparison of the snapshot that they
+opened as the baseline, and the report names both versions. -/
+theorem compareFilesWith_analyze {prepareChecks : IO Checks} {baseline proposal : System.FilePath}
+    {mutation : Bool} {report : Report}
+    (h : Returns (compareFilesWith prepareChecks baseline proposal mutation) report) :
+    ∃ old current, Returns (liftM (reopen baseline)) old ∧
+      Returns (analyzeWith prepareChecks old current mutation) report ∧
+      report.baseline = some old ∧ report.current = current := by
+  have named : ∀ old current found, Returns (analyzeWith prepareChecks old current mutation) found →
+      found.baseline = some old ∧ found.current = current := by
+    intro old current found ran
+    have each : Always (fun r : Report => r.baseline = some old ∧ r.current = current)
+        (analyzeWith prepareChecks old current mutation) := by
+      unfold analyzeWith
+      repeat' first
+        | exact always_block
+        | (with_reducible refine always_bind fun _ => ?_)
+        | (with_reducible refine always_pure ⟨rfl, rfl⟩)
+        | split
+    exact each _ ran
+  unfold compareFilesWith at h
+  obtain ⟨old, opened, h⟩ := Returns.of_bind h
+  obtain ⟨_, _, h⟩ := Returns.of_bind h
+  dsimp only at h
+  split at h
+  · obtain ⟨_, _, h⟩ := Returns.of_bind h
+    split at h
+    · obtain ⟨current, _, h⟩ := Returns.of_bind h
+      obtain ⟨found, analyzed, h⟩ := Returns.of_bind h
+      obtain ⟨_, _, h⟩ := Returns.of_bind h
+      obtain ⟨_, _, h⟩ := Returns.of_bind h
+      cases Returns.of_pure h
+      exact ⟨old, current, opened, analyzed, named _ _ _ analyzed⟩
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (Returns.of_throw bad).elim
+  · obtain ⟨current, _, h⟩ := Returns.of_bind h
+    obtain ⟨found, analyzed, h⟩ := Returns.of_bind h
+    obtain ⟨_, _, h⟩ := Returns.of_bind h
+    obtain ⟨_, _, h⟩ := Returns.of_bind h
+    cases Returns.of_pure h
+    exact ⟨old, current, opened, analyzed, named _ _ _ analyzed⟩
+
+/-- The promise made to the user by `diff` and `mutations`, from the two files: a
+`proved` report means that every function of the baseline snapshot has, in the
+proposal that the report describes, a function that keeps its promises. -/
+theorem pilotCompared (baseline proposal : System.FilePath) (mutation : Bool) (report : Report)
+    (h : Returns (compareFilesWith (pilotChecks pilotUnit) baseline proposal mutation) report)
+    (proved : report.verdict = .proved) :
+    ∃ old, Returns (liftM (reopen baseline)) old ∧ report.baseline = some old ∧
+      ∃ before after, obligations old = .ok before ∧ obligations report.current = .ok after ∧
+        ∀ a ∈ before, ∃ b ∈ after, a.decl.name.text = b.decl.name.text ∧
+          (comparison_private% sameSignature) a.decl b.decl = true ∧ Preserved mutation a b := by
+  obtain ⟨old, current, opened, analyzed, named, described⟩ := compareFilesWith_analyze h
+  rw [described]
+  exact ⟨old, opened, named, pilotComparisonVerdict old current mutation report analyzed proved⟩
+
 end Pendula.Proof.Pilot

@@ -5,8 +5,8 @@ import Pendula.Proof.ReplayCore
 The soundness theorem of K/2, stated, and reduced to three links about the code of
 the pilot. The links are proven in `PilotDecision.lean`, `PilotWitness.lean` and
 `PilotClosure.lean`, and `PilotTheorems.lean` proves `PilotSound`, `PilotFacts`
-and `PilotVerdict` from them. K/2 has not been counter-reviewed, so it is not
-yet counted as proven.
+and `PilotVerdict` from them. Independent reviews are on issues #38 and #53;
+`docs/K2.md` says which checker is official and what each one asks to trust.
 
 `PilotSound` is the goal. `pilotSound_of_links` proves that the three links are
 enough to obtain it. The same links give `PilotFacts`,

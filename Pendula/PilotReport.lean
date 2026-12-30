@@ -99,7 +99,7 @@ theorem pilotLoaded (unit : UnitK) (h : Returns loadPilot unit) : unit = pilotUn
   · obtain ⟨_, bad, _⟩ := Returns.of_bind h
     exact (Returns.of_throw bad).elim
 
-/-- A report describes the snapshot that was replayed. -/
+/-- A report names, as its current snapshot, the one that was replayed. -/
 theorem replayWith_current {prepare : IO (Obligation → Record → Control Bool)} {f : Frozen}
     {cert : Certificate} {report : Report} (h : Returns (replayWith prepare f cert) report) :
     report.current = f := by
@@ -169,8 +169,9 @@ theorem verifyWith_replay {prepare : IO (Obligation → Record → Control Bool)
   cases Returns.of_pure h
   exact ⟨f, c, opened, replayed, replayWith_current replayed⟩
 
-/-- The promise made to the user, from the command: a `proved` report of `verify`
-means that every obligation of the snapshot it describes is strict. -/
+/-- The promise made to the user, from `verifyWith`: a `proved` report means that
+every obligation of the snapshot it describes is strict. The command around it
+(options, the refusal of long numbers, printing, the exit code) is not covered. -/
 theorem pilotVerified (pkg cert root : FilePath) (report : Report)
     (h : Returns (verifyWith (preparePilot pilotUnit) pkg cert root) report)
     (proved : report.verdict = .proved) :
