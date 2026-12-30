@@ -1,0 +1,20 @@
+{
+  "name": "pendula-local-editor",
+  "displayName": "Pendula local reports",
+  "description": "Read-only navigation of explicitly selected Pendula verify reports.",
+  "version": "0.1.0",
+  "publisher": "pendula-local",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:pendula.loadReport"],
+  "contributes": {
+    "commands": [
+      { "command": "pendula.loadReport", "title": "Pendula: charger un rapport verify local" }
+    ],
+    "languages": [
+      { "id": "pendula", "aliases": ["Pendula"], "extensions": [".pdl"] }
+    ]
+  }
+}

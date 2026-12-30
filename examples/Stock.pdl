@@ -1,0 +1,11 @@
+module Stock;
+import Policy;
+
+fn reserve(stock: I32, request: I32) -> Result<I32, Insufficient>
+  requires available: stock >= 0 and stock < Policy::Limit;
+  requires positive: request > 0;
+  ensures accepted: request <= stock implies result = ok(stock - request);
+  ensures refused: request > stock implies result = error(Insufficient);
+{
+  if request > stock then error(Insufficient) else ok(stock - request)
+}

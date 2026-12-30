@@ -1,1 +1,4 @@
-* text=auto eol=lf
+# Snapshots, fixtures and reference hashes depend on the exact source bytes.
+* -text whitespace=cr-at-eol
+*.sh text eol=lf
+tools/files.txt text eol=lf

@@ -1,0 +1,67 @@
+module NoyauOpcodes;
+
+record Etat { pc: I32, valeur: I32, demande: I32 }
+
+const AtomMin: I32 = -8192;
+const JumpAnd: I32 = 3;
+const JumpOr: I32 = 8196;
+const JumpMax: I32 = 16388;
+
+fn indiceAtome(code: I32) -> I32
+  requires codeAtome: code >= AtomMin and code < 0;
+  ensures indexExact: as_int(result) + as_int(code) = as_int(-1);
+{ -1 - code }
+
+fn cible(pc: I32, code: I32) -> I32
+  requires instruction: pc >= 0 and pc < 8192;
+  requires codeSaut: code >= JumpAnd and code <= JumpMax;
+  ensures decalage:
+    as_int(result) - as_int(pc) =
+      as_int(code) - (if code < JumpOr then as_int(JumpAnd) else as_int(JumpOr));
+{
+  if code < JumpOr then pc + (code - JumpAnd) else pc + (code - JumpOr)
+}
+
+fn saute(code: I32, valeur: I32) -> Bool
+  requires codeSaut: code >= JumpAnd and code <= JumpMax;
+  requires booleen: valeur >= 0 and valeur <= 1;
+  ensures sens: result = (if code < JumpOr then valeur = 0 else valeur = 1);
+{
+  (code < JumpOr and valeur = 0) or (code >= JumpOr and valeur = 1)
+}
+
+fn demande(pc: I32, code: I32) -> Etat
+  requires position: pc >= 0 and pc < 8192;
+  requires codeAtome: code >= AtomMin and code < 0;
+  ensures reprise: result.pc = pc + 1 and result.valeur = -1;
+  ensures reference: as_int(result.demande) + as_int(code) = as_int(-1);
+{
+  Etat { pc: pc + 1, valeur: -1, demande: indiceAtome(code) }
+}
+
+fn pile(pc: I32, code: I32, valeur: I32) -> Etat
+  requires position: pc >= 0 and pc < 8192;
+  requires operation: code >= 0 and code <= 2;
+  requires registre:
+    if code = 2 then valeur >= 0 and valeur <= 1 else valeur = -1;
+  ensures positionSuivante: result.pc = pc + 1 and result.demande = -1;
+  ensures valeurSuivante:
+    if code < 2 then result.valeur = code else as_int(result.valeur) + as_int(valeur) = as_int(1);
+{
+  Etat { pc: pc + 1, valeur: if code = 2 then 1 - valeur else code, demande: -1 }
+}
+
+fn branche(pc: I32, destination: I32, valeur: I32, longueur: I32, prise: Bool) -> Etat
+  requires position: pc >= 0 and pc < longueur and longueur <= 8192;
+  requires registre: valeur >= 0 and valeur <= 1;
+  ensures transition:
+    if destination <= pc or destination > longueur
+    then result = Etat { pc: -1, valeur: -1, demande: -1 }
+    else if prise
+    then result = Etat { pc: destination, valeur: valeur, demande: -1 }
+    else result = Etat { pc: pc + 1, valeur: -1, demande: -1 };
+{
+  if destination <= pc or destination > longueur then Etat { pc: -1, valeur: -1, demande: -1 }
+  else if prise then Etat { pc: destination, valeur: valeur, demande: -1 }
+  else Etat { pc: pc + 1, valeur: -1, demande: -1 }
+}

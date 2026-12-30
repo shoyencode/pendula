@@ -1,0 +1,23 @@
+module NoyauDecision;
+
+fn strict(domaine: Bool, execution: Bool, definition: Bool, unicite: Bool) -> Bool
+  ensures exact: result = (domaine and execution and definition and unicite);
+{
+  domaine and execution and definition and unicite
+}
+
+fn droite(requisePour: Bool, gauche: Bool) -> Bool
+  ensures exact: result = (gauche = requisePour);
+{
+  gauche = requisePour
+}
+
+fn nie(valeur: Bool) -> Bool
+  ensures exact: result = (not valeur);
+{ not valeur }
+
+fn branche(biaisStrict: Bool, coefficientsDominants: Bool) -> Bool
+  ensures exact: result = (biaisStrict and coefficientsDominants);
+{
+  biaisStrict and coefficientsDominants
+}
