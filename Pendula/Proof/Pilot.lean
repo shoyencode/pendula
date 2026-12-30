@@ -436,7 +436,7 @@ def closeBranch (unit : UnitK) (rows : Formula.Branch) (weights : List Nat) :
     unless ← compareColumn unit lhs rhs weights false do return false
   return true
 
-private def fromCheck {α : Type} (result : Except String α) : Control α := do
+def fromCheck {α : Type} (result : Except String α) : Control α := do
   match result with
   | .ok value => return value
   | .error "BRANCH_LIMIT" => block "BRANCH_LIMIT"
@@ -449,7 +449,7 @@ private def fromCheck {α : Type} (result : Except String α) : Control α := do
   | .error "FORMULA_DEPTH" => block "K2_PILOT_LIMIT" "FORMULA_DEPTH"
   | .error reason => block "K2_PILOT_CHECKER" reason
 
-private def consume {α : Type} (remaining : IO.Ref Budget) (work : Work α) : Control α := do
+def consume {α : Type} (remaining : IO.Ref Budget) (work : Work α) : Control α := do
   let (value, left) ← fromCheck (work.run (← remaining.get))
   remaining.set left
   return value

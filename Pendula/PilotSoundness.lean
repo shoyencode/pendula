@@ -1,0 +1,280 @@
+import Pendula.Proof.Pilot
+
+/-!
+The soundness theorem of K/2, stated, and reduced to three links about the code of
+the pilot. Nothing here proves those links, so K/2 is **not** proven sound.
+
+`PilotSound` is the goal. `pilotSound_of_links` proves that the three links are
+enough to obtain it: they are what remains.
+-/
+
+set_option autoImplicit false
+
+namespace Pendula.Proof.Pilot
+
+open Pendula.Front
+
+/-- The nine pilot modules, read when this file is compiled, in the order of `loadPilot`. -/
+def pilotTexts : List (String × String) := [
+  ("Naturels.pdl", include_str "../examples-noyau/Naturels.pdl"),
+  ("Decision.pdl", include_str "../examples-noyau/Decision.pdl"),
+  ("Ponderation.pdl", include_str "../examples-noyau/Ponderation.pdl"),
+  ("Somme.pdl", include_str "../examples-noyau/Somme.pdl"),
+  ("Opcodes.pdl", include_str "../examples-noyau/Opcodes.pdl"),
+  ("Circuit.pdl", include_str "../examples-noyau/Circuit.pdl"),
+  ("Blocs.pdl", include_str "../examples-noyau/Blocs.pdl"),
+  ("Colonnes.pdl", include_str "../examples-noyau/Colonnes.pdl"),
+  ("Temoin.pdl", include_str "../examples-noyau/Temoin.pdl")]
+
+/-- `unit` is what parsing and compiling those nine texts gives. -/
+def IsPilot (unit : UnitK) : Prop :=
+  ∃ sources,
+    pilotTexts.mapM (fun m => parseSource ("examples-noyau/" ++ m.1) m.2) = .ok sources ∧
+    build sources = .ok unit
+
+/-- Some execution of `action` ends normally with `value`. -/
+def Returns {α : Type} (action : Control α) (value : α) : Prop :=
+  ∃ before after, action.run before = .ok (.ok value) after
+
+/-- The pilot accepts the certificate record `r` for the obligation `o` as strict. -/
+def Accepts (unit : UnitK) (o : Obligation) (r : Record) : Prop :=
+  ∃ remaining : IO.Ref Budget, Returns (pilotCheck unit remaining o r) true
+
+/-- The soundness theorem of K/2. -/
+def PilotSound : Prop :=
+  ∀ (unit : UnitK) (o : Obligation) (r : Record),
+    IsPilot unit → Accepts unit o r → o.model.Strict
+
+/-! ### The three links that remain -/
+
+/-- `Decision.pdl`: "strict" is answered only if all four facts hold. -/
+def DecisionLink (unit : UnitK) : Prop :=
+  ∀ (a b c d : Bool) (budget left : Budget),
+    (decision unit "strict" [a, b, c, d]).run budget = .ok (true, left) →
+      a = true ∧ b = true ∧ c = true ∧ d = true
+
+/-- Circuit, linear evaluation and comparison: an accepted witness satisfies the formula. -/
+def WitnessLink (unit : UnitK) : Prop :=
+  ∀ (f : Formula) (width : Nat) (values : Assignment) (budget left : Budget),
+    (checkWitness unit f width values).run budget = .ok (true, left) → f.eval values = true
+
+/-- Column sums: a branch the pilot closes is closed by the Lean checker too. -/
+def ClosureLink (unit : UnitK) : Prop :=
+  ∀ (rows : Formula.Branch) (weights : List Nat) (budget left : Budget),
+    (closeBranch unit rows weights).run budget = .ok (true, left) →
+      Formula.check [rows] [weights] = true
+
+/-! ### The links are enough -/
+
+namespace Returns
+
+variable {α β : Type}
+
+theorem of_bind {a : Control α} {f : α → Control β} {v : β} (h : Returns (a >>= f) v) :
+    ∃ x, Returns a x ∧ Returns (f x) v := by
+  obtain ⟨before, after, h⟩ := h
+  change EST.bind (a.run) (ExceptT.bindCont f) before = _ at h
+  unfold EST.bind at h
+  split at h
+  · rename_i result middle first
+    cases result with
+    | ok x => exact ⟨x, ⟨before, middle, first⟩, ⟨middle, after, h⟩⟩
+    | error e => cases h
+  · cases h
+
+theorem of_pure {v w : α} (h : Returns (Pure.pure v) w) : v = w := by
+  obtain ⟨before, after, h⟩ := h
+  cases h
+  rfl
+
+theorem of_throw {e : Failure} {v : α} (h : Returns (MonadExceptOf.throw e : Control α) v) :
+    False := by
+  obtain ⟨before, after, h⟩ := h
+  cases h
+
+end Returns
+
+private theorem not_block {α : Type} {tag detail : String} {v : α}
+    (h : Returns (block (α := α) tag detail) v) : False :=
+  Returns.of_throw h
+
+private theorem not_reject {α : Type} {reason : String} {v : α}
+    (h : Returns (rejectCertificate (α := α) reason) v) : False :=
+  Returns.of_throw h
+
+private theorem of_fromCheck {α : Type} {result : Except String α} {v : α}
+    (h : Returns (fromCheck result) v) : result = .ok v := by
+  unfold fromCheck at h
+  split at h
+  · rw [Returns.of_pure h]
+  all_goals first
+    | exact (not_block h).elim
+    | exact (not_reject h).elim
+
+private theorem of_consume {α : Type} {remaining : IO.Ref Budget} {work : Work α} {v : α}
+    (h : Returns (consume remaining work) v) :
+    ∃ budget left, work.run budget = .ok (v, left) := by
+  unfold consume at h
+  obtain ⟨budget, _, h⟩ := Returns.of_bind h
+  obtain ⟨pair, ran, h⟩ := Returns.of_bind h
+  obtain ⟨value, left⟩ := pair
+  obtain ⟨_, _, h⟩ := Returns.of_bind h
+  have eq := Returns.of_pure h
+  subst eq
+  exact ⟨budget, left, of_fromCheck ran⟩
+
+/-- What a successful `pilotEvidence` establishes about its formula. -/
+private def Established (q : Formula) : Evidence → Prop
+  | .witness values => q.eval values = true
+  | .closed _ => q.Empty
+  | .unknown => True
+
+private theorem closed_rows {unit : UnitK} (link : ClosureLink unit)
+    {remaining : IO.Ref Budget} {label : String}
+    (xs : List (Formula.Branch × List Nat)) {out : PUnit}
+    (h : Returns (ForIn.forIn xs PUnit.unit fun x _ => do
+      let ok ← consume remaining (closeBranch unit x.1 x.2)
+      if ok = true then pure (ForInStep.yield PUnit.unit)
+      else do
+        rejectCertificate (α := PUnit) s!"K2_PILOT_CLOSURE {label}"
+        pure (ForInStep.yield PUnit.unit)) out) :
+    ∀ x ∈ xs, Formula.check [x.1] [x.2] = true := by
+  induction xs with
+  | nil => simp
+  | cons x rest ih =>
+    rw [List.forIn_cons] at h
+    obtain ⟨step, first, h⟩ := Returns.of_bind h
+    obtain ⟨ok, ran, first⟩ := Returns.of_bind first
+    cases ok with
+    | false =>
+      obtain ⟨_, bad, _⟩ := Returns.of_bind first
+      exact (not_reject bad).elim
+    | true =>
+      have eq := Returns.of_pure first
+      subst eq
+      obtain ⟨budget, left, ran⟩ := of_consume ran
+      intro y member
+      rcases List.mem_cons.mp member with rfl | tail
+      · exact link _ _ _ _ ran
+      · exact ih h y tail
+
+private theorem check_of_rows (rows : Formula.Branches) (ws : Formula.Weights)
+    (length : rows.length = ws.length)
+    (each : ∀ x ∈ rows.zip ws, Formula.check [x.1] [x.2] = true) :
+    Formula.check rows ws = true := by
+  rw [Formula.checkColumns]
+  refine ⟨length, fun p member => ?_⟩
+  have single := (Formula.checkColumns [p.1] [p.2]).mp (each p member)
+  exact single.2 (p.1, p.2) (by simp)
+
+private theorem evidence_sound {unit : UnitK} (witness : WitnessLink unit)
+    (closure : ClosureLink unit) {remaining : IO.Ref Budget} {label : String} {q : Formula}
+    {width : Nat} {e : Evidence} {out : Unit}
+    (h : Returns (pilotEvidence unit remaining label q width e) out) : Established q e := by
+  cases e with
+  | unknown => trivial
+  | witness values =>
+    unfold pilotEvidence at h
+    obtain ⟨ok, ran, h⟩ := Returns.of_bind h
+    cases ok with
+    | false =>
+      exact (not_reject h).elim
+    | true =>
+      obtain ⟨budget, left, ran⟩ := of_consume ran
+      exact witness q width values budget left ran
+  | closed weights =>
+    unfold pilotEvidence at h
+    dsimp only at h
+    split at h
+    · split at h
+      · rename_i admissible
+        obtain ⟨_, loop, _⟩ := Returns.of_bind h
+        have each := closed_rows closure _ loop
+        have length : (q.branches true).length = weights.length := by
+          unfold admissibleWeights at admissible
+          simp at admissible
+          exact admissible.1
+        exact Formula.closed q weights (check_of_rows _ _ length each)
+      · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+        exact (not_reject bad).elim
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_block bad).elim
+
+private theorem loop_evidence {unit : UnitK} (witness : WitnessLink unit)
+    (closure : ClosureLink unit) {remaining : IO.Ref Budget} {name : String} {width : Nat}
+    (xs : List (String × Formula × Evidence)) {out : PUnit}
+    (h : Returns (ForIn.forIn xs PUnit.unit fun x _ => do
+      pilotEvidence unit remaining (toString name ++ toString "/" ++ toString x.1) x.2.1 width x.2.2
+      pure (ForInStep.yield PUnit.unit)) out) :
+    ∀ x ∈ xs, Established x.2.1 x.2.2 := by
+  induction xs with
+  | nil => simp
+  | cons x rest ih =>
+    rw [List.forIn_cons] at h
+    obtain ⟨step, first, h⟩ := Returns.of_bind h
+    obtain ⟨_, ran, first⟩ := Returns.of_bind first
+    have eq := Returns.of_pure first
+    subst eq
+    intro y member
+    rcases List.mem_cons.mp member with rfl | tail
+    · exact evidence_sound witness closure ran
+    · exact ih h y tail
+
+/-- The part of `pilotCheck` after the size limit: acceptance gives the four facts. -/
+private theorem pilotSound_body {unit : UnitK} (decide : DecisionLink unit) {remaining : IO.Ref Budget}
+    {o : Obligation} {r : Record} {rest : Control Bool}
+    (rest_eq : rest = consume remaining (decision unit "strict"
+      [match r.domain with | .witness _ => true | _ => false,
+       match r.violation with | .closed _ => true | _ => false,
+       match r.undefinedPost with | .closed _ => true | _ => false,
+       match r.ambiguous with | .closed _ => true | _ => false]))
+    (accepted : Returns rest true)
+    (domain : Established o.model.domain r.domain)
+    (violation : Established o.model.violation r.violation)
+    (undefinedPost : Established o.model.undefinedPost r.undefinedPost)
+    (ambiguous : Established o.model.ambiguous r.ambiguous) : o.model.Strict := by
+  subst rest_eq
+  obtain ⟨budget, left, ran⟩ := of_consume accepted
+  obtain ⟨d, v, u, a⟩ := decide _ _ _ _ _ _ ran
+  cases hd : r.domain <;> rw [hd] at d domain <;> simp at d
+  cases hv : r.violation <;> rw [hv] at v violation <;> simp at v
+  cases hu : r.undefinedPost <;> rw [hu] at u undefinedPost <;> simp at u
+  cases ha : r.ambiguous <;> rw [ha] at a ambiguous <;> simp at a
+  exact o.model.strict (o.model.inhabited _ domain) (o.model.correct violation)
+    (o.model.defined undefinedPost) (o.model.unique ambiguous)
+
+theorem pilotSound_of_links
+    (links : ∀ unit, IsPilot unit →
+      DecisionLink unit ∧ WitnessLink unit ∧ ClosureLink unit) : PilotSound := by
+  intro unit o r pilot ⟨remaining, h⟩
+  obtain ⟨decide, witness, closure⟩ := links unit pilot
+  unfold pilotCheck at h
+  dsimp only at h
+  split at h
+  · -- Over the size limit, the pilot only refuses.
+    exfalso
+    repeat' first
+      | exact Bool.false_ne_true (Returns.of_pure h)
+      | exact not_block (Returns.of_bind h).choose_spec.1
+      | exact not_reject (Returns.of_bind h).choose_spec.1
+      | split at h
+  · -- The loop over the four evidences, one turn at a time.
+    obtain ⟨_, loop, h⟩ := Returns.of_bind h
+    have each := loop_evidence witness closure _ loop
+    have domain := each ("domain_inhabited", o.model.domain, r.domain) (by simp)
+    have violation := each ("total_correctness", o.model.violation, r.violation) (by simp)
+    have undefinedPost := each ("postconditions_defined", o.model.undefinedPost, r.undefinedPost)
+      (by simp)
+    have ambiguous := each ("result_uniqueness", o.model.ambiguous, r.ambiguous) (by simp)
+    dsimp only at domain violation undefinedPost ambiguous
+    cases shape : o.alternative r.violation <;> cases given : r.alternative <;>
+      rw [shape, given] at h <;> dsimp only at h
+    · exact pilotSound_body decide rfl h domain violation undefinedPost ambiguous
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_reject bad).elim
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_reject bad).elim
+    · obtain ⟨_, _, h⟩ := Returns.of_bind h
+      exact pilotSound_body decide rfl h domain violation undefinedPost ambiguous
+
+end Pendula.Proof.Pilot

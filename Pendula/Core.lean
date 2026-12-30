@@ -29,7 +29,27 @@ inductive Value where
   | table (name : String) (entries : List TableEntry)
   | success (v : Value)
   | failure (reason : String)
-  deriving BEq
+
+-- Written by hand: `deriving BEq` yields an opaque function on this nested type,
+-- about which nothing can be proved.
+mutual
+def Value.beq : Value → Value → Bool
+  | .num a, .num b => a == b
+  | .truth a, .truth b => a == b
+  | .vector a, .vector b => a == b
+  | .record a xs, .record b ys => a == b && Value.beqFields xs ys
+  | .table a xs, .table b ys => a == b && xs == ys
+  | .success a, .success b => Value.beq a b
+  | .failure a, .failure b => a == b
+  | _, _ => false
+
+def Value.beqFields : List (String × Value) → List (String × Value) → Bool
+  | [], [] => true
+  | (k, a) :: xs, (l, b) :: ys => k == l && Value.beq a b && Value.beqFields xs ys
+  | _, _ => false
+end
+
+instance : BEq Value := ⟨Value.beq⟩
 
 structure Issue where
   tag : String
