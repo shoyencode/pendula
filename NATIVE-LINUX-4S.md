@@ -49,7 +49,7 @@ is parameterized by the `I32` value of the binding: the reference in the tree
 does not contain the number. `checkStock` therefore also checks the source
 declaration, its typed form and the value of the constant in the built unit.
 The link to execution is the comparison of the real projections with
-the forms of these derivations. Lean does not demonstrate the result of this
+the forms of these derivations. Lean does not prove the result of this
 comparison for the files read.
 
 ## Counter-tests and limits
@@ -64,11 +64,11 @@ The variant at `50` is built in a temporary directory deleted
 after the trial. The DOM-1 counter-tests do not separately modify
 the operator, the order of the operands, the label or the nature of the clause.
 
-**First link not demonstrated:** from the `.pdl` bytes to the trees and the
+**First link not proved:** from the `.pdl` bytes to the trees and the
 bindings actually built. The oracle, the projection and its comparisons
 constitute here an executable check, not a theorem relating `parseSource`,
 `build` or `Reader.validate` to the relation. The semantics of the K/2
-evaluator, the check of budgets and the link to native code are not demonstrated.
+evaluator, the check of budgets and the link to native code are not proved.
 The tools and the observed host remain assumed correct. No conclusion
 on the execution or the uniqueness of the library is delivered.
 
@@ -77,7 +77,7 @@ on the execution or the uniqueness of the library is delivered.
 Host observed: Ubuntu x86-64 under WSL 2, with GCC, binutils, glibc and
 Python 3. Lean 4.37.1 and Lake
 `5.0.0-src+6be762c`, revision `6be762c4573d467cf3159beda61a8e74cc269a36`,
-were already present. Start from a local Git archive of the candidacy
+were already present. Start from a local Git archive of the candidate
 (`git archive --format=tar HEAD`), extracted on the Linux file
 system into a new directory without `.lake`. From its root, open an
 isolated subshell in which to execute the replay commands, without
