@@ -476,4 +476,95 @@ theorem columnStep_ok {data digits : Array Int} {width cursor : Int} {weight out
   refine ⟨t, cursor + width, true, rfl, fun _ => ⟨rfl, nonneg, positive, rfl, w, hw, ?_⟩⟩
   rw [sumValue, extendedValue, value]
 
+/-- The sum of the first `count` terms. -/
+def total (term : Nat → Int) : Nat → Int
+  | 0 => 0
+  | count + 1 => total term count + term count
+
+/-- What column `k` of `data`, `width` digits wide, weighs. -/
+def weighted (data weights : Array Int) (width k : Nat) : Int :=
+  weights[k]?.getD 0 * val ((data.toList.drop (k * width)).take width)
+
+/-- The loop of `comparer` over one side: a valid end holds the whole weighted sum. -/
+private theorem columns_ok {data weights : Array Int} {width : Int} {final : Value}
+    (positive : 1 ≤ width)
+    (loop : ∀ (P : Nat → Value → Prop), P 0 (column #[] 0 true) →
+      (∀ (i : Nat) (state next : Value), i < weights.size → P i state →
+        ∀ (args rest tail : List Value) (weight : Value) (w : Int), weights[i]? = some w →
+          weight = .num w → tail = [weight, state] → rest = .num width :: tail →
+          args = .vector data :: rest →
+          Calls runtime "NoyauColonnes::avanceColonne" args next → P (i + 1) next) →
+      P weights.size final) :
+    ∃ (digits : Array Int) (cursor : Int) (valid : Bool), final = column digits cursor valid ∧
+      (valid = true → val digits.toList = total (weighted data weights width.toNat) weights.size) := by
+  have done := loop (fun i state => ∃ (digits : Array Int) (cursor : Int) (valid : Bool),
+      state = column digits cursor valid ∧ (valid = true → cursor = i * width ∧
+        val digits.toList = total (weighted data weights width.toNat) i))
+    ⟨#[], 0, true, rfl, fun _ => ⟨by simp, rfl⟩⟩
+    (fun i state next _ holds _ _ _ _ w found isWeight tail rest args called => by
+      subst isWeight tail rest args
+      obtain ⟨digits, cursor, valid, rfl, exact⟩ := holds
+      obtain ⟨digits', cursor', valid', rfl, step⟩ := columnStep_ok called
+      refine ⟨digits', cursor', valid', rfl, fun yes => ?_⟩
+      obtain ⟨before, -, -, moved, w', same, value⟩ := step yes
+      cases same
+      obtain ⟨here, sum⟩ := exact before
+      refine ⟨by rw [moved, here, Int.natCast_succ, Int.add_mul, Int.one_mul], ?_⟩
+      have at' : cursor.toNat = i * width.toNat := by
+        rw [here, Int.toNat_mul (by omega) (by omega), Int.toNat_natCast]
+      rw [value, sum, at']
+      simp [total, weighted, found])
+  obtain ⟨digits, cursor, valid, result, exact⟩ := done
+  exact ⟨digits, cursor, valid, result, fun yes => (exact yes).2⟩
+
+/-- `NoyauColonnes::comparer`: a `true` answer orders the two weighted sums. -/
+theorem compare_ok {a b weights : Array Int} {width : Int} {strict : Bool}
+    (h : Calls runtime "NoyauColonnes::comparer"
+      [.vector a, .vector b, .vector weights, .num width, .truth strict] (.success (.truth true))) :
+    total (weighted b weights width.toNat) weights.size
+        ≤ total (weighted a weights width.toNat) weights.size ∧
+      (strict = true → total (weighted b weights width.toNat) weights.size
+        < total (weighted a weights width.toNat) weights.size) := by
+  open_body 36 h
+  obtain ⟨positive, -, -, -, -, -, -, -, -, -, -, left, leftLoop, right, rightLoop,
+    ⟨_, _, leftShape, leftValid⟩, ⟨_, _, rightShape, rightValid⟩,
+    ordered, ⟨_, ⟨first, firstDigits, _, ⟨second, secondDigits, rfl⟩, rfl⟩, called⟩, answer⟩ := h
+  obtain ⟨leftSum, leftCursor, leftOk, rfl, leftValue⟩ := columns_ok positive leftLoop
+  obtain ⟨rightSum, rightCursor, rightOk, rfl, rightValue⟩ := columns_ok positive rightLoop
+  unfold column at leftShape rightShape
+  cases leftShape; cases rightShape
+  simp [List.lookup] at leftValid rightValid
+  have leftValue := leftValue leftValid
+  have rightValue := rightValue rightValid
+  unfold column at firstDigits secondDigits
+  rcases answer with ⟨isStrict, rfl⟩ | ⟨isLax, rfl⟩
+  · subst isStrict
+    rcases firstDigits with ⟨-, _, _, shape, found⟩ | ⟨impossible, -⟩
+    rotate_left
+    · cases impossible
+    rcases secondDigits with ⟨-, _, _, shape', found'⟩ | ⟨impossible, -⟩
+    rotate_left
+    · cases impossible
+    cases shape; cases shape'
+    simp [List.lookup] at found found'
+    subst found found'
+    obtain ⟨r, result, order⟩ := le_ok called
+    cases result
+    rw [leftValue, rightValue] at order
+    simp at order
+    exact ⟨by omega, fun _ => order⟩
+  · subst isLax
+    rcases firstDigits with ⟨impossible, -⟩ | ⟨-, _, _, shape, found⟩
+    · cases impossible
+    rcases secondDigits with ⟨impossible, -⟩ | ⟨-, _, _, shape', found'⟩
+    · cases impossible
+    cases shape; cases shape'
+    simp [List.lookup] at found found'
+    subst found found'
+    obtain ⟨r, result, order⟩ := le_ok called
+    cases result
+    rw [leftValue, rightValue] at order
+    simp at order
+    exact ⟨order, fun impossible => by cases impossible⟩
+
 end Pendula.Proof.Pilot.Closure
