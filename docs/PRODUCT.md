@@ -9,7 +9,7 @@ Outline validated by the owner. It only changes with their agreement.
 5. **Technologies**: Lean 4.37.1 and Lake, without database or hosting.
 6. **Tests**: on GitHub's Ubuntu, with the official Lean checked by its hash. WSL 2 is not covered.
 7. **Architecture**: the official base on `main`, the two candidates on separate branches.
-8. **Language**: English. The French documents of the archive will be translated.
+8. **Language**: English. The French documents of the archive will be translated. The language's keywords and messages exist in French and English, and both are kept. Documents and comments are in English.
 9. **Repository**: private, and stays private. Its versions are published under Apache 2.0 in a separate public copy with a clean history, each one after the owner's click.
 10. **Approvals**: none for ordinary work. A short list of locked files, in `.github/CODEOWNERS`, waits for the owner's click.
 11. **Sensitive points**: `Verify.lean` stays the official checker as long as K/2 is not proven and counter-reviewed. No axiom added to make a proof pass.
