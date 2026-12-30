@@ -105,7 +105,27 @@ inductive Ty where
   | record (name : String) (fields : List (String × Ty))
   | table (name : String) (capacity : Nat) (payload : String)
   | outcome (payload : Ty) (errors : List String)
-  deriving BEq, Inhabited
+  deriving Inhabited
+
+-- Written by hand, like the equality of `Value`: the derived one is opaque.
+mutual
+def Ty.beq : Ty → Ty → Bool
+  | .i32, .i32 => true
+  | .bool, .bool => true
+  | .math, .math => true
+  | .vector, .vector => true
+  | .record a xs, .record b ys => a == b && Ty.beqFields xs ys
+  | .table a m p, .table b n q => a == b && m == n && p == q
+  | .outcome a es, .outcome b fs => Ty.beq a b && es == fs
+  | _, _ => false
+
+def Ty.beqFields : List (String × Ty) → List (String × Ty) → Bool
+  | [], [] => true
+  | (k, a) :: xs, (l, b) :: ys => k == l && Ty.beq a b && Ty.beqFields xs ys
+  | _, _ => false
+end
+
+instance : BEq Ty := ⟨Ty.beq⟩
 
 def Ty.render : Ty → String
   | .i32 => "I32"
