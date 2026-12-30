@@ -43,7 +43,7 @@ def equalValues (t : Token) : Value → Value → EvalM Bool
   | .success a, .success b => equalValues t a b
   | a, b => pure (a == b)
 
--- A match rather than `==`, so that it unfolds without going through `Ty.beq`.
+-- `ty == .i32` goes through the opaque equality derived for `Ty`.
 def _root_.Pendula.Front.Ty.isI32 : Ty → Bool
   | .i32 => true
   | _ => false
@@ -266,7 +266,7 @@ def invoke (rt : Runtime) (depth : Nat) (site : Token) (d : Decl Ty) (args : Lis
 termination_by (depth, 2, 0)
 end
 
-def readArg (ty : Ty) (s : String) : Except Issue Value := do
+private def readArg (ty : Ty) (s : String) : Except Issue Value := do
   if let .table .. := ty then return ← parseLiteral ty s
   if ty == .vector then return ← parseLiteral ty s
   if let .record .. := ty then
@@ -298,7 +298,7 @@ def UnitK.renderConstants (u : UnitK) : List String :=
 def UnitK.render (u : UnitK) : String :=
   String.intercalate "\n" (Front.render u.program u.records u.tables :: u.renderConstants)
 
-def arguments (d : Decl Ty) (args : List String) : Except Issue (List Value) := do
+private def arguments (d : Decl Ty) (args : List String) : Except Issue (List Value) := do
   if args.length != d.params.length then
     throw {Issue.mismatch "ARITY" (toString d.params.length) (toString args.length) with
       owner := some d.name.text}

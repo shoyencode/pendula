@@ -1,4 +1,4 @@
-import Pendula.Eval
+import Pendula.PilotProgram
 import Pendula.Diagnostics
 
 set_option autoImplicit false
@@ -197,30 +197,75 @@ private def evaluatedWith (run : Nat → Except Issue (Value × Nat)) : Work Val
 def evaluated (unit : UnitK) (entry : String) (args : List String) : Work Value :=
   evaluatedWith (unit.runWithFuel entry args)
 
+/-!
+The pilot gives `Value`s to its program, never text: no step of a check goes
+through the lexer or the parser of the arguments. `checkArgument` keeps the
+refusals that reading the same value from text would give, with the same tags.
+`evaluated` above remains for the tests, which call the modules with text.
+-/
+
+def checkArgument (ty : Ty) (value : Value) : Except Issue Value :=
+  match ty, value with
+  | .i32, .num n => if fitsI32 n then .ok value else .error {tag := "ARGUMENT"}
+  | .bool, .truth _ => .ok value
+  | .vector, .vector items =>
+    if !(items.toList.take maxVectorItems).all fitsI32 then .error {tag := "SYNTAX"}
+    else if items.size > maxVectorItems then .error {tag := "VECTOR_LIMIT"}
+    else .ok value
+  | _, _ => .error {tag := "ARGUMENT"}
+
+def checkArguments (params : List (Token × Ty)) (args : List Value) :
+    Except Issue (List Value) := do
+  unless args.length == params.length do throw {tag := "ARITY"}
+  (params.zip args).mapM fun ((_, ty), value) => checkArgument ty value
+
+/-- `UnitK.prepareRun` with `Value`s instead of text. -/
+def prepareValues (unit : UnitK) (name : String) (fixedArgs : List Value) :
+    Except Issue (List Value → Nat → Except Issue (Value × Nat)) := do
+  let some d := unit.program.find? (fun d => !d.constant && d.name.text == name)
+    | throw {tag := "ENTRY", detail := name}
+  let fixed ← checkArguments (d.params.take fixedArgs.length) fixedArgs
+  let remaining := d.params.drop fixedArgs.length
+  return fun args fuel => do
+    let values ← checkArguments remaining args
+    (invoke ⟨unit.program, unit.constants, !unit.tables.isEmpty⟩ fuel d.name d
+      (fixed ++ values)).run fuel
+
+def called (unit : UnitK) (entry : String) (args : List Value) : Work Value :=
+  evaluatedWith fun fuel => do (← prepareValues unit entry []) args fuel
+
 def decision (unit : UnitK) (entry : String) (args : List Bool) : Work Bool := do
-  match ← evaluated unit ("NoyauDecision::" ++ entry) (args.map toString) with
+  match ← called unit ("NoyauDecision::" ++ entry) (args.map .truth) with
   | .truth b => return b
   | _ => throw "DECISION_SHAPE"
 
 def vectorArg {α : Type} [ToString α] (xs : List α) : String :=
   "vec[" ++ String.intercalate "," (xs.map toString) ++ "]"
 
-private def natArgs (ns : List Nat) : List String :=
-  ns.map (vectorArg ∘ digits)
+def vectorValue (xs : List Nat) : Value :=
+  .vector (xs.map Int.ofNat).toArray
 
-def computeNat (unit : UnitK) (entry : String) (args : List String) : Work Nat := do
-  match ← evaluated unit entry args with
-  | .success (.vector items) =>
+private def natValues (ns : List Nat) : List Value :=
+  ns.map (vectorValue ∘ digits)
+
+private def natResult : Value → Work Nat
+  | .success (.vector items) => do
     unless items.all (fun n => 0 ≤ n && n.toNat < radix) do throw "NAT_DIGIT_SHAPE"
     return fromDigits (items.toList.map Int.toNat)
   | .failure reason => throw ("NAT_DIGIT_" ++ reason)
   | _ => throw "NAT_DIGIT_RESULT"
 
+def computeNat (unit : UnitK) (entry : String) (args : List String) : Work Nat := do
+  natResult (← evaluated unit entry args)
+
+private def calledNat (unit : UnitK) (entry : String) (args : List Value) : Work Nat := do
+  natResult (← called unit entry args)
+
 private def sum (unit : UnitK) (a b : Nat) : Work Nat :=
-  computeNat unit "NoyauSomme::sumDigits" (natArgs [a, b])
+  calledNat unit "NoyauSomme::sumDigits" (natValues [a, b])
 
 def le (unit : UnitK) (a b : Nat) : Work Bool := do
-  match ← evaluated unit "NoyauSomme::infOuEgal" (natArgs [a, b]) with
+  match ← called unit "NoyauSomme::infOuEgal" (natValues [a, b]) with
   | .success (.truth result) => return result
   | .failure reason => throw ("NAT_DIGIT_" ++ reason)
   | _ => throw "NAT_DIGIT_RESULT"
@@ -232,9 +277,9 @@ def evalLin (unit : UnitK) (term : Lin) (values : Assignment) : Work Nat := do
   unless pairs.length ≤ maxSlots && width * pairs.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
   let coefficients := coeffs.flatMap (paddedDigits width)
   let valuation := pairs.flatMap fun (_, v) => bitsLE 32 v
-  computeNat unit "NoyauTemoin::scalaire"
-    [vectorArg (digits term.bias), vectorArg coefficients, vectorArg valuation,
-      toString width, toString pairs.length]
+  calledNat unit "NoyauTemoin::scalaire"
+    [vectorValue (digits term.bias), vectorValue coefficients, vectorValue valuation,
+      .num (Int.ofNat width), .num (Int.ofNat pairs.length)]
 
 private def compileFormula (depth : Nat) (atoms : Array Row) (f : Formula) :
     Work (List Int × Array Row) := fun budget =>
@@ -366,7 +411,7 @@ private def circuitBatches (code : List Int) : Array Nat :=
 
 def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
     Work Bool := do
-  let run ← match unit.prepareRun "NoyauCircuit::avancer" [vectorArg code] with
+  let run ← match prepareValues unit "NoyauCircuit::avancer" [.vector code.toArray] with
     | .ok run => pure run
     | .error issue => throw issue.tag
   let batches := circuitBatches code
@@ -375,7 +420,7 @@ def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
   let mut head : Int := -1
   for _ in [:code.length + 1] do
     let some batch := batches[pc.toNat]? | throw "CIRCUIT_SHAPE"
-    let result ← evaluatedWith (run [toString pc, toString head, toString batch])
+    let result ← evaluatedWith (run [.num pc, .num head, .num (Int.ofNat batch)])
     let .success (.record "NoyauOpcodes::Etat"
         [("pc", .num next), ("valeur", .num value), ("demande", .num atom)]) := result
       | throw "CIRCUIT_SHAPE"
@@ -401,20 +446,20 @@ def checkWitness (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment
     let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
     le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
 
-private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List String) := do
+private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List Value) := do
   let left := lhs.map digits
   let right := rhs.map digits
   let width := digitWidth (left ++ right)
   unless width * weights.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
   let flatten := fun (side : List (List Nat)) =>
     side.flatMap (paddedDigits width)
-  return [vectorArg (flatten left), vectorArg (flatten right), vectorArg weights,
-    toString width, toString strict]
+  return [vectorValue (flatten left), vectorValue (flatten right), vectorValue weights,
+    .num (Int.ofNat width), .truth strict]
 
 def compareColumn (unit : UnitK) (lhs rhs weights : List Nat) (strict : Bool) :
     Work Bool := do
   let args ← columnArgs lhs rhs weights strict
-  match ← evaluated unit "NoyauColonnes::comparer" args with
+  match ← called unit "NoyauColonnes::comparer" args with
   | .success (.truth result) => return result
   | .failure _ => throw "WEIGHTS_SHAPE"
   | _ => throw "NAT_DIGIT_RESULT"
@@ -497,17 +542,6 @@ def preparePilot (unit : UnitK) (budget : Budget := {}) :
     IO (Obligation → Record → Control Bool) :=
   return pilotCheck unit (← IO.mkRef budget)
 
-private def pilotModules : List (String × String) := [
-  ("Naturels.pdl", "87a30f914e2dbc582360ecff756028cf95cd32569c699f6f3c0d1270f6ea088c"),
-  ("Decision.pdl", "c2a12a604656a870af92158e17487da41bc4bcfc8aa48e0d88dc7ba7ed341ee4"),
-  ("Ponderation.pdl", "5660d2e379257d6ef905b3c3e7b208cfa080e52d73c7a52265b0011449e3f105"),
-  ("Somme.pdl", "3be709fc46d41a33076ec4128849e3fd079fe743412a25d5eb7349642187199a"),
-  ("Opcodes.pdl", "180970d23cda8497dca9d6b26b5c8df628d5187621dba823b9280352f1d87300"),
-  ("Circuit.pdl", "dcb15faf2f99ed36490f7623242f65bfec660ef13dab6505fcfa68203ff7390b"),
-  ("Blocs.pdl", "7a4f457d56d835352acdfbb20dd77f250d90d4567d508f4429264614686360fc"),
-  ("Colonnes.pdl", "cfa15ff6dc1543a49735478c067e66733a552a16f8e3d101b0c969373a8bf1ee"),
-  ("Temoin.pdl", "a967724d1bc97a315c7907c5ce8c7baafc14db3d50f761ff1a3a68199c87f7bd")]
-
 def loadPilot : Control UnitK := do
   unless Lean.versionString == "4.37.1" &&
       Lean.githash == "6be762c4573d467cf3159beda61a8e74cc269a36" do
@@ -519,8 +553,12 @@ def loadPilot : Control UnitK := do
     match parseSource path text with
     | .ok source => pure source
     | .error issue => block "K2_PILOT_SOURCE" s!"{path}: {issue}"
+  -- The program that runs is `pilotUnit`, the one `PilotSound` is about. The files
+  -- only have to compile to the same program.
   match build modules with
-  | .ok unit => return unit
+  | .ok unit =>
+    unless unit.render == pilotUnit.render do block "K2_PILOT_SOURCE" "compiled program"
+    return pilotUnit
   | .error issue => block "K2_PILOT_SOURCE" (toString issue)
 
 def pilotLimits : Pendula.Diagnostics.PilotLimits :=

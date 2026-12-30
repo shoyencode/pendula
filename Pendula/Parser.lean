@@ -7,60 +7,51 @@ namespace Pendula.Front
 private def isStart (c : Char) := c.isAlpha || c == '_'
 private def isPart (c : Char) := isStart c || c.isDigit
 
--- What `text.replace "\r\n" "\n"` does, without the string searcher of the core
--- library, part of which is opaque.
-def joinCrlf : List Char → List Char
-  | '\r' :: '\n' :: rest => '\n' :: joinCrlf rest
-  | c :: rest => c :: joinCrlf rest
-  | [] => []
-
-private def isControl (c : Char) : Bool :=
-  c == '\r' || c == '\x00' || (0x202a ≤ c.toNat && c.toNat ≤ 0x202e) ||
-    (0x2066 ≤ c.toNat && c.toNat ≤ 0x2069) || [0x061c, 0x200e, 0x200f].contains c.toNat
-
--- One step consumes at least one character: that is why the recursion ends.
-private def scan (file : String) (chars : List Char) (tokens : Array Token) (line column : Nat)
-    (comment : Option Token) : Except Issue (List Token) :=
-  match chars with
-  | [] =>
-    match comment with
-    | some t => throw (t.issue "LEX_COMMENT" "commentaire non terminé")
-    | none => pure (tokens.push ⟨file, line, column, "<fin>"⟩).toList
-  | c :: rest =>
-    let next := rest.head?.getD '\x00'
-    let pair := String.ofList [c, next]
+private def lex (file text : String) : Except Issue (List Token) := do
+  let chars := (text.replace "\r\n" "\n").toList.toArray
+  let mut tokens := #[]
+  let mut i := 0
+  let mut line := 1
+  let mut column := 1
+  let mut comment : Option Token := none
+  while i < chars.size do
+    let c := chars[i]!
+    let pair := String.ofList [c, chars[i+1]?.getD '\x00']
     let t : Token := ⟨file, line, column, toString c⟩
-    if isControl c then
+    if c == '\r' || c == '\x00' || (0x202a ≤ c.toNat && c.toNat ≤ 0x202e) ||
+        (0x2066 ≤ c.toNat && c.toNat ≤ 0x2069) || [0x061c, 0x200e, 0x200f].contains c.toNat then
       throw (t.issue "LEX_CONTROL" "caractère de contrôle interdit")
-    else if c == '\n' then
-      scan file rest tokens (line + 1) 1 comment
-    else if comment.isSome then
-      if pair == "*/" then scan file rest.tail tokens line (column + 2) none
+    if c == '\n' then
+      line := line + 1
+      column := 1
+      i := i + 1
+      continue
+    let start := i
+    if comment.isSome then
+      if pair == "*/" then
+        comment := none
+        i := i + 2
       else if pair == "/*" then
         throw (t.issue "LEX_COMMENT" "commentaire imbriqué interdit")
-      else scan file rest tokens line (column + 1) comment
+      else i := i + 1
     else if pair == "/*" then
-      scan file rest.tail tokens line (column + 2) (some t)
+      comment := some t
+      i := i + 2
     else if c == ' ' || c == '\t' then
-      scan file rest tokens line (column + 1) comment
-    else if isStart c || c.isDigit then
-      let more := rest.takeWhile isPart
-      scan file (rest.dropWhile isPart) (tokens.push { t with text := String.ofList (c :: more) })
-        line (column + 1 + more.length) comment
-    else if ["::", "->", "=>", "<=", ">=", "!="].contains pair then
-      scan file rest.tail (tokens.push { t with text := pair }) line (column + 2) comment
-    else if "(){}[];:,.=<>+-".toList.contains c then
-      scan file rest (tokens.push t) line (column + 1) comment
-    else throw (t.issue "LEX_CHAR" s!"caractère inattendu : {c}")
-termination_by chars.length
-decreasing_by
-  all_goals simp only [List.length_cons, List.length_tail]
-  all_goals first
-    | omega
-    | exact Nat.lt_succ_of_le (List.dropWhile_suffix _).length_le
-
-private def lex (file text : String) : Except Issue (List Token) :=
-  scan file (joinCrlf text.toList) #[] 1 1 none
+      i := i + 1
+    else
+      if isStart c || c.isDigit then
+        i := i + 1
+        while i < chars.size && isPart chars[i]! do i := i + 1
+      else if ["::", "->", "=>", "<=", ">=", "!="].contains pair then
+        i := i + 2
+      else if "(){}[];:,.=<>+-".toList.contains c then
+        i := i + 1
+      else throw (t.issue "LEX_CHAR" s!"caractère inattendu : {c}")
+      tokens := tokens.push { t with text := String.ofList (chars.extract start i).toList }
+    column := column + (i - start)
+  if let some t := comment then throw (t.issue "LEX_COMMENT" "commentaire non terminé")
+  return (tokens.push ⟨file, line, column, "<fin>"⟩).toList
 
 private abbrev P := StateT (List Token) (Except Issue)
 
@@ -111,26 +102,17 @@ private def valueType : P Ty := do
       return .vector
   return .record name []
 
--- The loops below take the number of tokens left as their bound. Every turn takes
--- at least one token, so the bound is never what ends them.
-private def outOfTokens {α : Type} : P α :=
-  throw {tag := "SYNTAX", detail := "fin inattendue"}
-
-private def fieldsLoop {α : Type} (readField : Token → P α) :
-    Nat → Array (Token × α) → P (List (Token × α))
-  | 0, _ => outOfTokens
-  | turns + 1, entries => do
-    let label ← ident
-    expect ":"
-    let entries := entries.push (label, ← readField label)
-    if ← accept "}" then return entries.toList
-    expect ","
-    fieldsLoop readField turns entries
-
 private def fields {α : Type} (readField : Token → P α) : P (List (Token × α)) := do
   expect "{"
-  if ← accept "}" then return []
-  fieldsLoop readField (← get).length #[]
+  let mut entries := #[]
+  unless ← accept "}" do
+    repeat
+      let label ← ident
+      expect ":"
+      entries := entries.push (label, ← readField label)
+      if ← accept "}" then break
+      expect ","
+  return entries.toList
 
 private def number : P Int := do
   let t ← peek
@@ -380,50 +362,8 @@ def parseSource (file text : String) : Except Issue Source := do
   let (src, _) ← unitParser.run (← lex file text)
   return src
 
-private def vectorItems (t : Token) : Nat → Array Int → P (Array Int)
-  | 0, _ => outOfTokens
-  | turns + 1, items => do
-    if items.size >= maxVectorItems then throw (t.issue "VECTOR_LIMIT" "Vec[I32]")
-    let items := items.push (← number)
-    if ← accept "]" then return items
-    expect ","
-    vectorItems t turns items
-
-private def tableItems (name : String) (capacity : Nat) :
-    Nat → Array TableEntry → P (Array TableEntry)
-  | 0, _ => outOfTokens
-  | turns + 1, entries => do
-    let loc ← peek
-    let key ← number
-    if entries.any (·.key == key) || entries.size >= capacity then failAt loc name
-    expect ":"
-    expect "("
-    let quantite ← number
-    expect ","
-    let titulaire ← number
-    expect ")"
-    let entries := entries.push ⟨key, quantite, titulaire⟩
-    if ← accept "]" then return entries
-    expect ","
-    tableItems name capacity turns entries
-
-private theorem sizeOf_lookup {layout : List (String × Ty)} {label : String} {ty : Ty}
-    (found : layout.lookup label = some ty) : sizeOf ty < sizeOf layout := by
-  induction layout with
-  | nil => simp at found
-  | cons head rest ih =>
-    obtain ⟨name, first⟩ := head
-    simp only [List.lookup_cons] at found
-    split at found
-    · cases found
-      simp only [List.cons.sizeOf_spec, Prod.mk.sizeOf_spec]
-      omega
-    · have := ih found
-      simp only [List.cons.sizeOf_spec]
-      omega
-
 -- Command-line values follow the expected layout, never the expression grammar.
-private def literal (ty : Ty) : P Value := do
+private partial def literal (ty : Ty) : P Value := do
   let t ← peek
   match ty with
   | .i32 => return .num (← number)
@@ -434,15 +374,20 @@ private def literal (ty : Ty) : P Value := do
   | .vector =>
     expect "vec"
     expect "["
-    if ← accept "]" then return .vector #[]
-    return .vector (← vectorItems t (← get).length #[])
+    let mut items := #[]
+    unless ← accept "]" do
+      repeat
+        if items.size >= maxVectorItems then throw (t.issue "VECTOR_LIMIT" "Vec[I32]")
+        items := items.push (← number)
+        if ← accept "]" then break
+        expect ","
+    return .vector items
   | .record name layout =>
     let id ← qualifiedIdent
     unless id == name || (name.splitOn "::").getLast? == some id do failAt t name
     let entries ← fields fun label => do
-      match _found : layout.lookup label.text with
-      | none => failAt label label.text
-      | some fieldTy => literal fieldTy
+      let some fieldTy := layout.lookup label.text | failAt label label.text
+      literal fieldTy
     let (labels, values) := entries.unzip
     let some ordered := orderedFields layout labels values | failAt t name
     return .record name ordered
@@ -450,16 +395,25 @@ private def literal (ty : Ty) : P Value := do
     let id ← qualifiedIdent
     unless id == name do failAt t name
     expect "["
-    let entries ← if ← accept "]" then pure #[] else tableItems name capacity (← get).length #[]
+    let mut entries : Array TableEntry := #[]
+    unless ← accept "]" do
+      repeat
+        let loc ← peek
+        let key ← number
+        if entries.any (·.key == key) || entries.size >= capacity then failAt loc name
+        expect ":"
+        expect "("
+        let quantite ← number
+        expect ","
+        let titulaire ← number
+        expect ")"
+        entries := entries.push ⟨key, quantite, titulaire⟩
+        if ← accept "]" then break
+        expect ","
     let sorted := entries.toList.mergeSort (fun a b => a.key ≤ b.key)
     unless TableEntry.valid capacity sorted do failAt t name
     return .table name sorted
   | _ => failAt t "type d'argument invalide"
-termination_by sizeOf ty
-decreasing_by
-  have := sizeOf_lookup _found
-  simp only [Ty.record.sizeOf_spec]
-  omega
 
 private def parseArgument (ty : Ty) (text : String) : Except Issue Value := do
   if let .table .. := ty then

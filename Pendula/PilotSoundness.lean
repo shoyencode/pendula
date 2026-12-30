@@ -1,11 +1,31 @@
 import Pendula.Proof.Pilot
+import Pendula.Proof.ReplayCore
 
 /-!
 The soundness theorem of K/2, stated, and reduced to three links about the code of
 the pilot. Nothing here proves those links, so K/2 is **not** proven sound.
 
 `PilotSound` is the goal. `pilotSound_of_links` proves that the three links are
-enough to obtain it: they are what remains.
+enough to obtain it: they are what remains. The same links give `PilotFacts`,
+about every fact that K/2 reports, strict or not.
+
+## What the theorem does not cover
+
+Even with the three links proven, all of this stays trusted:
+
+* the parser, the reader and the compiler, which turn the user's source into the
+  `Model` of each obligation (the official checker trusts them too);
+* reading the certificate, and reading arguments written as text (`UnitK.run`,
+  used by `pendula run` and to replay the witnesses of a report);
+* the facts that a report derives without the pilot, and how its verdict and exit
+  code are formed (`PilotVerdict` states part of it and is not proven);
+* Lean's compiler and runtime, which run the pilot: the kernel checks the general
+  theorem once, not each run;
+* the elaborator that writes `pilotUnit` from the nine modules. The theorem is
+  about `pilotUnit` as it is, whatever the files say.
+
+K/2 may refuse a certificate that the official checker accepts, because of its
+limits; these theorems say nothing about refusals.
 -/
 
 set_option autoImplicit false
@@ -14,36 +34,48 @@ namespace Pendula.Proof.Pilot
 
 open Pendula.Front
 
-/-- The nine pilot modules, read when this file is compiled, in the order of `loadPilot`. -/
-def pilotTexts : List (String × String) := [
-  ("Naturels.pdl", include_str "../examples-noyau/Naturels.pdl"),
-  ("Decision.pdl", include_str "../examples-noyau/Decision.pdl"),
-  ("Ponderation.pdl", include_str "../examples-noyau/Ponderation.pdl"),
-  ("Somme.pdl", include_str "../examples-noyau/Somme.pdl"),
-  ("Opcodes.pdl", include_str "../examples-noyau/Opcodes.pdl"),
-  ("Circuit.pdl", include_str "../examples-noyau/Circuit.pdl"),
-  ("Blocs.pdl", include_str "../examples-noyau/Blocs.pdl"),
-  ("Colonnes.pdl", include_str "../examples-noyau/Colonnes.pdl"),
-  ("Temoin.pdl", include_str "../examples-noyau/Temoin.pdl")]
-
-/-- `unit` is what parsing and compiling those nine texts gives. -/
-def IsPilot (unit : UnitK) : Prop :=
-  ∃ sources,
-    pilotTexts.mapM (fun m => parseSource ("examples-noyau/" ++ m.1) m.2) = .ok sources ∧
-    build sources = .ok unit
-
 /-- Some execution of `action` ends normally with `value`. -/
 def Returns {α : Type} (action : Control α) (value : α) : Prop :=
   ∃ before after, action.run before = .ok (.ok value) after
 
 /-- The pilot accepts the certificate record `r` for the obligation `o` as strict. -/
-def Accepts (unit : UnitK) (o : Obligation) (r : Record) : Prop :=
-  ∃ remaining : IO.Ref Budget, Returns (pilotCheck unit remaining o r) true
+def Accepts (o : Obligation) (r : Record) : Prop :=
+  ∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) true
 
 /-- The soundness theorem of K/2. -/
 def PilotSound : Prop :=
-  ∀ (unit : UnitK) (o : Obligation) (r : Record),
-    IsPilot unit → Accepts unit o r → o.model.Strict
+  ∀ (o : Obligation) (r : Record), Accepts o r → o.model.Strict
+
+/-- What a successful `pilotEvidence` establishes about its formula. -/
+def Established (q : Formula) : Evidence → Prop
+  | .witness values => q.eval values = true
+  | .closed _ => q.Empty
+  | .unknown => True
+
+/-- What a normal return of `pilotCheck` establishes, whatever the Boolean. -/
+def PilotFacts : Prop :=
+  ∀ (o : Obligation) (r : Record) (strict : Bool),
+    (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
+    (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
+    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
+    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
+    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
+    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
+    (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e)
+
+/--
+The promise made to the user, about a whole certificate: a `proved` report means
+that every obligation is strict. Stated only: it goes through `replayWith`, which
+both checkers share.
+-/
+def PilotVerdict : Prop :=
+  ∀ (f : Snapshot.Frozen) (cert : Certificate) (report : Report) (before after),
+    (replayWith (preparePilot pilotUnit) f cert).run before = .ok (.ok report) after →
+    report.verdict = .proved →
+    ∃ tasks, obligations f = .ok tasks ∧ ∀ o ∈ tasks, o.model.Strict
 
 /-! ### The three links that remain -/
 
@@ -123,12 +155,6 @@ private theorem of_consume {α : Type} {remaining : IO.Ref Budget} {work : Work 
   subst eq
   exact ⟨budget, left, of_fromCheck ran⟩
 
-/-- What a successful `pilotEvidence` establishes about its formula. -/
-private def Established (q : Formula) : Evidence → Prop
-  | .witness values => q.eval values = true
-  | .closed _ => q.Empty
-  | .unknown => True
-
 private theorem closed_rows {unit : UnitK} (link : ClosureLink unit)
     {remaining : IO.Ref Budget} {label : String}
     (xs : List (Formula.Branch × List Nat)) {out : PUnit}
@@ -167,7 +193,7 @@ private theorem check_of_rows (rows : Formula.Branches) (ws : Formula.Weights)
   have single := (Formula.checkColumns [p.1] [p.2]).mp (each p member)
   exact single.2 (p.1, p.2) (by simp)
 
-private theorem evidence_sound {unit : UnitK} (witness : WitnessLink unit)
+theorem evidence_sound {unit : UnitK} (witness : WitnessLink unit)
     (closure : ClosureLink unit) {remaining : IO.Ref Budget} {label : String} {q : Formula}
     {width : Nat} {e : Evidence} {out : Unit}
     (h : Returns (pilotEvidence unit remaining label q width e) out) : Established q e := by
@@ -244,10 +270,9 @@ private theorem pilotSound_body {unit : UnitK} (decide : DecisionLink unit) {rem
     (o.model.defined undefinedPost) (o.model.unique ambiguous)
 
 theorem pilotSound_of_links
-    (links : ∀ unit, IsPilot unit →
-      DecisionLink unit ∧ WitnessLink unit ∧ ClosureLink unit) : PilotSound := by
-  intro unit o r pilot ⟨remaining, h⟩
-  obtain ⟨decide, witness, closure⟩ := links unit pilot
+    (decide : DecisionLink pilotUnit) (witness : WitnessLink pilotUnit)
+    (closure : ClosureLink pilotUnit) : PilotSound := by
+  intro o r ⟨remaining, h⟩
   unfold pilotCheck at h
   dsimp only at h
   split at h
@@ -276,5 +301,68 @@ theorem pilotSound_of_links
       exact (not_reject bad).elim
     · obtain ⟨_, _, h⟩ := Returns.of_bind h
       exact pilotSound_body decide rfl h domain violation undefinedPost ambiguous
+
+private theorem facts_of {o : Obligation} {r : Record}
+    (d : Established o.model.domain r.domain) (v : Established o.model.violation r.violation)
+    (u : Established o.model.undefinedPost r.undefinedPost)
+    (a : Established o.model.ambiguous r.ambiguous)
+    (alt : ∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) :
+    (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
+    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
+    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
+    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
+    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
+    (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) := by
+  refine ⟨fun x h => ?_, fun x h => ?_, fun x h => ?_, fun x h => ?_, fun x h => ?_,
+    fun x h => ?_, fun x h => ?_, fun x h => ?_, alt⟩
+  · rw [h] at d; exact o.model.inhabited x d
+  · rw [h] at d; exact d
+  · rw [h] at v; exact o.model.correct v
+  · rw [h] at v; exact v
+  · rw [h] at u; exact o.model.defined u
+  · rw [h] at u; exact u
+  · rw [h] at a; exact o.model.unique a
+  · rw [h] at a; exact a
+
+theorem pilotFacts_of_links (witness : WitnessLink pilotUnit) (closure : ClosureLink pilotUnit) :
+    PilotFacts := by
+  intro o r b ⟨remaining, h⟩
+  unfold pilotCheck at h
+  dsimp only at h
+  split at h
+  · -- over the size limit: every evidence is unknown
+    cases hd : r.domain <;> rw [hd] at h <;> dsimp only at h <;>
+      first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
+    cases hv : r.violation <;> rw [hv] at h <;> dsimp only at h <;>
+      first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
+    cases hu : r.undefinedPost <;> rw [hu] at h <;> dsimp only at h <;>
+      first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
+    cases ha : r.ambiguous <;> rw [ha] at h <;> dsimp only at h <;>
+      first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
+    refine ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp,
+      fun q e hq _ => ?_⟩
+    simp [Obligation.alternative] at hq
+  · obtain ⟨_, loop, h⟩ := Returns.of_bind h
+    have each := loop_evidence witness closure _ loop
+    have d := each ("domain_inhabited", o.model.domain, r.domain) (by simp)
+    have v := each ("total_correctness", o.model.violation, r.violation) (by simp)
+    have u := each ("postconditions_defined", o.model.undefinedPost, r.undefinedPost) (by simp)
+    have a := each ("result_uniqueness", o.model.ambiguous, r.ambiguous) (by simp)
+    dsimp only at d v u a
+    refine facts_of d v u a fun q e hq he => ?_
+    rw [hq, he] at h
+    dsimp only at h
+    obtain ⟨_, ran, _⟩ := Returns.of_bind h
+    exact evidence_sound witness closure ran
+
+/-- Comparison queries (`diff`, `mutations`) call `pilotEvidence` directly. -/
+theorem comparison_of_links (witness : WitnessLink pilotUnit) (closure : ClosureLink pilotUnit)
+    {remaining : IO.Ref Budget} {label : String} {q : Formula} {width : Nat} {e : Evidence}
+    {out : Unit}
+    (h : Returns (pilotEvidence pilotUnit remaining label q width e) out) : Established q e :=
+  evidence_sound witness closure h
 
 end Pendula.Proof.Pilot
