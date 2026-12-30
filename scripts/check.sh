@@ -9,3 +9,6 @@ bash scripts/lean.sh
 lake="${XDG_CACHE_HOME:-$HOME/.cache}/pendula-lean/$(sed -n 's/^sha256=//p' scripts/lean.sh)/bin/lake"
 "$lake" env lean -DwarningAsError=true TestAxioms.lean
 "$lake" env lean -DwarningAsError=true TestAxiomsPilot.lean
+
+# The findings of K/2's counter-review that are settled.
+"$lake" env lean -DwarningAsError=true TestPilotCallLimit.lean

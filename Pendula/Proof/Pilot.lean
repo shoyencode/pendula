@@ -168,9 +168,12 @@ private theorem blockOffsets (width count i j : Nat) (row : i < count) (digit : 
 
 /- One budget for a whole certificate; running out of it refuses. A function such as a
 two-argument maximum takes 155,420 visits, so this covers about 1,280 of them. The official
-checker stops between 210 and 220 (`KERNEL_STEPS`). Each call also keeps its own limit,
-`defaultEvalFuel`. -/
+checker stops between 210 and 220 (`KERNEL_STEPS`). -/
 def maxPilotSteps : Nat := 200000000
+
+/- Each call also has its own limit. K/2 has its own, above `defaultEvalFuel` of `pendula run`:
+the widest branch (96 rows) takes more than 100,000 visits, and so do some large numbers. -/
+def maxPilotCallSteps : Nat := 500000
 private def maxPilotWorkItems : Nat := 1000000
 private def maxPilotFormulaDepth : Nat := 4096
 
@@ -188,14 +191,14 @@ private def charge : Work Unit := do
 private def evaluatedWith (run : Nat → Except Issue (Value × Nat)) : Work Value := do
   charge
   let left ← get
-  let fuel := min left.steps defaultEvalFuel
+  let fuel := min left.steps maxPilotCallSteps
   if fuel == 0 then throw "PILOT_STEPS"
   match run fuel with
   | .ok (value, remaining) =>
     set {left with steps := left.steps - (fuel - remaining)}
     return value
   | .error issue =>
-    if issue.tag == "EVAL_LIMIT" && left.steps < defaultEvalFuel then throw "PILOT_STEPS"
+    if issue.tag == "EVAL_LIMIT" && left.steps < maxPilotCallSteps then throw "PILOT_STEPS"
     throw issue.tag
 
 def evaluated (unit : UnitK) (entry : String) (args : List String) : Work Value :=
@@ -566,6 +569,6 @@ def loadPilot : Control UnitK := do
   | .error issue => block "K2_PILOT_SOURCE" (toString issue)
 
 def pilotLimits : Pendula.Diagnostics.PilotLimits :=
-  ⟨maxPilotSteps, defaultEvalFuel, maxPilotWorkItems, maxPilotFormulaDepth⟩
+  ⟨maxPilotSteps, maxPilotCallSteps, maxPilotWorkItems, maxPilotFormulaDepth⟩
 
 end Pendula.Proof.Pilot

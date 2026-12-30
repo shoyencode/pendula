@@ -644,14 +644,14 @@ private def charge' : Work Unit := do
 private def evaluatedWith' (run : Nat → Except Issue (Value × Nat)) : Work Value := do
   charge'
   let left ← get
-  let fuel := min left.steps defaultEvalFuel
+  let fuel := min left.steps maxPilotCallSteps
   if fuel == 0 then throw "PILOT_STEPS"
   match run fuel with
   | .ok (value, remaining) =>
     set {left with steps := left.steps - (fuel - remaining)}
     return value
   | .error issue =>
-    if issue.tag == "EVAL_LIMIT" && left.steps < defaultEvalFuel then throw "PILOT_STEPS"
+    if issue.tag == "EVAL_LIMIT" && left.steps < maxPilotCallSteps then throw "PILOT_STEPS"
     throw issue.tag
 
 /-- `called` is the restated `evaluatedWith'` on `prepareValues`. -/
@@ -688,7 +688,7 @@ theorem called_ok {unit : UnitK} {entry : String} {args : List Value} {budget le
   rotate_left
   · cases ran
   rename_i d found
-  refine ⟨d, min left'.steps defaultEvalFuel, rest, found, ?_⟩
+  refine ⟨d, min left'.steps maxPilotCallSteps, rest, found, ?_⟩
   change (do
     let values ← checkArguments (d.params.drop 0) args
     (invoke ⟨unit.program, unit.constants, !unit.tables.isEmpty⟩ _ d.name d

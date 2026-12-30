@@ -113,14 +113,14 @@ def evaluatedWith' (run : Nat → Except Issue (Value × Nat)) : Work Value := d
     if left.calls == 0 then throw "PRIMITIVE_CALLS"
     set {left with calls := left.calls - 1} : Work Unit)
   let left ← get
-  let fuel := min left.steps defaultEvalFuel
+  let fuel := min left.steps maxPilotCallSteps
   if fuel == 0 then throw "PILOT_STEPS"
   match run fuel with
   | .ok (value, remaining) =>
     set {left with steps := left.steps - (fuel - remaining)}
     return value
   | .error issue =>
-    if issue.tag == "EVAL_LIMIT" && left.steps < defaultEvalFuel then throw "PILOT_STEPS"
+    if issue.tag == "EVAL_LIMIT" && left.steps < maxPilotCallSteps then throw "PILOT_STEPS"
     throw issue.tag
 
 theorem evaluatedWith_ok {run : Nat → Except Issue (Value × Nat)} {budget left : Budget}
