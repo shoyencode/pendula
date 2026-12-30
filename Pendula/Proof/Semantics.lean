@@ -332,10 +332,13 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
   let mut constants := []
   let mut goals := #[]
   for d in f.unit.program do
+    -- The step limit is per declaration: say which one hit it, and where.
+    let named := fun {α : Type} (x : Except String α) => x.mapError fun e =>
+      if e == "SYMBOLIC_LIMIT" then d.name.message e d.name.text else e
     let ctx : Context := {program := f.unit.program, constants, decl := d, locals := [], tableProfile}
     if d.constant then
-      let (trace, work) ← (evaluate ctx d.body).run {}
-      (countFlow trace).run' work
+      let (trace, work) ← named ((evaluate ctx d.body).run {})
+      named ((countFlow trace).run' work)
       let .returned value := trace.run [] | throw (d.name.message "READER_CONSTANT" d.name.text)
       let v ← match value with
         | .num n => pure (Value.num (n.value []))
@@ -345,7 +348,7 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
         throw (d.name.message "READER_CONSTANT" d.name.text)
       constants := (d.name.text, value) :: constants
     else
-      let (model, work) ← (describe ctx).run {}
+      let (model, work) ← named ((describe ctx).run {})
       goals := goals.push {decl := d, model, sites := work.sites, tableProfile}
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
