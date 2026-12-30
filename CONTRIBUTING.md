@@ -6,7 +6,7 @@ The work is done in local Git, without distribution. The mandate covers the
 [1E local proof](PROOF.md), the [1F diagnostics and comparisons](DIAGNOSTICS.md)
 the [1G local distribution](DISTRIBUTION.md) and the records of 2A.
 One branch and one working copy per contributor. Do not change the
-oracles or the pieces of 1G-A01 to accommodate a new feature.
+oracles or the evidence of 1G-A01 to accommodate a new feature.
 For the front end, build with Lake
 and execute `lake env lean -DwarningAsError=true --run TestCompiler.lean`
 on Windows and Ubuntu under WSL 2, in two distinct build
@@ -58,9 +58,9 @@ configurations are never part of the packages.
 4. For the handover, specify author and AI assistance, objective, files,
    change of trusted base, clauses affected, provenance and licenses,
    hosts actually used, results and limits. The hashes of a new
-   candidacy never count as approval of that candidacy.
+   candidate never count as approval of that candidate.
 
 In case of false acceptance or disagreement, keep both inputs and
 outputs, suspend the distribution of the verdict and alert the logic lead.
 Do not add a dependency, choose a project license or publish the
-file without a decision of the sponsor.
+project folder without a decision of the sponsor.

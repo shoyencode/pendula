@@ -1,6 +1,6 @@
 # Pendula 1D — Which sources does this result apply to?
 
-The command `snapshot` produces a closed candidacy. `compare` checks the
+The command `snapshot` produces a closed candidate. `compare` checks the
 freshness of the sources. `check` also requires a reference approved by a
 distinct authority. None of these commands produces or validates a
 program proof. The profile is limited to **K/2 libraries**.
@@ -33,7 +33,7 @@ pkg=$("$p" snapshot examples .) &&
 "$p" reference "$pkg" demo 1 proposition.pdr
 ```
 
-The proposition file **must not already exist**. The project `demo`
+The proposal file **must not already exist**. The project `demo`
 and its generation `1` are only examples. Do not redirect the text output
 of the terminal to fabricate a file to sign: `reference` writes
 the UTF-8 bytes directly, with LF line endings.
@@ -83,7 +83,7 @@ of integrity of the executable itself.
   on the same volume. Use a volume that supports this operation.
 - The working directory is **not** an atomic snapshot of the file
   system. Two equal reads do not detect all concurrent
-  edits. The candidacy is the **closed package** to be examined, never the
+  edits. The candidate is the **closed package** to be examined, never the
   promise that the whole directory had this state at a given instant. Use
   a source frozen by the operator for a single-point capture.
 - `rebuild` reads the package again as data only. It checks its format,
@@ -100,7 +100,7 @@ of integrity of the executable itself.
 
 The historical reference format does not cover table declarations.
 For a rebuilt 2E library, `reference` and `check` return
-`TABLE_UNSUPPORTED` (code 2, JSON 1.3), without writing a proposition or
+`TABLE_UNSUPPORTED` (code 2, JSON 1.3), without writing a proposal or
 consulting the authority. The capture and the local K/2 replay remain distinct.
 To identify this profile, `check` first reads and rebuilds the capture.
 If both the capture and the authority are unavailable or invalid,
@@ -117,7 +117,7 @@ does not create it. Without it, `check` fails with `AUTHORITY_UNAVAILABLE`.
 
 1. Check the project and the generation, the business examples, the clauses
    and the imported definitions. Examine the full content of the `.pdr`
-   proposition from a trusted copy. Do not approve it automatically.
+   proposal from a trusted copy. Do not approve it automatically.
 2. With the standard tool `ssh-keygen -Y sign`, sign the exact bytes on
    the approver's computer, in the namespace `pendula-k2-reference-v1`.
    The private key stays outside the tool and the agent's account. No Pendula

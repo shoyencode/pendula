@@ -26,7 +26,7 @@ check `lean --version` and `lean --githash`. Do not use a manager
 that would download a toolchain at check time. The tools for reading
 archives and computing hashes are not part of the certificate.
 
-## Freeze a candidacy before exchange
+## Freeze a candidate before exchange
 
 These raw Windows hashes are **comparison marks**, not
 approvals. The operator must examine the checker and keep their own
@@ -103,7 +103,7 @@ Linux installations. The independent review remains to be documented.
 declaration to the kernel gets a limit of 1,000,000 internal heartbeats and
 a depth of 512. This does not bound the whole process. Measure wall-clock time
 and maximum memory separately, then set the acceptance ceilings with
-quality before widening the corpus. No overrun is solved by disabling
+the quality lead before widening the corpus. No overrun is solved by disabling
 a check.
 
 **Distribution.** This experiment uses Lean separately, without including its
@@ -114,5 +114,5 @@ bundling, the licensing officer must check for each archive the
 components actually delivered, notices, obligations relating to sources and
 conditions for replacing the libraries. No legal opinion given here.
 
-The pieces still pending remain required for an official qualification.
-The trials of the K/2 front end do not replace these pieces.
+The evidence still pending remains required for an official qualification.
+The trials of the K/2 front end do not replace that evidence.
