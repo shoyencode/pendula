@@ -58,7 +58,7 @@ and `propext`. The useful order properties are derived without these axioms.
 | `KERNEL_BRANCH`, `KERNEL_SUBJECT`, `KERNEL_REJECTED` | The kernel does not accept the term proposed for the derivation or the expected root. It is not a refutation of the property. |
 | `AXIOMS_FORBIDDEN`, `PROOF_RULE` | Unauthorized axiom dependency or proof rule. |
 | `CERT_*`, `PROOF_ROOT`, `PROOF_ARITY`, `PROOF_BRANCH` | Malformed, oversized or incomplete package. |
-| `INDETERMINATE_*`, `TOOLCHAIN_MISMATCH` or process error | No exploitable proof: missing term, open goal, version, access or resources. |
+| `INDETERMINATE_*`, `TOOLCHAIN_MISMATCH` or process error | No usable proof: missing term, open goal, version, access or resources. |
 
 `?` is a hole and `solver/1 success` without a derivation is a negative witness.
 The checker accepts neither an axiom declaration, a favorable answer
