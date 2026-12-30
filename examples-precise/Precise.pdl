@@ -1,0 +1,19 @@
+module Precise;
+
+fn successor(n: I32) -> Result<I32, Limit>
+  ensures atLimit: n = 2147483647 implies result = error(Limit);
+  ensures next: n < 2147483647 implies result = ok(n + 1);
+{
+  if n = 2147483647 then error(Limit) else ok(n + 1)
+}
+
+fn incrementOrKeep(n: I32) -> I32
+  ensures monotone: result >= n;
+  ensures atLimit: n = 2147483647 implies result = n;
+  ensures next: n < 2147483647 implies result = n + 1;
+{
+  case successor(n) {
+    ok(bind value) => value;
+    error(Limit) => n;
+  }
+}
