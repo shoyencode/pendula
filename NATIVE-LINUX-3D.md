@@ -1,7 +1,7 @@
 # 3D — Outputs and sites of the Linux pilot
 
 Report of the internal counter-review of 24 December 2026.
-The Git history and the pieces of the campaign are not included
+The Git history and the evidence of the campaign are not included
 in the transfer copy.
 
 ## Launcher boundary
@@ -13,7 +13,7 @@ flushed stdout without error. At startup, the launcher ignores `SIGPIPE` in
 its own process only: a pipe without a reader makes `EPIPE` come back up to
 `puts`, `printf` or `fflush`, whatever the inherited disposition.
 As for `/dev/full` (`ENOSPC`), the launcher attempts to write
-`pilot: stdout` on stderr and returns **2**, without an exploitable observation.
+`pilot: stdout` on stderr and returns **2**, without an usable observation.
 If setting up the disposition fails, it attempts `pilot: SIGPIPE`
 on stderr and also returns **2**. The delivery of stderr is not
 guaranteed and possible partial bytes of stdout do not count as a result.
@@ -79,11 +79,11 @@ and `column`:
 | `1` | `POSTCONDITION`, `Precise::successor` | `next` | 6:11, clause label |
 | `2147483647` | `POSTCONDITION`, `Precise::successor` | `atLimit` | 5:11, clause label |
 
-## Local pieces and limits
+## Local evidence and limits
 
 Paths relative to the root of the campaign:
 
-| Piece | SHA-256 |
+| Item | SHA-256 |
 |---|---|
 | `candidate.tar` | `b08c9e0fce6612ba4f69a00161304ea65bf2d0b1db79aff78daa27e9ae0bd6dd` |
 | `evidence/SHA256SUMS` (440 entries rechecked) | `6e75965a38f79cc677e445a417e3a8e4c9a1223876071520ef175ac6ceecaa70` |

@@ -18,8 +18,8 @@ same input. `before_contract` establishes both guarantees on this result:
 MAX-1 / `upper` requires `r >= a` **and** `r >= b`, MAX-2 / `member` requires
 `r = a` **or** `r = b`. The model checks the clauses in this order and
 distinguishes their refusals from a normal return. `signed_preserves` composes these
-facts over **all** I32 pairs: the two blocks normally return
-the same value and this value satisfies both clauses.
+facts over **all** I32 pairs: both blocks return normally,
+with the same value and this value satisfies both clauses.
 
 Lean reports `propext` for the signed proof (the order lemmas on
 `Int` of this version, including `Int.le_refl`, depend on it). It is
@@ -36,7 +36,7 @@ signed value is negative. On `(-1, 2)`, `4294967295 < 2` is false and the
 block selects `-1`, instead of `2`. MAX-2 stays true, but MAX-1 is
 false and the model refuses the return with `rejectedUpper`.
 `unsigned_does_not_preserve` refutes the **same** predicate `Preserves` as
-the one demonstrated for the signed variant. "Signed" here refers to the
+the one proved for the signed variant. "Signed" here refers to the
 numerical order and not to a file signature.
 
 ## Link to the K/2 witness
@@ -59,7 +59,7 @@ On `(-1, 2)`, `UnitK.checkPost` separately confirms that the candidate
 value `-1` is refused by `Demo::maximum::upper`; this is not
 the execution of an unsigned K/2 body.
 
-**First missing link:** demonstrate that the K/2 evaluator, on this
+**First missing link:** prove that the K/2 evaluator, on this
 recognized tree, associates with every admitted I32 pair the same normal return and
 the same evaluations of clauses as the source block. `evaluate` and
 `invoke` are `partial` in [Eval.lean](Pendula/Eval.lean); their
@@ -77,7 +77,7 @@ nor certificates, nor verdicts, and does not open 4L.
 
 ## Redo the experiment on Ubuntu x86-64 / WSL 2
 
-In a clean Git copy of the candidacy on the Linux file
+In a clean Git copy of the candidate on the Linux file
 system, without a pre-existing `.lake`, use the toolchain already present. Execute
 the commands in an isolated network space without elevation:
 
@@ -95,6 +95,6 @@ lake --no-cache env lean -DwarningAsError=true --run tools/MaximumTransfer4T.lea
 
 The first call to `lean` via Lake checks the terms and reports their
 axiom dependencies; the second repeats this check and executes the checks of form, the
-four comparisons of values and the counter-test. A gap makes the
-process non-zero. These local observations are neither a certificate
+four comparisons of values and the counter-test. A mismatch makes the
+process exit with a non-zero status. These local observations are neither a certificate
 replay nor an acceptance. Stop for 4T counter-review.
