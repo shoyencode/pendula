@@ -3,10 +3,11 @@ import Pendula.Proof.ReplayCore
 
 /-!
 The soundness theorem of K/2, stated, and reduced to three links about the code of
-the pilot. Nothing here proves those links, so K/2 is **not** proven sound.
+the pilot. `DecisionLink` is proven in `PilotDecision.lean`; `WitnessLink` and
+`ClosureLink` are not proven, so K/2 is **not** proven sound.
 
 `PilotSound` is the goal. `pilotSound_of_links` proves that the three links are
-enough to obtain it: they are what remains. The same links give `PilotFacts`,
+enough to obtain it. The same links give `PilotFacts`,
 about every fact that K/2 reports, strict or not.
 
 ## What the theorem does not cover
@@ -77,7 +78,7 @@ def PilotVerdict : Prop :=
     report.verdict = .proved →
     ∃ tasks, obligations f = .ok tasks ∧ ∀ o ∈ tasks, o.model.Strict
 
-/-! ### The three links that remain -/
+/-! ### The three links -/
 
 /-- `Decision.pdl`: "strict" is answered only if all four facts hold. -/
 def DecisionLink (unit : UnitK) : Prop :=
