@@ -1,0 +1,274 @@
+import Pendula.Compiler
+
+set_option autoImplicit false
+
+namespace Pendula.Front
+
+partial def Value.render : Value → String
+  | .num n => toString n
+  | .truth b => toString b
+  | .record name fields =>
+    name ++ "{" ++ String.intercalate "," (fields.map fun (k,v) => k ++ ":" ++ v.render) ++ "}"
+  | .table name entries =>
+    let items := entries.map fun e => s!"{e.key}:({e.quantite},{e.titulaire})"
+    name ++ "[" ++ String.intercalate "," items ++ "]"
+  | .success v => "ok(" ++ v.render ++ ")"
+  | .failure reason => "error(" ++ reason ++ ")"
+
+private abbrev Values := List (String × Value)
+private abbrev EvalM := StateT Nat (Except Issue)
+
+private def visit (t : Token) (count : Nat := 1) : EvalM Unit := do
+  let fuel ← get
+  if fuel < count then throw (t.issue "EVAL_LIMIT" "budget d'évaluation épuisé")
+  set (fuel - count)
+
+private def equalEntries (t : Token) : List TableEntry → List TableEntry → EvalM Bool
+  | [], [] => pure true
+  | a :: xs, b :: ys => do
+    visit t 2
+    if a == b then equalEntries t xs ys else pure false
+  | _, _ => visit t *> pure false
+
+private def equalValues (t : Token) : Value → Value → EvalM Bool
+  | .table a xs, .table b ys =>
+    if a == b then equalEntries t xs ys else pure false
+  | .success a, .success b => equalValues t a b
+  | a, b => pure (a == b)
+
+private def binary (t : Token) (ty : Ty) (op : String) (a b : Value) : EvalM Value := do
+  match op, a, b with
+  | "=", _, _ => return .truth (← equalValues t a b)
+  | "!=", _, _ => return .truth (!(← equalValues t a b))
+  | "and", .truth x, .truth y => return .truth (x && y)
+  | "or", .truth x, .truth y => return .truth (x || y)
+  | "implies", .truth x, .truth y => return .truth (!x || y)
+  | "<", .num x, .num y => return .truth (x < y)
+  | "<=", .num x, .num y => return .truth (x ≤ y)
+  | ">", .num x, .num y => return .truth (x > y)
+  | ">=", .num x, .num y => return .truth (x ≥ y)
+  | "+", .num x, .num y | "-", .num x, .num y =>
+    let n := if op == "+" then x + y else x - y
+    if ty == .i32 && !fitsI32 n then throw (t.issue "OVERFLOW" s!"{x} {op} {y}")
+    return .num n
+  | _, _, _ => throw (t.issue "INTERNAL" s!"opération K invalide : {op}")
+
+private structure Runtime where
+  program : Program
+  constants : Values
+  tableProfile : Bool
+
+private def findEntry (t : Token) (key : Int) : List TableEntry → EvalM (Option TableEntry)
+  | [] => pure none
+  | e :: rest => do
+    visit t
+    if e.key == key then return some e
+    if e.key > key then return none
+    findEntry t key rest
+
+private def insertEntry (t : Token) (entry : TableEntry) (capacity : Nat)
+    (entries : List TableEntry) : EvalM (Except String (List TableEntry)) := do
+  let mut count := 0
+  let mut before : List TableEntry := []
+  let mut suffix := entries
+  for e in entries do
+    visit t
+    if entry.key == e.key then return .error "Doublon"
+    if e.key < entry.key then
+      before := e :: before
+      suffix := suffix.tail
+    count := count + 1
+  if count >= capacity then return .error "Pleine"
+  visit t (before.length + 1)
+  return .ok (before.reverseAux (entry :: suffix))
+
+private def removeEntry (t : Token) (key : Int) :
+    List TableEntry → EvalM (Option (List TableEntry))
+  | [] => pure none
+  | e :: rest => do
+    visit t
+    if e.key == key then return some rest
+    if e.key > key then return none
+    let some reduced ← removeEntry t key rest | return none
+    visit t
+    return some (e :: reduced)
+
+mutual
+private partial def evaluate (rt : Runtime) (locals : Values) (expr : K) : EvalM Value := do
+  let .node t ty op args := expr
+  visit t
+  let go := evaluate rt locals
+  match op, args with
+  | .number n, [] => return .num n
+  | .boolean b, [] => return .truth b
+  | .tableEmpty name, [] => return .table name []
+  | .tableGet, [table, key] =>
+    let .table _ entries ← go table | throw (t.issue "INTERNAL" op.render)
+    let .num k ← go key | throw (t.issue "INTERNAL" op.render)
+    let .outcome (.record payload _) _ := ty | throw (t.issue "INTERNAL" op.render)
+    let some e ← findEntry t k entries | return .failure "Absent"
+    return .success (.record payload [("quantite", .num e.quantite), ("titulaire", .num e.titulaire)])
+  | .tableInsert, [table, key, quantity, holder] =>
+    let .table name entries ← go table | throw (t.issue "INTERNAL" op.render)
+    let .num k ← go key | throw (t.issue "INTERNAL" op.render)
+    let .num q ← go quantity | throw (t.issue "INTERNAL" op.render)
+    let .num h ← go holder | throw (t.issue "INTERNAL" op.render)
+    let .table _ capacity _ := table.ty | throw (t.issue "INTERNAL" op.render)
+    match ← insertEntry t ⟨k, q, h⟩ capacity entries with
+    | .ok updated => return .success (.table name updated)
+    | .error reason => return .failure reason
+  | .tableRemove, [table, key] =>
+    let .table name entries ← go table | throw (t.issue "INTERNAL" op.render)
+    let .num k ← go key | throw (t.issue "INTERNAL" op.render)
+    let some updated ← removeEntry t k entries | return .failure "Absent"
+    return .success (.table name updated)
+  | .ref name, [] =>
+    let some v := locals.lookup name <|> rt.constants.lookup name
+      | throw (t.issue "INTERNAL" s!"valeur absente : {name}")
+    return v
+  | .call name, actuals =>
+    let some d := rt.program.find? (·.name.text == name)
+      | throw (t.issue "INTERNAL" s!"fonction absente : {name}")
+    invoke rt t d (← actuals.mapM go)
+  | .record name labels, children =>
+    let .record _ layout := ty | throw (t.issue "INTERNAL" "type d'enregistrement attendu")
+    let some fields := orderedFields layout labels (← children.mapM go)
+      | throw (t.issue "INTERNAL" "champs d'enregistrement invalides")
+    return .record name fields
+  | .field name, [arg] =>
+    let .record _ fields ← go arg | throw (t.issue "INTERNAL" "enregistrement attendu")
+    let some v := fields.lookup name | throw (t.issue "INTERNAL" s!"champ absent : {name}")
+    return v
+  | .binary symbol, [a, b] =>
+    let left ← go a
+    if symbol == "implies" && left == .truth false then return .truth true
+    binary t ty symbol left (← go b)
+  | .negate, [x] =>
+    let .truth b ← go x | throw (t.issue "INTERNAL" "Bool attendu")
+    return .truth (!b)
+  | .widen, [x] => go x
+  | .branch, [guard, yes, no] =>
+    let .truth b ← go guard | throw (t.issue "INTERNAL" "garde non booléenne")
+    go (if b then yes else no)
+  | .bind name, [value, body] => evaluate rt ((name, ← go value) :: locals) body
+  | .success, [x] => return .success (← go x)
+  | .failure reason, [] => return .failure reason
+  | .cases name errors, subject :: success :: branches =>
+    match ← go subject with
+    | .success value => evaluate rt ((name, value) :: locals) success
+    | .failure reason =>
+      let some body := (errors.zip branches).lookup reason
+        | throw (t.issue "INTERNAL" s!"branche absente : {reason}")
+      go body
+    | _ => throw (t.issue "INTERNAL" "Result attendu")
+  | _, _ => throw (t.issue "INTERNAL" "arbre K invalide")
+
+private partial def checkClauses (rt : Runtime) (site : Token) (d : Decl Ty)
+    (locals : Values) (pre : Bool) : EvalM Unit := do
+  for c in d.clauses do
+    if c.pre == pre then
+      let actual ← try evaluate rt locals c.expr catch e =>
+        if rt.tableProfile then
+          throw {e with owner := some d.name.text, clause := some c.label}
+        else throw e
+      unless actual == .truth true do
+        let t := if pre && site != d.name then site else c.label
+        let observedResult := if pre then none else locals.lookup "result"
+        throw {Issue.breach t pre d.name.text c.label with observedResult}
+
+private partial def invoke (rt : Runtime) (site : Token) (d : Decl Ty) (args : List Value) :
+    EvalM Value := do
+  let locals := (d.params.map (·.1.text)).zip args
+  checkClauses rt site d locals true
+  let result ← try evaluate rt locals d.body catch e =>
+    if rt.tableProfile && e.owner.isNone then throw {e with owner := some d.name.text}
+    else throw e
+  checkClauses rt site d (("result", result) :: locals) false
+  return result
+end
+
+private def readArg (ty : Ty) (s : String) : Except Issue Value := do
+  if let .table .. := ty then return ← parseLiteral ty s
+  if let .record .. := ty then
+    return ← (parseLiteral ty s).mapError fun _ => Issue.mismatch "ARGUMENT" (toString ty) s
+  if ty == .bool && (s == "true" || s == "false") then return .truth (s == "true")
+  if ty == .i32 then
+    if let some n := s.toInt? then
+      if fitsI32 n then return .num n
+  throw (Issue.mismatch "ARGUMENT" (toString ty) s)
+
+structure UnitK where
+  program : Program
+  constants : Values
+  records : List RecordDecl := []
+  tables : List TableDecl := []
+
+def build (sources : List Source) : Except Issue UnitK := do
+  let (program, records, tables) ← compileLibrary sources
+  let mut constants := []
+  for d in program do
+    if d.constant then
+      let (v, _) ← (evaluate ⟨program, constants, !tables.isEmpty⟩ [] d.body).run 100000
+      constants := (d.name.text, v) :: constants
+  return {program, constants, records, tables}
+
+def UnitK.renderConstants (u : UnitK) : List String :=
+  u.constants.reverse.map fun (name, v) => s!"value {name} = {v.render}"
+
+def UnitK.render (u : UnitK) : String :=
+  String.intercalate "\n" (Front.render u.program u.records u.tables :: u.renderConstants)
+
+private def arguments (d : Decl Ty) (args : List String) : Except Issue (List Value) := do
+  if args.length != d.params.length then
+    throw {Issue.mismatch "ARITY" (toString d.params.length) (toString args.length) with
+      owner := some d.name.text}
+  (d.params.zip args).mapM fun ((_, ty), arg) =>
+    (readArg ty arg).mapError fun e =>
+      if e.tag == "TABLE_LITERAL" then {e with owner := some d.name.text} else e
+
+mutual
+private def valueMatches : Ty → Value → Bool
+  | .i32, .num n => fitsI32 n
+  | .bool, .truth _ => true
+  | .record name fields, .record actual values =>
+    name == actual && fieldsMatch fields values
+  | .table name capacity _, .table actual entries =>
+    name == actual && TableEntry.valid capacity entries
+  | .outcome ty _, .success x => valueMatches ty x
+  | .outcome _ reasons, .failure reason => reasons.contains reason
+  | _, _ => false
+
+private def fieldsMatch : List (String × Ty) → Values → Bool
+  | [], [] => true
+  | (label, ty) :: fields, (k, v) :: values =>
+    label == k && valueMatches ty v && fieldsMatch fields values
+  | _, _ => false
+end
+
+-- Re-evaluate a proposed observation against the contract, not the body.
+def UnitK.checkCandidate (u : UnitK) (d : Decl Ty) (args : List String)
+    (candidate : Option Value) : Except Issue Unit := do
+  let locals := (d.params.map (·.1.text)).zip (← arguments d args)
+  let rt : Runtime := ⟨u.program, u.constants, !u.tables.isEmpty⟩
+  let (_, fuel) ← (checkClauses rt d.name d locals true).run 100000
+  if let some v := candidate then
+    unless valueMatches d.output v do throw {tag := "CANDIDATE_TYPE"}
+    (checkClauses rt d.name d (("result", v) :: locals) false).run' fuel
+
+-- COMP-2 uses the old domain. Evaluate the proposed guarantee on its own,
+-- without silently introducing the new precondition into that implication.
+def UnitK.checkPost (u : UnitK) (d : Decl Ty) (args : List String) (v : Value) :
+    Except Issue Unit := do
+  let locals := (d.params.map (·.1.text)).zip (← arguments d args)
+  unless valueMatches d.output v do throw {tag := "CANDIDATE_TYPE"}
+  (checkClauses ⟨u.program, u.constants, !u.tables.isEmpty⟩ d.name d
+    (("result", v) :: locals) false).run' 100000
+
+def UnitK.run (u : UnitK) (name : String) (args : List String) : Except Issue Value := do
+  let some d := u.program.find? (fun d => !d.constant && d.name.text == name)
+    | throw {tag := "ENTRY", detail := name}
+  let values ← arguments d args
+  let (v, _) ← (invoke ⟨u.program, u.constants, !u.tables.isEmpty⟩ d.name d values).run 100000
+  return v
+
+end Pendula.Front
