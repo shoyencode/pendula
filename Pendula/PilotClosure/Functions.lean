@@ -347,4 +347,133 @@ theorem sumDigits_ok {a b : Array Int} {w : Value}
     cases Value.beq_eq _ _ eq.symm
     exact ⟨digits, rfl, by simpa using value⟩
 
+/-! ### Weighted columns -/
+
+/-- `NoyauBlocs::fin`: the end of the block. -/
+theorem blockEnd_ok {start width length w : Value}
+    (h : Calls runtime "NoyauBlocs::fin" [start, width, length] (.success w)) :
+    ∃ s n : Int, start = .num s ∧ width = .num n ∧ w = .num (s + n) ∧ 0 ≤ s ∧ 0 < n := by
+  open_body 0 h
+  obtain ⟨-, -, ⟨s, rfl, nonneg⟩, ⟨n, rfl, positive⟩, -, sum⟩ := h
+  obtain ⟨_, _, e, e', rfl⟩ := applies_add sum
+  cases e; cases e'
+  exact ⟨s, n, rfl, rfl, rfl, nonneg, by omega⟩
+
+/-- The record `NoyauColonnes::Etat`. -/
+def blockState (digits : Array Int) (carry : Int) (valid : Bool) : Value :=
+  .record "NoyauColonnes::Etat"
+    [("digits", .vector digits), ("carry", .num carry), ("valid", .truth valid)]
+
+/-- `NoyauColonnes::avance`: one digit of `weight * block`. -/
+theorem blockStep_ok {x weight out : Value} {digits : Array Int} {carry : Int} {valid : Bool}
+    (h : Calls runtime "NoyauColonnes::avance" [x, weight, blockState digits carry valid] out) :
+    (∃ c : Int, out = blockState digits c false) ∨
+      (valid = true ∧ ∃ x' w low high : Int, x = .num x' ∧ weight = .num w ∧
+        out = blockState (digits.push low) high true ∧ low + base * high = carry + w * x') := by
+  unfold blockState at h ⊢
+  open_body 34 h
+  rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨digit, scaled, values, built, result⟩ | ⟨_, -, -, rfl⟩⟩
+  · exact .inl ⟨carry, rfl⟩
+  · obtain ⟨x', w, c, low, high, rfl, rfl, c', rfl, total⟩ := scaleDigit_ok scaled
+    cases c'
+    obtain ⟨_, ⟨l, ⟨_, _, shape, hl⟩, rfl⟩, _, ⟨_, ⟨_, _, shape', hh⟩, rfl⟩, rfl⟩ := built
+    cases shape; cases shape'
+    simp [List.lookup] at hl hh
+    subst hl hh
+    simp [List.lookup] at result
+    exact .inr ⟨rfl, x', w, low, high, rfl, rfl, result, total⟩
+  · exact .inl ⟨carry, rfl⟩
+
+/-- The record `NoyauColonnes::Colonne`. -/
+def column (digits : Array Int) (cursor : Int) (valid : Bool) : Value :=
+  .record "NoyauColonnes::Colonne"
+    [("digits", .vector digits), ("cursor", .num cursor), ("valid", .truth valid)]
+
+/-- `NoyauColonnes::avanceColonne`: adds `weight * block` and moves past the block. -/
+theorem columnStep_ok {data digits : Array Int} {width cursor : Int} {weight out : Value}
+    {valid : Bool}
+    (h : Calls runtime "NoyauColonnes::avanceColonne"
+      [.vector data, .num width, weight, column digits cursor valid] out) :
+    ∃ (digits' : Array Int) (cursor' : Int) (valid' : Bool), out = column digits' cursor' valid' ∧
+      (valid' = true → valid = true ∧ 0 ≤ cursor ∧ 0 < width ∧ cursor' = cursor + width ∧
+        ∃ w : Int, weight = .num w ∧ val digits'.toList =
+          val digits.toList + w * val ((data.toList.drop cursor.toNat).take width.toNat)) := by
+  unfold column at h
+  open_body 35 h
+  rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨end', ended, chosen⟩ | ⟨_, -, -, rfl⟩⟩
+  · exact ⟨digits, cursor, false, rfl, fun impossible => by cases impossible⟩
+  rotate_left
+  · exact ⟨digits, cursor, false, rfl, fun impossible => by cases impossible⟩
+  obtain ⟨_, _, e, e', rfl, nonneg, positive⟩ := blockEnd_ok ended
+  cases e; cases e'
+  rcases chosen with ⟨-, wide, product, loop, rest⟩ | ⟨zero, rfl⟩
+  rotate_left
+  · have eq := applies_equal zero
+    injection eq with eq
+    cases Value.beq_eq _ _ eq.symm
+    exact ⟨digits, cursor + width, true, rfl, fun _ =>
+      ⟨rfl, nonneg, positive, rfl, 0, rfl, by simp⟩⟩
+  have done := loop (fun i st => ∃ (ds : Array Int) (carry : Int) (valid : Bool),
+      st = blockState ds carry valid ∧ (valid = true → ds.size = i ∧
+        (0 < i → ∃ w : Int, weight = .num w) ∧
+        ∀ w : Int, weight = .num w → val ds.toList + base ^ i * carry =
+          w * val ((data.toList.drop cursor.toNat).take i)))
+    ⟨#[], 0, true, rfl, fun _ => ⟨rfl, by omega, fun w _ => by simp [val]⟩⟩
+    (fun i st next _ holds args digit at' sum inside d found same list called => by
+      subst same list
+      obtain ⟨ds, carry, valid, rfl, exact⟩ := holds
+      obtain ⟨_, _, e, e', eq⟩ := applies_add sum
+      cases e; cases e'; cases eq
+      rcases blockStep_ok called with ⟨c, rfl⟩ | ⟨yes, x', w, low, high, hx, hw, rfl, total⟩
+      · exact ⟨ds, c, false, rfl, fun impossible => by cases impossible⟩
+      cases hx
+      obtain ⟨size, -, value⟩ := exact yes
+      refine ⟨_, _, true, rfl, fun _ => ⟨by simp [size], fun _ => ⟨w, hw⟩, fun w' hw' => ?_⟩⟩
+      rw [hw] at hw'
+      cases hw'
+      have digitAt : (data.toList.drop cursor.toNat)[i]?.getD 0 = d := by
+        have shift : (cursor + (i : Int)).toNat = cursor.toNat + i := by omega
+        rw [List.getElem?_drop, Array.getElem?_toList, ← shift, found]
+        rfl
+      have shifted := congrArg (base ^ i * ·) total
+      simp only [Int.mul_add] at shifted
+      rw [Array.toList_push, val_push, val_take_succ, digitAt, Array.length_toList, size,
+        Int.pow_succ, Int.mul_assoc, Int.mul_add, ← value w hw]
+      have swap : w * (base ^ i * d) = base ^ i * (w * d) := by
+        rw [← Int.mul_assoc, Int.mul_comm w, Int.mul_assoc]
+      omega)
+  obtain ⟨ds, carry, valid, result, exact⟩ := done
+  unfold blockState at result
+  subst result
+  rcases rest with ⟨⟨_, _, shape, isValid⟩, extended, shaped, summed⟩ | ⟨-, rfl⟩
+  rotate_left
+  · exact ⟨digits, cursor, false, rfl, fun impossible => by cases impossible⟩
+  cases shape
+  simp [List.lookup] at isValid
+  obtain ⟨size, some', value⟩ := exact isValid
+  obtain ⟨w, hw⟩ := some' (by omega)
+  have value := value w hw
+  have whole : ∃ e : Array Int, extended = .vector e ∧
+      val e.toList = val ds.toList + base ^ width.toNat * carry := by
+    rcases shaped with ⟨-, items, ⟨_, _, shape, hd⟩, c, ⟨_, _, shape', hc⟩, rfl⟩ |
+        ⟨⟨c, ⟨_, _, shape, hc⟩, zero⟩, _, _, shape', hd⟩
+    · cases shape; cases shape'
+      simp [List.lookup] at hd hc
+      subst hd hc
+      exact ⟨_, rfl, by rw [Array.toList_push, val_push, Array.length_toList, size]⟩
+    · cases shape; cases shape'
+      simp [List.lookup] at hc hd
+      subst hc hd
+      have eq := applies_equal zero
+      injection eq with eq
+      cases Value.beq_eq _ _ eq.symm
+      exact ⟨ds, rfl, by simp⟩
+  obtain ⟨e, rfl, extendedValue⟩ := whole
+  rcases summed with ⟨total, added, rfl⟩ | ⟨_, -, -, rfl⟩
+  rotate_left
+  · exact ⟨digits, cursor, false, rfl, fun impossible => by cases impossible⟩
+  obtain ⟨t, rfl, sumValue⟩ := sumDigits_ok added
+  refine ⟨t, cursor + width, true, rfl, fun _ => ⟨rfl, nonneg, positive, rfl, w, hw, ?_⟩⟩
+  rw [sumValue, extendedValue, value]
+
 end Pendula.Proof.Pilot.Closure
