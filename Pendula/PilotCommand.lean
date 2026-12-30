@@ -14,17 +14,20 @@ def pilotChecks (unit : Pendula.Front.UnitK) : IO Comparison.Checks := do
   return (pilotCheck unit remaining, fun w q e => pilotEvidence unit remaining "comparison" q w e)
 
 /- A certificate only uses numbers up to 4,294,967,295, but parsing a number of
-900,000 digits takes minutes. `Certificate.lean` is shared with the official
-checker, so K/2's command refuses such a number here, before `verify`. -/
+900,000 digits takes minutes, and writing `1e100000` back, 8 characters, takes
+seconds. A canonical certificate has no exponent. `Certificate.lean` is shared with
+the official checker, so K/2's command refuses such numbers here, before `verify`. -/
 def maxNumberLength : Nat := 20
 
-/-- Whether some number of this JSON text, strings left out, is longer than the limit. -/
+/-- Whether some number of this JSON text, strings left out, is longer than the
+limit or has an exponent. -/
 def longNumber (text : String) : Bool :=
   let step := fun (inString, escaped, length, found) (c : Char) =>
     if inString then
       (escaped || c != '"', !escaped && c == '\\', 0, found)
     else if c.isDigit || (length > 0 && ['.', 'e', 'E', '+', '-'].contains c) then
-      (false, false, length + 1, found || length ≥ maxNumberLength)
+      let exponent := length > 0 && (c == 'e' || c == 'E')
+      (false, false, length + 1, found || length ≥ maxNumberLength || exponent)
     else (c == '"', false, 0, found)
   (text.foldl step (false, false, 0, false)).2.2.2
 
