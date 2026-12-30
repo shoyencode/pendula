@@ -317,7 +317,7 @@ The corpus must confirm the refusals as much as the successes. A failure of
 infrastructure, an empty or partial output or a stop of Lean never
 allow one to conclude that the property is true or false.
 
-## Read the file
+## Read the documentation
 
 - [K/1 profile and proof of the maximum](PROFILE.md): subject and trust rules.
 - [J1a qualification](QUALIFICATION.md): versions, procedure, evidence still to be collected.
