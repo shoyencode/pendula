@@ -292,4 +292,59 @@ theorem le_ok {a b : Array Int} {w : Value}
     List.take_of_length_le (by simpa using Nat.le_max_right a.size b.size)] at both
   exact ⟨_, rfl, both.le_iff⟩
 
+/-- `NoyauSomme::sumDigits`: the value of the result is the sum of the two values. -/
+theorem sumDigits_ok {a b : Array Int} {w : Value}
+    (h : Calls runtime "NoyauSomme::sumDigits" [.vector a, .vector b] (.success w)) :
+    ∃ total : Array Int, w = .vector total ∧ val total.toList = val a.toList + val b.toList := by
+  open_body 28 h
+  obtain ⟨count, longest, final, ⟨n, rfl, nonneg, loop⟩, ⟨_, _, finalShape, finalValid⟩, ending⟩ := h
+  have length : n = Int.ofNat (max a.size b.size) := by
+    rcases longest with ⟨less, eq⟩ | ⟨more, eq⟩ <;> cases eq
+    · rw [Nat.max_eq_right (Nat.le_of_lt less)]; rfl
+    · rw [Nat.max_eq_left more]; rfl
+  subst length
+  have done := loop (fun i st => ∃ (digits : Array Int) (carry : Int) (valid : Bool),
+      st = sumState digits carry valid ∧ (valid = true → digits.size = i ∧
+        val digits.toList + base ^ i * carry = val (a.toList.take i) + val (b.toList.take i)))
+    ⟨#[], 0, true, rfl, fun _ => ⟨rfl, by simp [val]⟩⟩
+    (fun i st next _ holds _ x atX _ y atY shape args called => by
+      subst shape args
+      obtain ⟨digits, carry, valid, rfl, exact⟩ := holds
+      rw [element_value atX, element_value atY] at called
+      rcases sumStep_ok called with ⟨c, rfl⟩ | ⟨yes, x', y', low, high, hx, hy, rfl, total⟩
+      · exact ⟨digits, c, false, rfl, fun impossible => by cases impossible⟩
+      cases hx; cases hy
+      obtain ⟨size, value⟩ := exact yes
+      refine ⟨_, _, true, rfl, fun _ => ⟨by simp [size], ?_⟩⟩
+      have shifted := congrArg (base ^ i * ·) total
+      simp only [Int.mul_add] at shifted
+      rw [Array.toList_push, val_push, val_take_succ, val_take_succ, Array.length_toList, size,
+        Int.pow_succ, Int.mul_assoc]
+      omega)
+  obtain ⟨digits, carry, valid, result, exact⟩ := done
+  unfold sumState at result
+  subst result
+  cases finalShape
+  simp [List.lookup] at finalValid
+  obtain ⟨size, value⟩ := exact finalValid
+  have whole : (Int.ofNat (max a.size b.size)).toNat = max a.size b.size := rfl
+  rw [whole] at value size
+  rw [List.take_of_length_le (l := a.toList) (by simpa using Nat.le_max_left a.size b.size),
+    List.take_of_length_le (l := b.toList) (by simpa using Nat.le_max_right a.size b.size)] at value
+  rcases ending with ⟨⟨c, ⟨_, _, shape, found⟩, nonzero⟩, items, ⟨_, _, shape', hd⟩, c', ⟨_, _, shape'', hc⟩, rfl⟩ |
+      ⟨⟨c, ⟨_, _, shape, found⟩, zero⟩, _, _, shape', hd⟩
+  · cases shape'; cases shape''
+    simp [List.lookup] at hd hc
+    subst hd hc
+    refine ⟨_, rfl, ?_⟩
+    rw [Array.toList_push, val_push, Array.length_toList, size]
+    exact value
+  · cases shape; cases shape'
+    simp [List.lookup] at found hd
+    subst found hd
+    have eq := applies_equal zero
+    injection eq with eq
+    cases Value.beq_eq _ _ eq.symm
+    exact ⟨digits, rfl, by simpa using value⟩
+
 end Pendula.Proof.Pilot.Closure
