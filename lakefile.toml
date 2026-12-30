@@ -1,0 +1,6 @@
+name = "pendula"
+defaultTargets = ["Pendula"]
+
+[[lean_lib]]
+name = "Pendula"
+globs = ["Pendula.+"]
