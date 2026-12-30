@@ -30,6 +30,7 @@
 /Pendula/Proof.lean @shoyencode
 /Pendula/Command*.lean @shoyencode
 /Pendula/Snapshot.lean @shoyencode
+/Pendula/Approval.lean @shoyencode
 
 # The tests of the checker: a broken checker must not be able to change them. New tests go in new files.
 /TestProof.lean @shoyencode
