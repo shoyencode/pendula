@@ -1,0 +1,529 @@
+import Pendula.Eval
+import Pendula.Diagnostics
+
+set_option autoImplicit false
+
+namespace Pendula.Proof.Pilot
+
+open Pendula.Front Pendula.Snapshot
+
+def radix : Nat := 1073741824
+
+def digits (n : Nat) : List Nat :=
+  if _h : n = 0 then [] else n % radix :: digits (n / radix)
+termination_by n
+decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero _h) (by decide)
+
+def fromDigits (xs : List Nat) : Nat :=
+  xs.foldr (fun digit rest => digit + radix * rest) 0
+
+private theorem digitsSpec (n : Nat) :
+    fromDigits (digits n) = n ∧ ∀ d ∈ digits n, d < radix := by
+  rw [digits]
+  split
+  · rename_i zero
+    simp [fromDigits, zero]
+  · have tail := digitsSpec (n / radix)
+    constructor
+    · change n % radix + radix * fromDigits (digits (n / radix)) = n
+      rw [tail.1]
+      exact Nat.mod_add_div n radix
+    · intro d member
+      rcases List.mem_cons.mp member with head | rest
+      · rw [head]
+        exact Nat.mod_lt _ (by decide)
+      · exact tail.2 d rest
+termination_by n
+decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero (by assumption)) (by decide)
+
+def bitsLE (width n : Nat) : List Nat :=
+  (List.range width).map fun i => if n.testBit i then 1 else 0
+
+private def bitsValue (bits : List Nat) : Nat :=
+  bits.foldr (fun bit rest => bit + 2 * rest) 0
+
+private theorem bitsLEExact (width n : Nat) (fits : n < 2 ^ width) :
+    bitsValue (bitsLE width n) = n := by
+  induction width generalizing n with
+  | zero =>
+    have eq : n = 0 := by simp at fits; omega
+    simp [bitsLE, bitsValue, eq]
+  | succ w ih =>
+    have halfFits : n / 2 < 2 ^ w :=
+      (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simpa only [Nat.pow_succ] using fits)
+    have low : (if n.testBit 0 then 1 else 0) = n % 2 := by
+      rw [Nat.testBit_zero]
+      by_cases h : n % 2 = 1
+      · simp [h]
+      · have zero : n % 2 = 0 := by omega
+        simp [zero]
+    have splitBits :
+        bitsLE (w + 1) n = (if n.testBit 0 then 1 else 0) :: bitsLE w (n / 2) := by
+      simp [bitsLE, List.range_succ_eq_map, Nat.testBit_succ, Function.comp_apply]
+    rw [splitBits]
+    change (if n.testBit 0 then 1 else 0) + 2 * bitsValue (bitsLE w (n / 2)) = n
+    rw [low, ih _ halfFits]
+    exact Nat.mod_add_div n 2
+
+private theorem witnessBitsExact (width : Nat) (values : Assignment)
+    (accepted : witnessShape width values = true) :
+    ∀ n ∈ values, bitsValue (bitsLE 32 n) = n := by
+  simp [witnessShape, List.all_eq_true] at accepted
+  intro n member
+  exact bitsLEExact 32 n (Nat.lt_of_le_of_lt (accepted.2 n member) (by decide))
+
+private theorem productBitsExact (n : Nat) :
+    bitsValue (bitsLE (n.log2 + 1) n) = n :=
+  bitsLEExact _ n Nat.lt_log2_self
+
+private def paddedDigits (width : Nat) (xs : List Nat) : List Nat :=
+  xs ++ List.replicate (width - xs.length) 0
+
+private def digitWidth (xs : List (List Nat)) : Nat :=
+  xs.foldl (fun bound ds => max bound ds.length) 1
+
+private theorem digitWidthBound (xs : List (List Nat)) (start : Nat) :
+    let width := xs.foldl (fun bound ds => max bound ds.length) start
+    start ≤ width ∧ ∀ ds ∈ xs, ds.length ≤ width := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons ds rest ih =>
+    let bound := ih (max start ds.length)
+    constructor
+    · exact Nat.le_trans (Nat.le_max_left _ _) bound.1
+    · intro row member
+      rcases List.mem_cons.mp member with eq | tail
+      · subst row
+        exact Nat.le_trans (Nat.le_max_right _ _) bound.1
+      · exact bound.2 row tail
+
+private theorem fromZeroDigits (n : Nat) : fromDigits (List.replicate n 0) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [List.replicate_succ, fromDigits, List.foldr_cons] at ih ⊢
+    simp [ih]
+
+private theorem paddedDigitsValue (width n : Nat) :
+    fromDigits (paddedDigits width (digits n)) = n := by
+  have zero := fromZeroDigits (width - (digits n).length)
+  have exactValue := (digitsSpec n).1
+  unfold fromDigits at zero
+  simpa only [paddedDigits, fromDigits, List.foldr_append, zero] using exactValue
+
+private theorem packedBlock {α : Type} (pack : α → List Nat) (width i : Nat)
+    (xs : List α) (item : α) (found : xs[i]? = some item)
+    (shape : ∀ x ∈ xs, (pack x).length = width) :
+    ((xs.flatMap pack).drop (i * width)).take width = pack item := by
+  induction i generalizing xs with
+  | zero =>
+    cases xs with
+    | nil => simp at found
+    | cons x rest =>
+      simp at found
+      subst x
+      simpa only [Nat.zero_mul, List.drop_zero, List.flatMap_cons, ← shape item (by simp)]
+        using (List.take_append_length (l₁ := pack item) (l₂ := rest.flatMap pack))
+  | succ i ih =>
+    cases xs with
+    | nil => simp at found
+    | cons x rest =>
+      have blockLength := shape x (by simp)
+      have tailShape : ∀ y ∈ rest, (pack y).length = width :=
+        fun y member => shape y (List.mem_cons_of_mem _ member)
+      simp only [List.getElem?_cons_succ] at found
+      simp only [List.flatMap_cons, Nat.succ_mul, Nat.add_comm (i * width) width]
+      rw [← List.drop_drop, ← blockLength, List.drop_append_length, blockLength]
+      exact ih rest found tailShape
+
+private theorem digitBlockValue (xs : List Nat) (width i n : Nat) (found : xs[i]? = some n)
+    (fits : ∀ ds ∈ xs.map digits, ds.length ≤ width) :
+    fromDigits ((((xs.map digits).flatMap (paddedDigits width)).drop (i * width)).take width) =
+      n := by
+  have mapped : (xs.map digits)[i]? = some (digits n) := by simp [found]
+  have block := packedBlock (paddedDigits width) width i (xs.map digits) (digits n) mapped
+    (fun ds member => by
+      simp only [paddedDigits, List.length_append, List.length_replicate]
+      exact Nat.add_sub_of_le (fits ds member))
+  rw [block, paddedDigitsValue]
+
+private theorem valuationBlock (pairs : List (Nat × Nat)) (i : Nat) (pair : Nat × Nat)
+    (found : pairs[i]? = some pair) :
+    ((pairs.flatMap fun p => bitsLE 32 p.2).drop (i * 32)).take 32 = bitsLE 32 pair.2 := by
+  apply packedBlock _ _ _ _ _ found
+  intro item _
+  simp [bitsLE]
+
+private theorem valuationBlockValue (pairs : List (Nat × Nat)) (i : Nat) (pair : Nat × Nat)
+    (found : pairs[i]? = some pair) (fits : pair.2 < 2 ^ 32) :
+    bitsValue (((pairs.flatMap fun p => bitsLE 32 p.2).drop (i * 32)).take 32) = pair.2 := by
+  rw [valuationBlock pairs i pair found, bitsLEExact 32 pair.2 fits]
+
+private theorem blockOffsets (width count i j : Nat) (row : i < count) (digit : j < width) :
+    i * width + width = (i + 1) * width ∧
+    i * width + j < (i + 1) * width ∧ (i + 1) * width ≤ count * width := by
+  refine ⟨(Nat.succ_mul i width).symm, ?_, Nat.mul_le_mul_right width (Nat.succ_le_of_lt row)⟩
+  rw [Nat.succ_mul]
+  exact Nat.add_lt_add_left digit _
+
+def maxPilotSteps : Nat := 20000000
+private def maxPilotWorkItems : Nat := 1000000
+private def maxPilotFormulaDepth : Nat := 4096
+
+structure Budget where
+  calls : Nat := maxPilotWorkItems
+  steps : Nat := maxPilotSteps
+
+abbrev Work := StateT Budget (Except String)
+
+private def charge : Work Unit := do
+  let left ← get
+  if left.calls == 0 then throw "PRIMITIVE_CALLS"
+  set {left with calls := left.calls - 1}
+
+private def evaluatedWith (run : Nat → Except Issue (Value × Nat)) : Work Value := do
+  charge
+  let left ← get
+  let fuel := min left.steps defaultEvalFuel
+  if fuel == 0 then throw "PILOT_STEPS"
+  match run fuel with
+  | .ok (value, remaining) =>
+    set {left with steps := left.steps - (fuel - remaining)}
+    return value
+  | .error issue =>
+    if issue.tag == "EVAL_LIMIT" && left.steps < defaultEvalFuel then throw "PILOT_STEPS"
+    throw issue.tag
+
+def evaluated (unit : UnitK) (entry : String) (args : List String) : Work Value :=
+  evaluatedWith (unit.runWithFuel entry args)
+
+def decision (unit : UnitK) (entry : String) (args : List Bool) : Work Bool := do
+  match ← evaluated unit ("NoyauDecision::" ++ entry) (args.map toString) with
+  | .truth b => return b
+  | _ => throw "DECISION_SHAPE"
+
+def vectorArg {α : Type} [ToString α] (xs : List α) : String :=
+  "vec[" ++ String.intercalate "," (xs.map toString) ++ "]"
+
+private def natArgs (ns : List Nat) : List String :=
+  ns.map (vectorArg ∘ digits)
+
+def computeNat (unit : UnitK) (entry : String) (args : List String) : Work Nat := do
+  match ← evaluated unit entry args with
+  | .success (.vector items) =>
+    unless items.all (fun n => 0 ≤ n && n.toNat < radix) do throw "NAT_DIGIT_SHAPE"
+    return fromDigits (items.toList.map Int.toNat)
+  | .failure reason => throw ("NAT_DIGIT_" ++ reason)
+  | _ => throw "NAT_DIGIT_RESULT"
+
+private def sum (unit : UnitK) (a b : Nat) : Work Nat :=
+  computeNat unit "NoyauSomme::sumDigits" (natArgs [a, b])
+
+def le (unit : UnitK) (a b : Nat) : Work Bool := do
+  match ← evaluated unit "NoyauSomme::infOuEgal" (natArgs [a, b]) with
+  | .success (.truth result) => return result
+  | .failure reason => throw ("NAT_DIGIT_" ++ reason)
+  | _ => throw "NAT_DIGIT_RESULT"
+
+def evalLin (unit : UnitK) (term : Lin) (values : Assignment) : Work Nat := do
+  let pairs := term.coeff.zip values
+  let coeffs := pairs.map (digits ∘ Prod.fst)
+  let width := digitWidth coeffs
+  unless pairs.length ≤ maxSlots && width * pairs.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
+  let coefficients := coeffs.flatMap (paddedDigits width)
+  let valuation := pairs.flatMap fun (_, v) => bitsLE 32 v
+  computeNat unit "NoyauTemoin::scalaire"
+    [vectorArg (digits term.bias), vectorArg coefficients, vectorArg valuation,
+      toString width, toString pairs.length]
+
+private def compileFormula (depth : Nat) (atoms : Array Row) (f : Formula) :
+    Work (List Int × Array Row) := fun budget =>
+  if depth == 0 then .error "FORMULA_DEPTH"
+  else do
+    let (_, remaining) ← charge.run budget
+    match f with
+    | .lit b => .ok (([if b then 1 else 0], atoms), remaining)
+    | .test r =>
+      if atoms.size < maxVectorItems then .ok (([-1 - Int.ofNat atoms.size], atoms.push r), remaining)
+      else .error "VECTOR_LIMIT"
+    | .neg a =>
+      let ((code, next), left) ← (compileFormula (depth - 1) atoms a).run remaining
+      if code.length < maxVectorItems then .ok ((code ++ [2], next), left)
+      else .error "VECTOR_LIMIT"
+    | .both a b | .either a b =>
+      let ((lhs, middle), afterLeft) ← (compileFormula (depth - 1) atoms a).run remaining
+      let ((rhs, next), afterRight) ← (compileFormula (depth - 1) middle b).run afterLeft
+      let opcode := match f with | .both .. => 3 | _ => 8196
+      if lhs.length + rhs.length + 1 ≤ maxVectorItems then
+        .ok ((lhs ++ [opcode + Int.ofNat rhs.length + 1] ++ rhs, next), afterRight)
+      else .error "VECTOR_LIMIT"
+
+private def atomRows : Formula → List Row
+  | .lit _ => []
+  | .test r => [r]
+  | .neg a => atomRows a
+  | .both a b | .either a b => atomRows a ++ atomRows b
+
+private def instructionLayout (index : Nat) : Formula → List Int
+  | .lit b => [if b then 1 else 0]
+  | .test _ => [-1 - Int.ofNat index]
+  | .neg a => instructionLayout index a ++ [2]
+  | .both a b =>
+    let rhs := instructionLayout (index + (atomRows a).length) b
+    instructionLayout index a ++ [3 + Int.ofNat rhs.length + 1] ++ rhs
+  | .either a b =>
+    let rhs := instructionLayout (index + (atomRows a).length) b
+    instructionLayout index a ++ [8196 + Int.ofNat rhs.length + 1] ++ rhs
+
+private theorem compileFormulaLayout (f : Formula) (depth : Nat) (atoms : Array Row)
+    (budget left : Budget) (code : List Int) (next : Array Row)
+    (accepted : (compileFormula depth atoms f).run budget = .ok ((code, next), left)) :
+    code = instructionLayout atoms.size f ∧ next.toList = atoms.toList ++ atomRows f := by
+  induction f generalizing depth atoms budget left code next
+  all_goals
+    simp only [StateT.run, compileFormula] at accepted
+    split at accepted <;> try contradiction
+    cases charged : charge budget <;> simp only [charged, Bind.bind, Except.bind] at accepted <;>
+      try contradiction
+    rename_i chargedPair
+    rcases chargedPair with ⟨_, rest⟩
+  case lit.isFalse.ok =>
+    cases accepted
+    simp [instructionLayout, atomRows]
+  case test.isFalse.ok =>
+    split at accepted
+    · cases accepted
+      simp [instructionLayout, atomRows]
+    · contradiction
+  case neg.isFalse.ok =>
+    rename_i a ih nonzero marker
+    cases done : compileFormula (depth - 1) atoms a rest with
+    | error _ => simp [done] at accepted
+    | ok triple =>
+      obtain ⟨⟨inner, result⟩, after⟩ := triple
+      simp only [done] at accepted
+      split at accepted
+      · have ⟨instructions, rows⟩ := ih _ _ _ _ _ _ done
+        cases accepted
+        simp [instructionLayout, atomRows, instructions, rows]
+      · contradiction
+  case both.isFalse.ok | either.isFalse.ok =>
+    rename_i a b ihA ihB nonzero marker
+    cases first : compileFormula (depth - 1) atoms a rest with
+    | error _ => simp [first] at accepted
+    | ok triple =>
+      obtain ⟨⟨lhs, middle⟩, afterLeft⟩ := triple
+      cases second : compileFormula (depth - 1) middle b afterLeft with
+      | error _ => simp [first, second] at accepted
+      | ok triple =>
+        obtain ⟨⟨rhs, result⟩, afterRight⟩ := triple
+        simp only [first, second] at accepted
+        split at accepted
+        · have ⟨instructionsA, rowsA⟩ := ihA _ _ _ _ _ _ first
+          have ⟨instructionsB, rowsB⟩ := ihB _ _ _ _ _ _ second
+          have size : middle.size = atoms.size + (atomRows a).length := by
+            simpa using congrArg List.length rowsA
+          cases accepted
+          simp [instructionLayout, atomRows, instructionsA, instructionsB, size, rowsA,
+            rowsB, List.append_assoc]
+        · contradiction
+
+private theorem layoutAtomCodes (f : Formula) (start : Nat) :
+    (instructionLayout start f).filter (fun op => op < 0) =
+      (List.range' start (atomRows f).length).map (fun i => -1 - Int.ofNat i) := by
+  induction f generalizing start with
+  | lit b => cases b <;> simp [instructionLayout, atomRows]
+  | test r =>
+    have negative : (-1 : Int) - (start : Int) < 0 := by omega
+    simp [instructionLayout, atomRows, negative]
+  | neg a ih =>
+    simp [instructionLayout, atomRows, ih]
+  | both a b ihA ihB =>
+    have positive : ¬ (3 : Int) + ((instructionLayout (start + (atomRows a).length)
+        b).length : Int) + 1 < 0 := by omega
+    simp [instructionLayout, atomRows, positive, ihA, ihB, ← List.map_append]
+  | either a b ihA ihB =>
+    have positive : ¬ (8196 : Int) + ((instructionLayout (start + (atomRows a).length)
+        b).length : Int) + 1 < 0 := by omega
+    simp [instructionLayout, atomRows, positive, ihA, ihB, ← List.map_append]
+
+private theorem compiledAtomCodes (f : Formula) (depth : Nat) (budget left : Budget)
+    (code : List Int) (atoms : Array Row)
+    (accepted : (compileFormula depth #[] f).run budget = .ok ((code, atoms), left)) :
+    atoms.toList = atomRows f ∧
+      code.filter (fun op => op < 0) =
+        (List.range' 0 atoms.size).map (fun i => -1 - Int.ofNat i) := by
+  have ⟨layout, rows⟩ := compileFormulaLayout f depth #[] budget left code atoms accepted
+  have table : atoms.toList = atomRows f := by simpa using rows
+  have size : atoms.size = (atomRows f).length := by simpa using congrArg List.length table
+  exact ⟨table, by simpa [layout, size] using layoutAtomCodes f 0⟩
+
+private def circuitBatches (code : List Int) : Array Nat :=
+  let (_, sizes) := code.foldr (fun op (next, sizes) =>
+    let size := if op < 0 then 1 else min (next + 1) 32
+    (size, size :: sizes)) (0, [0])
+  sizes.toArray
+
+def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
+    Work Bool := do
+  let run ← match unit.prepareRun "NoyauCircuit::avancer" [vectorArg code] with
+    | .ok run => pure run
+    | .error issue => throw issue.tag
+  let batches := circuitBatches code
+  let length := Int.ofNat code.length
+  let mut pc : Int := 0
+  let mut head : Int := -1
+  for _ in [:code.length + 1] do
+    let some batch := batches[pc.toNat]? | throw "CIRCUIT_SHAPE"
+    let result ← evaluatedWith (run [toString pc, toString head, toString batch])
+    let .success (.record "NoyauOpcodes::Etat"
+        [("pc", .num next), ("valeur", .num value), ("demande", .num atom)]) := result
+      | throw "CIRCUIT_SHAPE"
+    unless pc ≤ next && next ≤ length && (-1 : Int) ≤ value && value ≤ 1 &&
+        (-1 : Int) ≤ atom do throw "CIRCUIT_SHAPE"
+    if atom >= 0 then
+      unless pc < next && value == -1 do throw "CIRCUIT_SHAPE"
+      head := if ← testAtom atom.toNat then 1 else 0
+    else if next == length then
+      unless value >= 0 do throw "CIRCUIT_SHAPE"
+      return value == 1
+    else
+      unless pc < next do throw "CIRCUIT_SHAPE"
+      head := value
+    pc := next
+  throw "CIRCUIT_SHAPE"
+
+def checkWitness (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
+    Work Bool := do
+  unless witnessShape width values do throw "WITNESS_SHAPE"
+  let (code, atoms) ← compileFormula maxPilotFormulaDepth #[] f
+  runCircuit unit code fun i => do
+    let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
+    le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
+
+private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List String) := do
+  let left := lhs.map digits
+  let right := rhs.map digits
+  let width := digitWidth (left ++ right)
+  unless width * weights.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
+  let flatten := fun (side : List (List Nat)) =>
+    side.flatMap (paddedDigits width)
+  return [vectorArg (flatten left), vectorArg (flatten right), vectorArg weights,
+    toString width, toString strict]
+
+def compareColumn (unit : UnitK) (lhs rhs weights : List Nat) (strict : Bool) :
+    Work Bool := do
+  let args ← columnArgs lhs rhs weights strict
+  match ← evaluated unit "NoyauColonnes::comparer" args with
+  | .success (.truth result) => return result
+  | .failure _ => throw "WEIGHTS_SHAPE"
+  | _ => throw "NAT_DIGIT_RESULT"
+
+def closeBranch (unit : UnitK) (rows : Formula.Branch) (weights : List Nat) :
+    Work Bool := do
+  unless rows.length == weights.length && weights.sum ≤ maxCopies do throw "WEIGHTS_SHAPE"
+  let active := (rows.zip weights).filter (fun (_, count) => count != 0)
+  let rows := active.map Prod.fst
+  let weights := active.map Prod.snd
+  unless ← compareColumn unit (rows.map (·.lhs.bias)) (rows.map (·.rhs.bias)) weights true do
+    return false
+  let lhsLen : Nat := rows.foldl (fun w (row : Row) => max w row.lhs.coeff.length) 0
+  let rhsLen : Nat := rows.foldl (fun w (row : Row) => max w row.rhs.coeff.length) 0
+  if lhsLen < rhsLen then return false
+  for i in [:rhsLen] do
+    let lhs := rows.map (fun row => row.lhs.coeff[i]?.getD 0)
+    let rhs := rows.map (fun row => row.rhs.coeff[i]?.getD 0)
+    unless ← compareColumn unit lhs rhs weights false do return false
+  return true
+
+private def fromCheck {α : Type} (result : Except String α) : Control α := do
+  match result with
+  | .ok value => return value
+  | .error "BRANCH_LIMIT" => block "BRANCH_LIMIT"
+  | .error "WEIGHTS_SHAPE" => rejectCertificate "WEIGHTS_SHAPE"
+  | .error "WITNESS_SHAPE" => rejectCertificate "WITNESS_SHAPE"
+  | .error "PRIMITIVE_CALLS" => block "K2_PILOT_LIMIT" "PRIMITIVE_CALLS"
+  | .error "PILOT_STEPS" => block "K2_PILOT_LIMIT" "PILOT_STEPS"
+  | .error "EVAL_LIMIT" => block "K2_PILOT_LIMIT" "EVAL_LIMIT"
+  | .error "VECTOR_LIMIT" => block "K2_PILOT_LIMIT" "VECTOR_LIMIT"
+  | .error "FORMULA_DEPTH" => block "K2_PILOT_LIMIT" "FORMULA_DEPTH"
+  | .error reason => block "K2_PILOT_CHECKER" reason
+
+private def consume {α : Type} (remaining : IO.Ref Budget) (work : Work α) : Control α := do
+  let (value, left) ← fromCheck (work.run (← remaining.get))
+  remaining.set left
+  return value
+
+def pilotEvidence (unit : UnitK) (remaining : IO.Ref Budget) (label : String)
+    (q : Formula) (width : Nat) (e : Evidence) :
+    Control Unit := do
+  match e with
+  | .unknown => pure ()
+  | .closed weights =>
+    unless q.bounded do block "BRANCH_LIMIT"
+    let rows := q.branches true
+    unless admissibleWeights rows weights do rejectCertificate "WEIGHTS_SHAPE"
+    for (branch, ws) in rows.zip weights do
+      unless ← consume remaining (closeBranch unit branch ws) do
+        rejectCertificate s!"K2_PILOT_CLOSURE {label}"
+  | .witness values =>
+    unless ← consume remaining (checkWitness unit q width values) do
+      rejectCertificate s!"K2_PILOT_WITNESS {label}"
+
+def pilotCheck (unit : UnitK) (remaining : IO.Ref Budget) (o : Obligation) (r : Record) :
+    Control Bool := do
+  if o.tableProfile && o.slots > maxSlots then
+    let .unknown := r.domain | block "INPUT_LIMIT" r.name
+    let .unknown := r.violation | block "INPUT_LIMIT" r.name
+    let .unknown := r.undefinedPost | block "INPUT_LIMIT" r.name
+    let .unknown := r.ambiguous | block "INPUT_LIMIT" r.name
+    unless r.alternative.isNone do rejectCertificate "ALTERNATIVE_SHAPE"
+    return false
+  for (label, q, e) in [("domain_inhabited", o.model.domain, r.domain),
+      ("total_correctness", o.model.violation, r.violation),
+      ("postconditions_defined", o.model.undefinedPost, r.undefinedPost),
+      ("result_uniqueness", o.model.ambiguous, r.ambiguous)] do
+    pilotEvidence unit remaining s!"{r.name}/{label}" q o.slots e
+  match o.alternative r.violation, r.alternative with
+  | some q, some e => pilotEvidence unit remaining s!"{r.name}/alternative" q o.slots e
+  | none, none => pure ()
+  | _, _ => rejectCertificate "ALTERNATIVE_SHAPE"
+  let inhabited := match r.domain with | .witness _ => true | _ => false
+  let closed := fun e : Evidence => match e with | .closed _ => true | _ => false
+  consume remaining (decision unit "strict"
+    [inhabited, closed r.violation, closed r.undefinedPost, closed r.ambiguous])
+
+def preparePilot (unit : UnitK) (budget : Budget := {}) :
+    IO (Obligation → Record → Control Bool) :=
+  return pilotCheck unit (← IO.mkRef budget)
+
+private def pilotModules : List (String × String) := [
+  ("Naturels.pdl", "87a30f914e2dbc582360ecff756028cf95cd32569c699f6f3c0d1270f6ea088c"),
+  ("Decision.pdl", "c2a12a604656a870af92158e17487da41bc4bcfc8aa48e0d88dc7ba7ed341ee4"),
+  ("Ponderation.pdl", "5660d2e379257d6ef905b3c3e7b208cfa080e52d73c7a52265b0011449e3f105"),
+  ("Somme.pdl", "3be709fc46d41a33076ec4128849e3fd079fe743412a25d5eb7349642187199a"),
+  ("Opcodes.pdl", "180970d23cda8497dca9d6b26b5c8df628d5187621dba823b9280352f1d87300"),
+  ("Circuit.pdl", "dcb15faf2f99ed36490f7623242f65bfec660ef13dab6505fcfa68203ff7390b"),
+  ("Blocs.pdl", "7a4f457d56d835352acdfbb20dd77f250d90d4567d508f4429264614686360fc"),
+  ("Colonnes.pdl", "cfa15ff6dc1543a49735478c067e66733a552a16f8e3d101b0c969373a8bf1ee"),
+  ("Temoin.pdl", "a967724d1bc97a315c7907c5ce8c7baafc14db3d50f761ff1a3a68199c87f7bd")]
+
+def loadPilot : Control UnitK := do
+  unless Lean.versionString == "4.37.1" &&
+      Lean.githash == "6be762c4573d467cf3159beda61a8e74cc269a36" do
+    block "TOOLCHAIN_MISMATCH" "K/2 pilot"
+  let modules ← pilotModules.mapM fun (name, expected) => do
+    let path := "examples-noyau/" ++ name
+    let text ← readRegular (System.FilePath.mk path)
+    unless (← sha256 text) == expected do block "K2_PILOT_SOURCE" path
+    match parseSource path text with
+    | .ok source => pure source
+    | .error issue => block "K2_PILOT_SOURCE" s!"{path}: {issue}"
+  match build modules with
+  | .ok unit => return unit
+  | .error issue => block "K2_PILOT_SOURCE" (toString issue)
+
+def pilotLimits : Pendula.Diagnostics.PilotLimits :=
+  ⟨maxPilotSteps, defaultEvalFuel, maxPilotWorkItems, maxPilotFormulaDepth⟩
+
+end Pendula.Proof.Pilot

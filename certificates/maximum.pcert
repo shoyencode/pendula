@@ -1,0 +1,5 @@
+pendula-k/1 max-i32 if-ge a b
+contract/1 MAX-1 MAX-2
+proof/1 split-ge
+then refl-a guard first
+else reverse refl-b second

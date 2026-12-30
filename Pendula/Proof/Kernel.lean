@@ -1,0 +1,121 @@
+import Pendula.Proof.Report
+import Lean.Util.CollectAxioms
+import Lean.CoreM
+
+set_option autoImplicit false
+
+namespace Pendula.Proof.Kernel
+
+open Lean
+
+-- Each import maps compacted regions for the lifetime of the process.
+-- Share only the pristine model, never the declarations of a proof.
+private initialize modelBase : Std.Mutex (Option (SearchPath × Environment)) ← Std.Mutex.new none
+
+def environment : IO Environment := do
+  unless Lean.versionString == "4.37.1" &&
+      Lean.githash == "6be762c4573d467cf3159beda61a8e74cc269a36" do
+    throw <| IO.userError "INDETERMINATE: TOOLCHAIN_MISMATCH"
+  let interpreter := ["lean", "lean.exe"].contains ((← IO.appPath).fileName.getD "")
+  let buildDir ← Lean.getBuildDir
+  let sysroot ← if interpreter then pure buildDir else
+    try Lean.findSysroot
+    catch e => throw <| IO.userError s!"TOOLCHAIN_UNAVAILABLE: {e}"
+  let cwd ← IO.currentDir
+  let build := if interpreter then cwd / ".lake" / "build" else buildDir
+  let paths := (← Lean.getBuiltinSearchPath sysroot) ++ [build / "lib" / "lean"]
+  modelBase.atomically do
+    if let some (roots, base) ← get then
+      unless roots == paths do throw <| IO.userError "INDETERMINATE: TOOLCHAIN_CHANGED"
+      return base
+    let previous ← Lean.searchPathRef.get
+    try
+      -- Neither the candidate nor its directory participates in import resolution.
+      Lean.searchPathRef.set paths
+      let base ← Lean.importModules #[{module := `Pendula.Proof.Model}] {} (trustLevel := 0)
+      set (some (paths, base))
+      return base
+    finally
+      Lean.searchPathRef.set previous
+
+private def submit (env : Environment) (name : Name) (ty proof : Expr) : Control Environment := do
+  let decl := Declaration.thmDecl {name, levelParams := [], type := ty, value := proof}
+  match env.addDeclCore maxKernelSteps.toUSize maxKernelDepth.toUSize decl none (doCheck := true) with
+  | .error .deterministicTimeout => block "KERNEL_STEPS"
+  | .error .deepRecursion => block "KERNEL_DEPTH"
+  | .error .excessiveMemory => block "KERNEL_MEMORY"
+  | .error .interrupted => block "KERNEL_INTERRUPTED"
+  | .error _ => rejectCertificate s!"KERNEL_TERM {name}"
+  | .ok checked =>
+    let (axs, _) ← (collectAxioms (m := CoreM) name).toIO
+      {fileName := "Pendula K/2", fileMap := default} {env := checked}
+    unless axs.isEmpty do rejectCertificate s!"AXIOMS_FORBIDDEN {axs}"
+    return checked
+
+-- The kernel, not the search procedure, must reduce the entire side condition
+-- to true before this term can have the requested type.
+private def trueRefl : Expr :=
+  mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
+
+private def establish (env : Environment) (name : Name) (width : Nat)
+    (formula : Formula) (goal : Expr) (answer : Evidence) : Control Environment := do
+  match answer with
+  | .unknown => return env
+  | .witness values =>
+    unless witnessShape width values do
+      rejectCertificate "WITNESS_SHAPE"
+    submit env name (mkApp2 (mkConst ``Formula.Witness) goal (toExpr values)) trueRefl
+  | .closed ws =>
+    unless formula.bounded do block "BRANCH_LIMIT"
+    unless admissibleWeights (formula.branches true) ws do rejectCertificate "WEIGHTS_SHAPE"
+    let proof := mkApp3 (mkConst ``Formula.closed) goal (toExpr ws) trueRefl
+    submit env name (mkApp (mkConst ``Formula.Empty) goal) proof
+
+-- For comparisons the caller reconstructs the relation between the two models.
+def compareEvidence (base : Environment) (width : Nat) (q : Formula) (e : Evidence) :
+    Control Unit := do
+  discard <| establish base `comparisonEvidence width q (toExpr q) e
+
+-- The four roots and their polarities come exclusively from the local model.
+-- A witness of a violation is useful evidence, but never a proof of correctness.
+def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := do
+  if o.tableProfile && o.slots > maxSlots then
+    let .unknown := r.domain | block "INPUT_LIMIT" r.name
+    let .unknown := r.violation | block "INPUT_LIMIT" r.name
+    let .unknown := r.undefinedPost | block "INPUT_LIMIT" r.name
+    let .unknown := r.ambiguous | block "INPUT_LIMIT" r.name
+    unless r.alternative.isNone do rejectCertificate "ALTERNATIVE_SHAPE"
+    return false
+  let m := toExpr o.model
+  let mut env ← establish base `domainEvidence o.slots o.model.domain
+    (mkApp (mkConst ``Model.domain) m) r.domain
+  let mut strict := true
+  if let .witness v := r.domain then
+    env ← submit env `nonemptyDomain (mkApp (mkConst ``Model.InhabitedDomain) m)
+      (mkApp3 (mkConst ``Model.inhabited) m (toExpr v) (mkConst `domainEvidence))
+  else
+    strict := false
+  for (q, answer, query, claim, lemmaName, root) in [
+    (o.model.violation, r.violation, ``Model.violation, ``Model.Correct, ``Model.correct, `total),
+    (o.model.undefinedPost, r.undefinedPost, ``Model.undefinedPost, ``Model.Defined, ``Model.defined, `definedPost),
+    (o.model.ambiguous, r.ambiguous, ``Model.ambiguous, ``Model.Unique, ``Model.unique, `uniqueResult)
+  ] do
+    let evidence := Name.str root "evidence"
+    env ← establish env evidence o.slots q (mkApp (mkConst query) m) answer
+    if let .closed _ := answer then
+      env ← submit env root (mkApp (mkConst claim) m)
+        (mkApp2 (mkConst lemmaName) m (mkConst evidence))
+    else
+      strict := false
+  match o.alternative r.violation, r.alternative with
+  | some goal, some answer =>
+    discard <| establish env `allowedResult o.slots goal (toExpr goal) answer
+  | none, none => pure ()
+  | _, _ => rejectCertificate "ALTERNATIVE_SHAPE"
+  if strict then
+    let proof := mkApp5 (mkConst ``Model.strict) m (mkConst `nonemptyDomain) (mkConst `total)
+      (mkConst `definedPost) (mkConst `uniqueResult)
+    discard <| submit env `strictRoot (mkApp (mkConst ``Model.Strict) m) proof
+  return strict
+
+end Pendula.Proof.Kernel
