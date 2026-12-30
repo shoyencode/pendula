@@ -6,8 +6,7 @@ import Pendula.PilotDecision
 The second of the three links of K/2 is proven: `WitnessLink`, for the program
 that runs, `pilotUnit`. A witness that the pilot accepts satisfies its formula.
 
-This says nothing about `ClosureLink`, so K/2 is **not** proven sound by this
-module. The parts of the proof:
+`ClosureLink` is proven apart, in `PilotClosure.lean`. The parts of the proof:
 
 * `PilotRel.lean`: what a successful run of any function means;
 * `PilotWitnessCircuit`, `Machine`, `Run`, `Compile`: the circuit, from a formula
@@ -313,7 +312,7 @@ theorem witnessLink : WitnessLink pilotUnit := by
     cases register
   · rfl
 
-/-- What remains for soundness: the link about closed branches. -/
+/-- Soundness from the link about closed branches. -/
 theorem pilotSound_of_closure (closure : ClosureLink pilotUnit) : PilotSound := by
   refine pilotSound_of_links ?_ witnessLink closure
   exact decisionLink

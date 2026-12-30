@@ -313,7 +313,7 @@ theorem closureLink : ClosureLink pilotUnit := by
       dot_sum _ (fun r => r.lhs.coeff[i]?.getD 0)] at ordered
     exact ordered
 
-/-- With `DecisionLink` and `ClosureLink` proven, soundness waits for `WitnessLink` alone. -/
+/-- Soundness from `WitnessLink`, the link proven apart. -/
 theorem pilotSound_of_witnessLink (witness : WitnessLink pilotUnit) : PilotSound :=
   pilotSound_of_remaining_links witness closureLink
 

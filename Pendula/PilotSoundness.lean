@@ -3,8 +3,10 @@ import Pendula.Proof.ReplayCore
 
 /-!
 The soundness theorem of K/2, stated, and reduced to three links about the code of
-the pilot. `DecisionLink` is proven in `PilotDecision.lean`; `WitnessLink` and
-`ClosureLink` are not proven, so K/2 is **not** proven sound.
+the pilot. The links are proven in `PilotDecision.lean`, `PilotWitness.lean` and
+`PilotClosure.lean`, and `PilotTheorems.lean` proves `PilotSound`, `PilotFacts`
+and `PilotVerdict` from them. K/2 has not been counter-reviewed, so it is not
+yet counted as proven.
 
 `PilotSound` is the goal. `pilotSound_of_links` proves that the three links are
 enough to obtain it. The same links give `PilotFacts`,
@@ -12,14 +14,15 @@ about every fact that K/2 reports, strict or not.
 
 ## What the theorem does not cover
 
-Even with the three links proven, all of this stays trusted:
+All of this stays trusted:
 
 * the parser, the reader and the compiler, which turn the user's source into the
   `Model` of each obligation (the official checker trusts them too);
 * reading the certificate, and reading arguments written as text (`UnitK.run`,
   used by `pendula run` and to replay the witnesses of a report);
-* the facts that a report derives without the pilot, and how its verdict and exit
-  code are formed (`PilotVerdict` states part of it and is not proven);
+* the facts that a report derives without the pilot, and how the report is printed
+  and turned into an exit code (`PilotVerdict` only says what a `proved` report
+  of `replayWith` means);
 * Lean's compiler and runtime, which run the pilot: the kernel checks the general
   theorem once, not each run;
 * the elaborator that writes `pilotUnit` from the nine modules. The theorem is
@@ -69,8 +72,8 @@ def PilotFacts : Prop :=
 
 /--
 The promise made to the user, about a whole certificate: a `proved` report means
-that every obligation is strict. Stated only: it goes through `replayWith`, which
-both checkers share.
+that every obligation is strict. It goes through `replayWith`, which both checkers
+share; `PilotTheorems.lean` proves it.
 -/
 def PilotVerdict : Prop :=
   ∀ (f : Snapshot.Frozen) (cert : Certificate) (report : Report) (before after),

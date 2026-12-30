@@ -3,8 +3,8 @@ import Pendula.PilotSoundness
 
 /-!
 The first of the three links of K/2 is proven: `DecisionLink`, for the program
-that runs, `pilotUnit`. `WitnessLink` and `ClosureLink` are **not** proven, so
-K/2 is still not proven sound.
+that runs, `pilotUnit`. The two others are proven in `PilotWitness.lean` and
+`PilotClosure.lean`.
 -/
 
 set_option autoImplicit false
@@ -65,7 +65,7 @@ theorem decisionLink : DecisionLink pilotUnit := by
   subst r₀ r₁ r₂ r₃ e₂ e₃
   simpa [and_assoc] using e₁
 
-/-- What remains for soundness: the two links that are not proven. -/
+/-- Soundness from the two other links. -/
 theorem pilotSound_of_remaining_links (witness : WitnessLink pilotUnit)
     (closure : ClosureLink pilotUnit) : PilotSound :=
   pilotSound_of_links decisionLink witness closure
