@@ -4,3 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bash scripts/lean.sh
+
+# The axiom guard, after the build that it reads. TestAxiomsPilot.lean is K/2's part.
+lake="${XDG_CACHE_HOME:-$HOME/.cache}/pendula-lean/$(sed -n 's/^sha256=//p' scripts/lean.sh)/bin/lake"
+"$lake" env lean -DwarningAsError=true TestAxioms.lean
+"$lake" env lean -DwarningAsError=true TestAxiomsPilot.lean
