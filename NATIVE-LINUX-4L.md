@@ -7,7 +7,7 @@ This is a reading of the bytes and of the preserved C, not a transfer of the
 [4T proof](NATIVE-LINUX-4T.md). The first semantic link of 4T,
 from the K/2 evaluator to the source block of the model, remains unestablished.
 
-## Pieces and provenance
+## Evidence and provenance
 
 Internal study of 24 December 2026, after the integration of 4T.
 Inspection under **Ubuntu x86-64 under WSL 2**, with GCC, binutils,
@@ -20,7 +20,7 @@ of license or of trusted base.
 `J3` refers to the campaign folder not included in the transfer copy.
 Short paths are relative to `J3/evidence/build-pilot-linux/maximum`.
 
-| Piece | Recomputed SHA-256 |
+| Item | Recomputed SHA-256 |
 |---|---|
 | `pilot.elf` (21,496 bytes) | `b52dfeceee0635deb769557aaf5fd0730758d4e9700b61faa39a2018f041f529` |
 | `pilot.c` | `afdfb61b1bd30d29c620b72cc100582ae0e5230182437134997e7abacd3b8c64` |
@@ -132,10 +132,10 @@ of the preserved C (`pilot.c:24–40`), not the transformed block of 4T.
 - **MAX-2 / `member`** (`pilot.c:63–84`): the `cmp`/`sete` at
   `0x168b`/`0x168e` and `0x173c`/`0x173f` test the 32-bit equality
   of the candidate with `a` then `b`. `or` at `0x1749` is likewise strict.
-  The jump at `0x1758` reaches the restitution (`0x1772`) only if
+  The jump at `0x1758` reaches the return of the value (`0x1772`) only if
   `member` is true. Otherwise, call at `0x176b`, literal at `0x2620`:
   `POSTCONDITION`, `Demo::maximum::member`, `examples/Demo.pdl:5:11`.
-- **Restitution** (`pilot.c:85–86`): loading of the pointer `value`
+- **Return of the value** (`pilot.c:85–86`): loading of the pointer `value`
   at `0x1772` and of the candidate at `0x1776`; `0x1779` (`89 10`) writes
   32 bits to the address pointed to. `0x177b` sets `eax` to zero; the common
   epilogue is `leave` at `0x1780`, `ret` at `0x1781`.
@@ -157,7 +157,7 @@ nor `clause`, even when it occurs in a clause.
 
 There are therefore 20 budget sites in the bytes, but **19 debits** on
 a complete path: `4 + 1 + 7 + 7`. With the 100,000 credits of the
-launcher, this trace would leave 99,981 credits at the restitution. It is
+launcher, this trace would leave 99,981 credits at the return of the value. It is
 a static count, not a measurement of duration or an exercise of the
 refusals; no precondition is emitted for this witness.
 

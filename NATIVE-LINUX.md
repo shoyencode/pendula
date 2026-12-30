@@ -85,7 +85,7 @@ of a C literal (static duration) and returns 1; the failure of `callee`
 propagates as such as status 1, with the same diagnostic. Status 0 makes
 `*value` usable, only after the postconditions; it does not make
 `*issue` usable. At status 1, no return value is
-exploitable. `error(Limit)` is a normal value of status 0.
+usable. `error(Limit)` is a normal value of status 0.
 
 ## Order and budget
 
@@ -208,7 +208,7 @@ expected values (28 K/2–ELF agreements, of which 15 values, 1 business error a
 diagnostics; 3 emission refusals), 29 V6 trials and seven distinct K/2
 regressions. Host observed: Ubuntu x86-64 under WSL 2, with GCC, binutils,
 glibc and Python 3; pre-existing toolchain Lean 4.37.1.
-These are results of the frozen file, not trials of this
+These are results of the frozen record, not trials of this
 documentary handover. The identifiers V1–V6 below take up the
 Linux part of the historical framing, without adopting its proposals
 as decisions.
@@ -216,10 +216,10 @@ as decisions.
 | Axis | Observed in the base | To submit to batches 3C and 3D | Out of scope of this batch |
 |---|---|---|---|
 | **V1 — Values, toolchain and packaging (3C)** | `v1-1` to `v1-7`: signs, equality, bounds, value greater than 255; phases and ELF inspections separated. | Identify toolchain, provenance and dependencies per phase; define the content and acceptance of the Linux package separately from the current source packages. Decide whether and how to exercise stack, registers and arguments beyond the registers, counting the pointers. | Public ABI, redistribution qualification, byte-for-byte ELF reproducibility. |
-| **V2 — Call and outcomes (3C/3D)** | `successor-*` and `keep-*`: `ok`, `error(Limit)`, scalar resumption and acyclic call. | Fix the private signatures retained, the tags and the payload; compare the restitution by the process with the independent expected values and with K/2. | General calls, nested `Result`, stock or 2E witness as native cases. |
+| **V2 — Call and outcomes (3C/3D)** | `successor-*` and `keep-*`: `ok`, `error(Limit)`, scalar fallback and acyclic call. | Fix the private signatures retained, the tags and the payload; compare the value returned by the process with the independent expected values and with K/2. | General calls, nested `Result`, stock or 2E witness as native cases. |
 | **V3 — Clauses, inputs and location (3D)** | `v3-upper`, `v3-member`, arity/range, `caller-pre-first`, `callee-pre-site`, `callee-post-*`; token sites, no map. | Relate to the original positions in LF and CRLF; decide logical path, identity of a possible map and handling of an absent or stale site. Freeze the common comparable spellings. | Invented location, complete debugger or obligation of complete DWARF. |
 | **V4 — Order and arithmetic (3C/3D)** | `callee-overflow` and precise witnesses: checked addition, guard at the bound, order of clauses; rules of operands read in the code. | Choose the mandatory cases distinguishing order, first fault and short circuit, including in clauses, for the operations actually retained. | Presenting subtraction or any other operator not admitted as already exercised. |
-| **V5 — Filter, budget and Linux replay (3C/3D)** | Three located refusals, thresholds 100,000/100,001, differential on a single Ubuntu/WSL 2 environment. | Freeze the positive/negative set and the replay method on an identified Linux candidacy; keep expected values, statuses, first gaps and paths not carried out. Calibrate repetitions and environment ceilings without changing the K/2 budget. | Qualification of all Linux systems, other active target, J3 decision. |
+| **V5 — Filter, budget and Linux replay (3C/3D)** | Three located refusals, thresholds 100,000/100,001, differential on a single Ubuntu/WSL 2 environment. | Freeze the positive/negative set and the replay method on an identified Linux candidate; keep expected values, statuses, first differences and paths not carried out. Calibrate repetitions and environment ceilings without changing the K/2 budget. | Qualification of all Linux systems, other active target, J3 decision. |
 | **V6 — Runtime, transport and identity (3D)** | 4 observations admitted, 20 rejections of output/format/status, 1 signal, 1 timeout and 3 non-launches; hash of the file before launch. | Freeze startup, protocol (including possible versioning), statuses and closed-channel policy; decide the cases and the collection to require for absent dependency, interruption, short or failed writes, and resource limits. | Attestation of the loader, complete runtime, identification of an OS cause by the text of stderr. |
 
 An agreement of the corpus is neither an equivalence of the fragment nor a

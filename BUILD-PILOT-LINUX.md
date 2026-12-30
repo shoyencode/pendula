@@ -70,13 +70,13 @@ phase of the failure. `pilot-emit.stderr` keeps the original diagnostic,
 with site, owner and clause if the emitter supplies them. A refusal
 of emission produces neither C, nor object, nor ELF; a later failure may
 leave intermediate files (including a non-validated image),
-kept as pieces and not as results. A missing,
+kept as evidence and not as results. A missing,
 incomplete or interrupted report does not count as success.
 
 The folder embeds neither tools nor libraries. The command does not launch
 the ELF, does not qualify its redistribution and proves neither K/2–ELF
 equivalence, nor byte-for-byte reproducibility, nor the identity of the loaded
-objects. Paths and environment influence the pieces. The
+objects. Paths and environment influence the evidence. The
 [K/2](PROOF.md) proofs and the reference checks remain separate.
 The only environment exercised here is Ubuntu x86-64 under WSL 2; no
 3D or J3 verdict follows from it.
