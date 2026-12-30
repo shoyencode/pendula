@@ -52,7 +52,7 @@ the real `Transitions.pdl`, without changing the file. The mutated body is
 compiled with the contract intact then with an aligned fixture clause; the
 same K/2 call is executed with both contracts at the point of divergence.
 
-| Sequence | Clause | Step | First gap (expected → observed) |
+| Sequence | Clause | Step | First difference (expected → observed) |
 |---|---|---|---|
 | `S2-refus-systematique` | `res_succes` | 1, reserve | `issue`: `success` → `StockInsuffisant`; no cancellation |
 | `S2-restitution-a-7` | `ann_succes` | 2, cancel | `disponible`: `10` → `7` |
@@ -65,7 +65,7 @@ the host and the field together with the expected and observed values. The
 comparison bears on typed values: the outcome first, then the fields
 in the order of the projection (`disponible`, `total`, `cible`,
 `observation`), going down into the records. A fault of the engine,
-an unexpected gap or an indistinguishable variant makes the test fail.
+an unexpected difference or an indistinguishable variant makes the test fail.
 These observations constitute neither an end-to-end SEQ-1 certificate
 nor a J2 acceptance.
 
