@@ -1,30 +1,22 @@
 name: deploy
-run-name: Deployment to ${{ inputs.target }}
+run-name: Nothing to put online (${{ inputs.target }})
 
+# This project has no application. The gate still starts this workflow after a merge: it only says so.
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: Where to deploy
-        type: choice
-        options: [staging, production]
-        default: staging
+        description: Ignored
+        required: false
       pr:
-        description: Pull request where the result is announced
+        description: Ignored
         required: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-
-concurrency:
-  group: deploy-${{ inputs.target }}
+permissions: {}
 
 jobs:
   deploy:
-    uses: shoyencode/projects-management/.github/workflows/project-deploy.yml@stable
-    with:
-      target: ${{ inputs.target }}
-      pr: ${{ inputs.pr }}
-    secrets: inherit
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - run: echo "No application, nothing to put online."

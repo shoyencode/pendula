@@ -6,5 +6,5 @@ To update before adding any data or access.
 |---|---|---|---|---|
 | None yet | | | | |
 
-- Every input is checked in `worker/`, even if the interface already checks it.
+- Every input is checked before it is used.
 - Personal data never appears in a log or an error message.
