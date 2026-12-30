@@ -10,8 +10,8 @@ Outline validated by the owner. It only changes with their agreement.
 6. **Tests**: on GitHub's Ubuntu, with the official Lean checked by its hash. WSL 2 is not covered.
 7. **Architecture**: the official base on `main`, the two candidates on separate branches.
 8. **Language**: English. The French documents of the archive will be translated.
-9. **Repository**: private at first, then public under Apache 2.0 as soon as the tool allows it, after removing the details about Paul's PC.
-10. **Approvals**: none to give on Pendula's pull requests, once the tool is changed. Until then, sensitive changes wait for Paul's click.
+9. **Repository**: private, and stays private. Its versions are published under Apache 2.0 in a separate public copy with a clean history, each one after the owner's click.
+10. **Approvals**: none for ordinary work. A short list of locked files, in `.github/CODEOWNERS`, waits for the owner's click.
 11. **Sensitive points**: `Verify.lean` stays the official checker as long as K/2 is not proven and counter-reviewed. No axiom added to make a proof pass.
 12. **Mission 1**: a thread of the main Project puts the archive in the repository, then the Lean checks are set up.
 13. **Mission 2**: state of play, without changing the code.

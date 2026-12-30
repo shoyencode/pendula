@@ -1,21 +1,45 @@
-# A change to these files waits for the owner's approval.
-# The gate adds its own rules: the outline, the rules of the agents in any folder, a deleted acceptance test, and more.
-# Everything else merges without it when the gate is green.
-/.github/ @shoyencode
-/.claude/ @shoyencode
-/scripts/ @shoyencode
-/migrations/ @shoyencode
-/worker/auth/ @shoyencode
-/worker/payments/ @shoyencode
-/specs/support.ts @shoyencode
-/docs/SECURITY.md @shoyencode
-/CHANGELOG.md @shoyencode
+# Locked files: a change to one of them waits for the owner. Work without touching them (see CLAUDE.md).
+# Everything else merges alone when the checks and the review are green.
+# The gate adds its own rules: docs/PRODUCT.md, CLAUDE.md, AGENTS.md and .claude/ in any folder, a mission refused
+# too many times, a change longer than "maxLines", and more.
+
+# Keys, agents' rules and tools. Hidden files at the root include .github/, .claude/, .agents/ and .mcp.json.
+/.* @shoyencode
 /CLAUDE.md @shoyencode
+/AGENTS.md @shoyencode
+/docs/LEARNINGS.md @shoyencode
+/docs/SECURITY.md @shoyencode
+
+# Checks, and what they run.
+/conditions.json @shoyencode
+/scripts/ @shoyencode
 /package.json @shoyencode
 /package-lock.json @shoyencode
-/conditions.json @shoyencode
 /app.json @shoyencode
-/biome.json @shoyencode
-/tsconfig*.json @shoyencode
-/*.config.* @shoyencode
-/.* @shoyencode
+/lean-toolchain @shoyencode
+/lakefile.* @shoyencode
+/lake-manifest.json @shoyencode
+
+# The official checker. Verify.lean only starts it: what it accepts is decided in Pendula/Proof/, statements included, and what it answers in
+# Pendula/Command.lean. The other files that it imports stay open: the tests below and the review look after them.
+/Verify*.lean @shoyencode
+/pendula.sh @shoyencode
+/pendula.ps1 @shoyencode
+/Replay.lean @shoyencode
+/Pendula/Proof/ @shoyencode
+/Pendula/Proof.lean @shoyencode
+/Pendula/Command*.lean @shoyencode
+/Pendula/Snapshot.lean @shoyencode
+
+# The tests of the checker: a broken checker must not be able to change them. New tests go in new files.
+/TestProof.lean @shoyencode
+/TestTables.lean @shoyencode
+/TestRecords.lean @shoyencode
+/TestReplay.lean @shoyencode
+/TestIntegrity.lean @shoyencode
+/certificates/ @shoyencode
+
+# What may be published, and when.
+/publication.json @shoyencode
+/LICENSE @shoyencode
+/CHANGELOG.md @shoyencode

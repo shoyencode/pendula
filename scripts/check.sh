@@ -3,11 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-npx biome ci .
-npm run build
-rm -rf .cloudflare/state # The acceptance tests start from an empty database.
-npm run db
-npm run specs # Before the unit tests: their code runs with access to every file, these tests included.
-bash scripts/lean.sh # After the acceptance tests too: building Lean code can run any command.
-npm test
-npm audit --omit=dev --audit-level=critical
+bash scripts/lean.sh

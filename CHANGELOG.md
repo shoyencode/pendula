@@ -1,3 +1,3 @@
 # Versions
 
-A version goes to production when the owner approves the pull request that adds it here.
+What users will notice in each published version, in plain words. A version is published only after the owner's click.
