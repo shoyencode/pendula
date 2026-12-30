@@ -166,7 +166,11 @@ private theorem blockOffsets (width count i j : Nat) (row : i < count) (digit : 
   rw [Nat.succ_mul]
   exact Nat.add_lt_add_left digit _
 
-def maxPilotSteps : Nat := 20000000
+/- One budget for a whole certificate; running out of it refuses. A function such as a
+two-argument maximum takes 155,420 visits, so this covers about 1,280 of them. The official
+checker stops between 210 and 220 (`KERNEL_STEPS`). Each call also keeps its own limit,
+`defaultEvalFuel`. -/
+def maxPilotSteps : Nat := 200000000
 private def maxPilotWorkItems : Nat := 1000000
 private def maxPilotFormulaDepth : Nat := 4096
 
