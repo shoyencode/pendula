@@ -29,7 +29,7 @@ full installation, with Lean 4.37.1 and Lake on the `PATH`:
 |---|---|---|
 | Diagnosis | `.\pendula.ps1 doctor` | `bash pendula.sh doctor` |
 | Maximum | `.\pendula.ps1 run Demo::maximum examples\Demo.pdl '--' 2 3` | `bash pendula.sh run Demo::maximum examples/Demo.pdl -- 2 3` |
-| Replay with [explicit selection](DIAGNOSTICS.md#sélection-explicite-sans-arguments) | `.\pendula.ps1 verify --format json` | `bash pendula.sh verify --format json` |
+| Replay with [explicit selection](DIAGNOSTICS.md#explicit-selection-without-arguments) | `.\pendula.ps1 verify --format json` | `bash pendula.sh verify --format json` |
 
 The launchers resolve paths from their own directory. With sources that are
 not installed, first run `.\pendula.ps1 setup` or
@@ -260,7 +260,7 @@ the whole domain, definedness of the postconditions and uniqueness of the answer
 
 ### Choose the diagnostic
 
-After [naming the three inputs in `pendula.verify.json`](DIAGNOSTICS.md#sélection-explicite-sans-arguments),
+After [naming the three inputs in `pendula.verify.json`](DIAGNOSTICS.md#explicit-selection-without-arguments),
 use these commands with the host's launcher (`lake env lean --run Main.lean`
 on Windows, `.lake/build/bin/pendula` on Ubuntu) in place of `pendula`:
 
