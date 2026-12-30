@@ -15,7 +15,7 @@ belong to the following batches. Its contracts are part of the language.
 and its tools. Lean is the candidate kernel of this experiment, not the syntax
 that users of Pendula will have to write.
 
-**Experimental batch 2A — immutable records.** The front end compiles the `.pdl` sources into a
+**Experimental batches 2A and 2E — immutable records and tables of capacity 2.** The front end compiles the `.pdl` sources into a
 typed K/2 unit. The assistant generates certificates for the contracts of this
 unit; the checker can replay them without the search engine.
 The K/1 demonstrator of the maximum stays independent. There is no application
