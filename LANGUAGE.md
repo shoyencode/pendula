@@ -1,27 +1,27 @@
-# Pendula — du fichier `.pdl` à K/2
+# Pendula — from the `.pdl` file to K/2
 
-`compile` reçoit un ou plusieurs fichiers et écrit la vue canonique de l'unité
-typée sur la sortie standard. `run` reçoit d'abord l'identité `Module::fonction`,
-puis les fichiers, puis `--` et une valeur par paramètre. Il évalue l'arbre K,
-et non le texte source. Chaque commande repart des sources. Aucun cache de
-verdict, aucune relation de preuve entre K/1 et K/2. Pour reconstruire un jeu
-de sources figé plutôt que le répertoire courant, utiliser les
-[commandes du lot 1D](INTEGRITY.md).
+`compile` receives one or more files and writes the canonical view of the typed
+unit on standard output. `run` first receives the identity `Module::fonction`,
+then the files, then `--` and one value per parameter. It evaluates the K tree,
+not the source text. Each command starts again from the sources. No verdict
+cache, no proof relation between K/1 and K/2. To rebuild a set
+of frozen sources rather than the current directory, use the
+[commands of batch 1D](INTEGRITY.md).
 
-## Lire et écrire une unité
+## Read and write a unit
 
-Un fichier UTF-8 sans BOM, LF ou CRLF, déclare un module. Les identifiants
-ASCII commencent par une lettre ou `_`, puis acceptent les chiffres.
-Les commentaires `/* ... */` séparent les jetons et ne s'imbriquent pas.
-Les noms sont sensibles à la casse ; les modules qui ne diffèrent que par
-la casse sont refusés dans une même compilation.
+A UTF-8 file without BOM, LF or CRLF, declares one module. ASCII
+identifiers start with a letter or `_`, then accept digits.
+`/* ... */` comments separate tokens and do not nest.
+Names are case-sensitive; modules that differ only by
+case are refused in the same compilation.
 
-Les modules sont fournis explicitement, dans un ordre quelconque. Seuls les
-imports directs autorisent les accès qualifiés. Le frontal trie les modules
-par dépendances, puis par nom entre unités disponibles. Un import absent,
-dupliqué ou cyclique est une erreur. Les déclarations d'un même module sont
-visibles après leur définition seulement. Pas de récursion ni de masquage.
-Voir [Policy](examples/Policy.pdl) et [Stock](examples/Stock.pdl).
+Modules are supplied explicitly, in any order. Only direct
+imports authorize qualified accesses. The front end sorts the modules
+by dependencies, then by name among the available units. An absent,
+duplicate or cyclic import is an error. The declarations of a same module are
+visible only after their definition. No recursion and no shadowing.
+See [Policy](examples/Policy.pdl) and [Stock](examples/Stock.pdl).
 
 ```text
 module Quota;
@@ -38,22 +38,22 @@ fn admitted(n: I32) -> Bool
 }
 ```
 
-`const` définit une valeur scalaire immuable calculée pendant la compilation.
-Les paramètres sont de type `Bool` (`true`, `false`), `I32` (entiers décimaux
-signés de −2 147 483 648 à 2 147 483 647) ou d'un type `record` déclaré.
-`bind` introduit une valeur locale,
-avec type déduit, visible dans la suite de l'expression. Les arguments sont
-évalués de gauche à droite. Les deux branches d'un `if` ont le même type et
-seule la branche sélectionnée est évaluée.
+`const` defines an immutable scalar value computed during compilation.
+Parameters are of type `Bool` (`true`, `false`), `I32` (signed decimal
+integers from −2,147,483,648 to 2,147,483,647) or of a declared `record` type.
+`bind` introduces a local value,
+with a deduced type, visible in the rest of the expression. Arguments are
+evaluated from left to right. The two branches of an `if` have the same type and
+only the selected branch is evaluated.
 
-Un retour `Result<I32, Limit, Invalid>` autorise `ok` avec une charge I32,
-ou `error(Limit)` et `error(Invalid)` sans charge. Le premier paramètre de
-`Result` peut aussi être `Bool` ou un enregistrement. Dans ce fragment, les constructeurs prennent
-leur type dans le retour déclaré de la fonction. `case` exige d'abord
-`ok(bind nom)`, puis une branche pour chaque motif, une seule fois. Le nom
-lié n'existe que dans la branche de succès. Voir [Demo](examples/Demo.pdl).
+A return `Result<I32, Limit, Invalid>` authorizes `ok` with an I32 payload,
+or `error(Limit)` and `error(Invalid)` without payload. The first parameter of
+`Result` may also be `Bool` or a record. In this fragment, the constructors take
+their type from the declared return of the function. `case` first requires
+`ok(bind nom)`, then one branch for each reason, only once. The bound
+name exists only in the success branch. See [Demo](examples/Demo.pdl).
 
-## 2A — enregistrements immuables
+## 2A — immutable records
 
 ```text
 module Depot;
@@ -67,32 +67,32 @@ fn quantite(s: Stock) -> I32
 }
 ```
 
-Placer les déclarations `record` après les imports et avant `const` et `fn`.
-Un module peut ne déclarer que des types. `record` est contextuel à cette
-position. Un type a au moins un champ nommé, sans doublon, de type `I32`,
-`Bool` ou enregistrement déjà défini. Utiliser `Module::Nom` pour un type
-d'un autre module directement importé. Les références en avant et les cycles
-sont refusés. Un nom de type ne peut pas masquer une autre déclaration du
-module. Le schéma développé est limité à 64 nœuds (enregistrements et
-feuilles, racine comprise). Le budget des preuves est distinct.
+Place the `record` declarations after the imports and before `const` and `fn`.
+A module may declare only types. `record` is contextual at this
+position. A type has at least one named field, without duplicate, of type `I32`,
+`Bool` or an already defined record. Use `Module::Nom` for a type
+of another directly imported module. Forward references and cycles
+are refused. A type name cannot shadow another declaration of the
+module. The expanded schema is limited to 64 nodes (records and
+leaves, root included). The budget of the proofs is distinct.
 
-Construire une valeur avec `Ligne { active: true, quantite: 2 }`. Donner
-tous les champs exactement une fois, sans champ supplémentaire. Les expressions
-sont évaluées de gauche à droite dans l'ordre écrit, avant toute projection.
-Les valeurs sont ensuite rangées dans l'ordre de déclaration. Le point
-sélectionne un champ et se lie avant les opérateurs. Les littéraux, projections,
-`=` et `!=` sont utilisables dans le corps et les contrats. L'égalité compare
-tous les champs récursivement **entre valeurs d'un même type nommé**.
-Deux déclarations distinctes de même forme ne sont pas interchangeables.
+Build a value with `Ligne { active: true, quantite: 2 }`. Give
+all the fields exactly once, with no additional field. The expressions
+are evaluated from left to right in the written order, before any projection.
+The values are then stored in the order of declaration. The dot
+selects a field and binds before the operators. Literals, projections,
+`=` and `!=` can be used in the body and the contracts. Equality compares
+all the fields recursively **between values of a same named type**.
+Two distinct declarations of the same shape are not interchangeable.
 
-Dans `run`, passer un littéral fermé par argument, par exemple
+In `run`, pass one closed literal per argument, for example
 `'Depot::Stock{disponible:10,reservee:Depot::Ligne{quantite:2,active:true}}'`.
-Les valeurs des champs sont des littéraux, pas des expressions à exécuter.
-Le rendu emploie les noms qualifiés et l'ordre de déclaration. `Result`
-reste un type de retour, pas un champ ni un paramètre. Pas d'affectation,
-d'état partagé, de transition, d'invariant ni de collection en 2A.
+The values of the fields are literals, not expressions to execute.
+The rendering uses the qualified names and the order of declaration. `Result`
+remains a return type, not a field or a parameter. No assignment,
+shared state, transition, invariant or collection in 2A.
 
-## 2E — tables immuables de capacité 2
+## 2E — immutable tables of capacity 2
 
 ```text
 module Temoin;
@@ -109,83 +109,83 @@ fn retirer(t: T, k: I32) -> Result<T, Absent>
 { table_remove[t, k] }
 ```
 
-Les déclarations `table` suivent les imports et les enregistrements et
-précèdent les constantes et les fonctions. Seul le jeton `2` est admis.
-La charge est un enregistrement nominal déjà déclaré, avec exactement
-`quantite: I32` puis `titulaire: I32`. L'accès hors module est qualifié
-et exige un import direct. Une table est admise en paramètre, retour,
-liaison locale ou charge de `Result`, mais pas en champ d'enregistrement,
-en charge d'une autre table ni en type de constante. `table`, `of` et les
-noms des quatre primitives restent contextuels : seuls les crochets
-introduisent une primitive dans une expression.
+The `table` declarations follow the imports and the records and
+precede the constants and the functions. Only the token `2` is admitted.
+The payload is an already declared nominal record, with exactly
+`quantite: I32` then `titulaire: I32`. Access from outside the module is qualified
+and requires a direct import. A table is admitted as a parameter, return,
+local binding or payload of `Result`, but not as a record field,
+as the payload of another table or as the type of a constant. `table`, `of` and the
+names of the four primitives remain contextual: only square brackets
+introduce a primitive in an expression.
 
-La lecture distingue une clé absente d'une paire `(0,0)`. L'insertion
-n'écrase rien et vérifie le doublon avant la capacité. Le retrait d'une
-clé présente libère une place. Un refus est un `Result.error` sans charge ;
-la table d'entrée ne change jamais. Les primitives sont pures et utilisables
-dans les clauses et le corps, pas dans les constantes. Les arguments
-s'évaluent de gauche à droite. L'égalité exige le même type nominal et
-compare les associations, titulaire compris ; aucun ordre entre tables
-n'est défini.
+A read distinguishes an absent key from a pair `(0,0)`. Insertion
+overwrites nothing and checks the duplicate before the capacity. Removing a
+present key frees a place. A refusal is a `Result.error` without payload;
+the input table never changes. The primitives are pure and can be used
+in the clauses and the body, not in the constants. Arguments
+are evaluated from left to right. Equality requires the same nominal type and
+compares the associations, holder included; no order between tables
+is defined.
 
-`run` accepte des arguments fermés comme `Temoin::T[-1:(0,0),1:(2,7)]`
-ou `Temoin::T[]`, avec le nom qualifié exact. Les trois nombres sont des
-I32 décimaux. La saisie est normalisée par ordre signé des clés ; doublon,
-surplus, expression ou virgule finale sont refusés. Il n'y a pas de littéral
-de table peuplée dans le source. Le budget partagé reste de 100 000 visites :
-les primitives et l'égalité comptent aussi les entrées inspectées, comparées
-ou écrites. `EVAL_LIMIT` est distinct d'un refus métier.
+`run` accepts closed arguments such as `Temoin::T[-1:(0,0),1:(2,7)]`
+or `Temoin::T[]`, with the exact qualified name. The three numbers are decimal
+I32. The input is normalized by signed order of the keys; duplicate,
+excess, expression or trailing comma are refused. There is no literal
+of a populated table in the source. The shared budget remains 100,000 visits:
+the primitives and equality also count the entries inspected, compared
+or written. `EVAL_LIMIT` is distinct from a business refusal.
 
-Une déclaration de table, même inutilisée, sélectionne la capture `2E.1`
-et le JSON `1.3` pour la bibliothèque. Le rendu K/2 ajoute les déclarations
-de tables après les enregistrements ; les valeurs JSON exposent les seules
-entrées présentes. Sans table, les profils historiques sont conservés.
-Le profil de preuve `2.3` relève du lecteur indépendant : compilation,
-exécution et capture n'établissent aucune preuve. `diff` et `mutations`
-refusent les bibliothèques à tables ; les références signées ne sont pas
-activées pour ce profil. Aucun raccordement au stock n'est effectué.
+A table declaration, even unused, selects the `2E.1` capture
+and the `1.3` JSON for the library. The K/2 rendering adds the table
+declarations after the records; the JSON values expose only the
+entries present. Without a table, the historical profiles are kept.
+The `2.3` proof profile belongs to the independent reader: compilation,
+execution and capture establish no proof. `diff` and `mutations`
+refuse libraries with tables; signed references are not
+activated for this profile. No connection to the stock is made.
 
-## Contrats et calcul
+## Contracts and computation
 
-`requires` est une précondition de l'appel, `ensures` une postcondition. Une
-clause possède une étiquette unique dans sa fonction et une expression `Bool`.
-`result` n'est visible que dans les postconditions. Les clauses et constantes
-ne peuvent pas appeler de fonctions. Les fonctions peuvent appeler les
-opérations précédemment définies ; chaque appel contrôle ses propres clauses.
+`requires` is a precondition of the call, `ensures` a postcondition. A
+clause has a label unique within its function and a `Bool` expression.
+`result` is visible only in postconditions. Clauses and constants
+cannot call functions. Functions can call the
+previously defined operations; each call checks its own clauses.
 
-Par priorité décroissante : `not`, puis `+` et `-` associatifs à gauche,
-puis `=`, `!=`, `<`, `>`, `<=`, `>=`, enfin `and`, `or`, `implies`.
-Un signe moins préfixé n'est admis que pour un littéral entier. Les
-comparaisons ne se chaînent pas. Parenthéser les connecteurs différents
-et les implications imbriquées. `and` et `or` évaluent les deux côtés ;
-`implies` n'évalue la conséquence que si la prémisse est vraie.
+By decreasing priority: `not`, then `+` and `-` left-associative,
+then `=`, `!=`, `<`, `>`, `<=`, `>=`, finally `and`, `or`, `implies`.
+A prefix minus sign is admitted only for an integer literal.
+Comparisons do not chain. Parenthesize different connectives
+and nested implications. `and` and `or` evaluate both sides;
+`implies` evaluates the consequence only if the premise is true.
 
-Chaque opération I32 évaluée contrôle ses bornes, **même dans un contrat**.
-Les dépassements ne sont pas des erreurs métier. `as_int` convertit
-explicitement I32 en entier mathématique uniquement dans la logique.
-Il n'y a pas de conversion numérique implicite.
+Each I32 operation evaluated checks its bounds, **even in a contract**.
+Overflows are not business errors. `as_int` explicitly converts
+I32 into a mathematical integer in the logic only.
+There is no implicit numeric conversion.
 
-## Sorties et limites
+## Outputs and limits
 
-La vue `pendula-k/2 proof=none` montre les types, les noms globaux résolus,
-les corps, les valeurs des constantes et les clauses parenthésées. Les noms
-locaux sont relatifs à leur fonction et à leurs liaisons. Les emplacements
-sont conservés dans l'arbre pour les diagnostics et omis du rendu afin que
-le chemin, les commentaires et les fins de ligne ne changent pas la vue.
-Ce format lisible n'est ni un certificat ni un format de chargement stable.
+The view `pendula-k/2 proof=none` shows the types, the resolved global names,
+the bodies, the values of the constants and the parenthesized clauses. Local
+names are relative to their function and their bindings. Locations
+are kept in the tree for diagnostics and omitted from the rendering so that
+the path, comments and line endings do not change the view.
+This readable format is neither a certificate nor a stable loading format.
 
-Une erreur de lecture, de résolution, de type, de précondition, de calcul
-ou de postcondition produit un statut non nul et un diagnostic sur la sortie
-d'erreur en mode texte. Avec `--format json`, le [rapport](DIAGNOSTICS.md)
-est écrit sur la sortie standard, même en cas d'erreur traitée.
-Les positions sont comptées à partir de 1 en caractères, tabulation
-comprise. Une erreur métier telle que `error(Insufficient)` est au contraire
-un retour normal. L'évaluateur limite chaque calcul de constante et chaque
-appel racine à 100 000 visites de nœuds, sous-appels et clauses compris.
-`EVAL_LIMIT` ne démontre pas la divergence du programme.
+An error of reading, resolution, type, precondition, computation
+or postcondition produces a non-zero status and a diagnostic on standard
+error in text mode. With `--format json`, the [report](DIAGNOSTICS.md)
+is written on standard output, even in case of a handled error.
+Positions are counted from 1 in characters, tab
+included. A business error such as `error(Insufficient)` is on the contrary
+a normal return. The evaluator limits each constant computation and each
+root call to 100,000 node visits, sub-calls and clauses included.
+`EVAL_LIMIT` does not demonstrate that the program diverges.
 
-`compile` type les clauses, mais ne démontre ni leur cohérence, ni leur force,
-ni leur respect pour toutes les entrées. `run` ne contrôle que l'appel demandé.
-Le [lot 1E](PROOF.md) traite séparément ces propriétés sur les instantanés
-K/2. La quantification sur les entrées admises y est implicite. Ni la
-correction générale du frontal ni celle de binaires applicatifs ne sont établies.
+`compile` types the clauses, but demonstrates neither their consistency, nor their strength,
+nor that they are respected for all inputs. `run` checks only the requested call.
+[Batch 1E](PROOF.md) treats these properties separately on K/2
+snapshots. Quantification over the admitted inputs is implicit there. Neither the
+general correctness of the front end nor that of application binaries is established.

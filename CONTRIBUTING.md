@@ -1,66 +1,66 @@
-# Contribuer à Pendula
+# Contribute to Pendula
 
-Le travail se fait dans Git local, sans diffusion. Le mandat couvre le
-[profil du maximum](PROFILE.md), son [rejeu J1a](QUALIFICATION.md), le
-[frontal 1C](LANGUAGE.md), [l'intégrité 1D](INTEGRITY.md) et la
-[preuve locale 1E](PROOF.md), les [diagnostics et comparaisons 1F](DIAGNOSTICS.md)
-la [distribution locale 1G](DISTRIBUTION.md) et les enregistrements de 2A.
-Une branche et une copie de travail par intervenant. Ne pas modifier les
-oracles ni les pièces de 1G-A01 pour accommoder une nouvelle fonctionnalité.
-Pour le frontal, construire avec Lake
-et exécuter `lake env lean -DwarningAsError=true --run TestCompiler.lean`
-sur Windows et Ubuntu sous WSL 2, dans deux répertoires de construction
-distincts. Comparer les rendus K/2 à sources identiques. Ne pas modifier
-le certificat K/1 pour adapter un résultat du frontal.
+The work is done in local Git, without distribution. The mandate covers the
+[maximum profile](PROFILE.md), its [J1a replay](QUALIFICATION.md), the
+[1C front end](LANGUAGE.md), [1D integrity](INTEGRITY.md) and the
+[1E local proof](PROOF.md), the [1F diagnostics and comparisons](DIAGNOSTICS.md)
+the [1G local distribution](DISTRIBUTION.md) and the records of 2A.
+One branch and one working copy per contributor. Do not change the
+oracles or the pieces of 1G-A01 to accommodate a new feature.
+For the front end, build with Lake
+and execute `lake env lean -DwarningAsError=true --run TestCompiler.lean`
+on Windows and Ubuntu under WSL 2, in two distinct build
+directories. Compare the K/2 renderings on identical sources. Do not change
+the K/1 certificate to adapt a result of the front end.
 
-Pour les instantanés, exécuter `lake env lean -DwarningAsError=true --run TestIntegrity.lean`.
-Les signatures de test sont créées sous un répertoire temporaire, jamais
-dans l'autorité réelle. Réviser l'identifiant du frontal dans `Snapshot.profile`
-en cas de changement des règles ou du rendu canonique. Ne pas renouveler la
-référence approuvée depuis les sources candidates.
+For the snapshots, execute `lake env lean -DwarningAsError=true --run TestIntegrity.lean`.
+The test signatures are created under a temporary directory, never
+in the real authority. Revise the identifier of the front end in `Snapshot.profile`
+in case of a change of the rules or of the canonical rendering. Do not renew the
+approved reference from the candidate sources.
 
-Pour les preuves, exécuter `lake env lean -DwarningAsError=true --run TestProof.lean`
-sur les deux hôtes. Vérifier aussi le rejeu de l'autre hôte avec `Verify.lean`,
-qui ne doit pas importer `Search`. Une règle du modèle ou du calcul de preuve
-qui change demande une revue et une nouvelle version de `formatVersion`.
-Ne pas affaiblir les obligations, ajouter un axiome ou remplacer un exemple
-de refus pour obtenir un succès.
+For the proofs, execute `lake env lean -DwarningAsError=true --run TestProof.lean`
+on both hosts. Also check the replay from the other host with `Verify.lean`,
+which must not import `Search`. A rule of the model or of the proof computation
+that changes requires a review and a new version of `formatVersion`.
+Do not weaken the obligations, add an axiom or replace a refusal
+example to obtain a success.
 
-Pour 1F, reconstruire avec `lake --rehash build Pendula` puis lancer
-`lake env lean -DwarningAsError=true --run TestDiagnostics.lean`. Vérifier la
-parité des faits, positions, codes et statuts dans les deux langues et niveaux.
-Un changement incompatible du [schéma](diagnostics.schema.json) demande une
-nouvelle version. La traduction ne doit jamais être relue pour comparer deux
-fautes ou décider de la réussite d'une preuve.
+For 1F, rebuild with `lake --rehash build Pendula` then run
+`lake env lean -DwarningAsError=true --run TestDiagnostics.lean`. Check the
+parity of facts, positions, codes and statuses in both languages and levels.
+An incompatible change of the [schema](diagnostics.schema.json) requires a
+new version. The translation must never be read back to compare two
+faults or decide on the success of a proof.
 
-Pour 2A, lancer `lake --no-cache env lean -DwarningAsError=true --run TestRecords.lean`.
-Rejouer aussi les témoins scalaires de 1G-A01 sans changer leurs empreintes.
-Les valeurs composites dans les diagnostics utilisent le schéma 1.1.
+For 2A, run `lake --no-cache env lean -DwarningAsError=true --run TestRecords.lean`.
+Also replay the scalar witnesses of 1G-A01 without changing their hashes.
+The composite values in the diagnostics use schema 1.1.
 
-Pour 1G, maintenir l'inventaire `tools/files.txt` et enregistrer les scripts
-Bash et cet inventaire en LF. `R` désigne les fichiers communs aux deux
-installations et `F` les compléments du producteur. Le lecteur ne doit pas
-importer le producteur. Refaire les paquets dans deux sorties neuves par
-hôte, puis suivre les trois commandes de `TestRelease.lean` décrites dans
-[DISTRIBUTION.md](DISTRIBUTION.md). Ne pas modifier les identités des exemples
-pour faire passer une divergence. Les résultats, objets Lake, clés et
-configurations locales ne font jamais partie des paquets.
+For 1G, maintain the inventory `tools/files.txt` and save the Bash
+scripts and this inventory in LF. `R` designates the files common to both
+installations and `F` the additions of the producer. The reader must not
+import the producer. Make the packages again in two new outputs per
+host, then follow the three `TestRelease.lean` commands described in
+[DISTRIBUTION.md](DISTRIBUTION.md). Do not change the identities of the examples
+to make a divergence pass. Results, Lake objects, keys and local
+configurations are never part of the packages.
 
-1. Identifier le besoin et l'exemple qui devrait être accepté ou refusé.
-   Distinguer une erreur de contrat, de preuve, de lecture ou d'environnement.
-2. Présenter séparément les changements de sens, de racine, de noyau,
-   d'axiomes ou de politique. Obtenir une revue humaine indépendante avant de
-   remplacer une référence. Ne pas faire disparaître un échec en modifiant
-   simultanément le témoin et son oracle.
-3. Rejouer le certificat puis le corpus du [guide](README.md). Pour un nouveau
-   refus vérifier le motif et l'absence de `CHECKED`, pas seulement un statut
-   non nul. Conserver les cas invalides comme données, jamais comme code.
-4. Pour la remise, préciser auteur et assistance IA, objectif, fichiers,
-   changement de base de confiance, clauses affectées, provenance et licences,
-   hôtes réellement utilisés, résultats et limites. Les empreintes d'une nouvelle
-   candidature ne valent jamais approbation de cette candidature.
+1. Identify the need and the example that should be accepted or refused.
+   Distinguish an error of contract, of proof, of reading or of environment.
+2. Present separately the changes of meaning, of root, of kernel,
+   of axioms or of policy. Obtain an independent human review before
+   replacing a reference. Do not make a failure disappear by changing
+   the witness and its oracle at the same time.
+3. Replay the certificate then the corpus of the [guide](README.md). For a new
+   refusal check the reason and the absence of `CHECKED`, not only a non-zero
+   status. Keep the invalid cases as data, never as code.
+4. For the handover, specify author and AI assistance, objective, files,
+   change of trusted base, clauses affected, provenance and licenses,
+   hosts actually used, results and limits. The hashes of a new
+   candidacy never count as approval of that candidacy.
 
-En cas de fausse acceptation ou désaccord, conserver les deux entrées et
-sorties, suspendre la diffusion du verdict et avertir le responsable logique.
-Ne pas ajouter de dépendance, choisir une licence de projet ou publier le
-dossier sans décision du commanditaire.
+In case of false acceptance or disagreement, keep both inputs and
+outputs, suspend the distribution of the verdict and alert the logic lead.
+Do not add a dependency, choose a project license or publish the
+file without a decision of the sponsor.
