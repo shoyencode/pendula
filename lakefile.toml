@@ -1,6 +1,10 @@
 name = "pendula"
-defaultTargets = ["Pendula"]
+defaultTargets = ["pendula"]
 
 [[lean_lib]]
 name = "Pendula"
 globs = ["Pendula.+"]
+
+[[lean_exe]]
+name = "pendula"
+root = "Main"
