@@ -1,0 +1,8 @@
+module Minor;
+fn rebate(age: I32) -> I32
+  requires adult: age >= 18;
+  requires student: age < 18;
+  ensures free: result = 0;
+{
+  0
+}

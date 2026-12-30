@@ -1,0 +1,8 @@
+module Basket;
+import Catalog;
+fn fee(quantity: I32) -> I32
+  requires bounded: quantity >= -100 and quantity <= 100;
+  ensures fee: result = (if quantity > 10 then 0 else 250);
+{
+  Catalog::lineFee(quantity)
+}

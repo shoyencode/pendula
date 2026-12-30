@@ -1,0 +1,9 @@
+module Pricing;
+fn charge(amount: I32) -> I32
+  requires bounded: amount >= 0 and amount <= 1000;
+  ensures freeOver: amount > 100 implies result = 0;
+  ensures minimum: result >= 5;
+  ensures otherwise: amount <= 100 implies result = 5;
+{
+  if amount > 100 then 0 else 5
+}

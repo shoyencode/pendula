@@ -1,0 +1,11 @@
+module Coupons;
+fn payable(price: I32, first: I32, second: I32) -> I32
+  requires priced: price >= 0 and price <= 100000;
+  requires coupons: first >= 0 and first <= 100000 and second >= 0 and second <= 100000;
+  ensures amount:
+    if as_int(price) >= as_int(first) + as_int(second)
+    then as_int(result) = as_int(price) - as_int(first) - as_int(second)
+    else result = 0;
+{
+  price - first - second
+}

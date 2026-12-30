@@ -1,0 +1,8 @@
+module Checks;
+fn accept(a: Bool, b: Bool, c: Bool, d: Bool, e: Bool, f: Bool, g: Bool, h: Bool, i: Bool, j: Bool) -> Bool
+  ensures all: result = (a and b and c and d and e and f and g and h and i and j);
+{
+  if not a then false else if not b then false else if not c then false
+  else if not d then false else if not e then false else if not f then false
+  else if not g then false else if not h then false else if not i then false else j
+}

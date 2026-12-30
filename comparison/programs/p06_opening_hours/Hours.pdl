@@ -1,0 +1,9 @@
+module Hours;
+const Day: I32 = 1440;
+fn open(minute: I32, from: I32, to: I32) -> Bool
+  requires clock: minute >= 0 and minute < Day and from >= 0 and from < Day and to >= 0 and to < Day;
+  ensures window: result = (if from <= to then minute >= from and minute < to else minute >= from or minute < to);
+{
+  if from <= to then minute >= from and minute < to
+  else minute >= from or minute < to
+}

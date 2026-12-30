@@ -1,0 +1,12 @@
+module Bank;
+const Limit: I32 = 50000;
+fn withdraw(spent: I32, amount: I32) -> Result<I32, Refused>
+  requires history: spent >= 0 and spent <= Limit;
+  requires positive: amount > 0;
+  ensures allowed: as_int(spent) + as_int(amount) <= as_int(Limit) implies
+    (case result { ok(bind total) => as_int(total) = as_int(spent) + as_int(amount); error(Refused) => false; });
+  ensures denied: as_int(spent) + as_int(amount) > as_int(Limit) implies result = error(Refused);
+{
+  bind total = spent + amount;
+  if total <= Limit then ok(total) else error(Refused)
+}

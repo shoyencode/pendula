@@ -1,0 +1,16 @@
+module Transfer;
+record Pair { source: I32, target: I32 }
+fn move(stock: Pair, amount: I32) -> Result<Pair, Refused>
+  requires levels: stock.source >= 0 and stock.source <= 100000 and stock.target >= 0 and stock.target <= 100000;
+  ensures refused: (amount <= 0 or amount > stock.source) implies result = error(Refused);
+  ensures moved: (amount > 0 and amount <= stock.source) implies
+    (case result {
+      ok(bind after) =>
+        as_int(after.source) = as_int(stock.source) - as_int(amount) and
+        as_int(after.target) = as_int(stock.target) + as_int(amount);
+      error(Refused) => false;
+    });
+{
+  if amount <= 0 or amount > stock.source then error(Refused)
+  else ok(Pair { source: stock.source - amount, target: stock.target + amount })
+}

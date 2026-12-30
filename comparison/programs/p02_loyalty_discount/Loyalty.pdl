@@ -1,0 +1,13 @@
+module Loyalty;
+record Order { total: I32, years: I32 }
+fn discounted(order: Order) -> I32
+  requires priced: order.total >= 0 and order.total <= 1000000;
+  requires seniority: order.years >= 0;
+  ensures price:
+    bind off = if order.years >= 5 then 1000 else if order.years >= 2 then 500 else 0;
+    if order.total >= off then as_int(result) = as_int(order.total) - as_int(off)
+    else result = 0;
+{
+  bind off = if order.years >= 5 then 1000 else if order.years >= 2 then 500 else 0;
+  if order.total >= off then order.total - off else 0
+}

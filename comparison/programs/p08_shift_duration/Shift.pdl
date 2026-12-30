@@ -1,0 +1,10 @@
+module Shift;
+const Day: I32 = 1440;
+fn duration(start: I32, finish: I32) -> I32
+  requires clock: start >= 0 and start < Day and finish >= 0 and finish < Day;
+  ensures length:
+    if finish >= start then as_int(result) = as_int(finish) - as_int(start)
+    else as_int(result) = as_int(finish) - as_int(start) + as_int(Day);
+{
+  if finish >= start then finish - start else finish - start + Day
+}

@@ -1,0 +1,7 @@
+module Catalog;
+fn lineFee(quantity: I32) -> I32
+  requires positive: quantity > 0;
+  ensures fee: result = (if quantity > 10 then 0 else 250);
+{
+  if quantity > 10 then 0 else 250
+}

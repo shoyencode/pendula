@@ -1,0 +1,8 @@
+module Instalments;
+fn total(half: I32) -> I32
+  requires range: half >= 0 and half <= 1000;
+  ensures doubled: as_int(result) = as_int(half) + as_int(half);
+  ensures neverOdd: result != 101;
+{
+  half + half
+}

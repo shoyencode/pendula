@@ -1,0 +1,6 @@
+module Invoice;
+fn total(lines: Vec[I32]) -> I32
+  ensures empty: vec_length[lines] = 0 implies result = 0;
+{
+  iterate[vec_length[lines], 0, i, sum, sum + vec_get[lines, i]]
+}

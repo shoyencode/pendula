@@ -1,0 +1,12 @@
+module Tickets;
+fn price(age: I32, member: Bool) -> Result<I32, BadAge>
+  ensures impossible: (age < 0 or age > 130) implies result = error(BadAge);
+  ensures child: (age >= 0 and age < 12) implies result = ok(500);
+  ensures adult: (age >= 12 and age < 65) implies result = ok(if member then 900 else 1200);
+  ensures senior: (age >= 65 and age <= 130) implies result = ok(700);
+{
+  if age < 0 or age > 130 then error(BadAge)
+  else if age < 12 then ok(500)
+  else if age <= 65 then ok(if member then 900 else 1200)
+  else ok(700)
+}

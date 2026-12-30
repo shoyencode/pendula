@@ -1,0 +1,6 @@
+module Clamp;
+fn setpoint(wanted: I32) -> I32
+  ensures within: result >= 16 and result <= 24;
+{
+  if wanted < 16 then 16 else if wanted > 24 then 24 else wanted
+}
