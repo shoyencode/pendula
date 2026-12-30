@@ -166,7 +166,9 @@ private def secondKernel (modules : Array Name) (names : Array String) : IO Unit
 
 run_cmd do
   initSearchPath (← findSysroot)
-  let modules := (← modulesOf "Pendula" `Pendula).push `VerifyPendula
+  let mut modules ← modulesOf "Pendula" `Pendula
+  -- K/2's command arrives on `main` after this guard does.
+  if ← System.FilePath.pathExists "VerifyPendula.lean" then modules := modules.push `VerifyPendula
   let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
   let mut failures := codeFailures env
   for name in officialTheorems do
