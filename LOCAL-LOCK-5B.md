@@ -10,7 +10,7 @@ are kept, including line endings.
 
 ## Trust and selection
 
-`freeze` creates a **candidacy**, not an approval. The operator examines
+`freeze` creates a **candidate**, not an approval. The operator examines
 the sources and the `.pds`, then keeps separately the identity and the path
 of the expected lock. `rebuild` explicitly requires this file and the chosen
 source folder; it does not look for a recent lock and does not create
@@ -47,10 +47,10 @@ LOCK="$LOCK_DIR/IDENTITE_APPROUVEE.pds"
 lake --no-cache env lean -DwarningAsError=true --run tools/LocalLock5B.lean rebuild "$SOURCE" "$LOCK" "$DEST"
 ```
 
-Compare the identities of the JSON with the retained reference. The restitution writes
+Compare the identities of the JSON with the retained reference. The restore step writes
 the files from the `.pds`, really rebuilds the folder obtained with
 `Snapshot.prepare`, and compares identity, K/2 rendering and module keys. It
-then checks again the candidacy, the lock and the restitution. The keys
+then checks again the candidate, the lock and the restored copy. The keys
 use those of `Snapshot.moduleKeys`, including transitive imports:
 they are identifiers of candidates, **not** proofs or a promise
 that a cache is valid. In case of stale sources, `STALE` indicates the
@@ -59,7 +59,7 @@ even if the changed sources no longer compile.
 
 The process returns 0 and a JSON object only after all the checks.
 Any other status, any interruption or missing output is a failure,
-without an exploitable result; the diagnostics are on stderr and identify
+without an usable result; the diagnostics are on stderr and identify
 the host, `clause=local-lock` and the branch `freeze` or `rebuild`. A failure
 after creation may leave an incomplete folder: isolate it and choose a
 new name, without reusing it. `SOURCE_NAME`, `SOURCE_ROOT`,
