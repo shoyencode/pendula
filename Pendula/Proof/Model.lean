@@ -282,6 +282,9 @@ theorem unique (m : Model) (h : m.ambiguous.Empty) : m.Unique := by
   rw [allowed] at ok
   exact ok
 
+/- `Strict` alone does not exclude a fault of the second candidate, `right`: `Defined`
+speaks of `left`. It is excluded in practice because `describe` (`Semantics.lean`)
+builds `left` and `right` the same way. -/
 def Strict (m : Model) : Prop :=
   m.InhabitedDomain ∧ m.Correct ∧ m.Defined ∧ m.Unique
 

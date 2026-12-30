@@ -43,7 +43,7 @@ def equalValues (t : Token) : Value → Value → EvalM Bool
   | .success a, .success b => equalValues t a b
   | a, b => pure (a == b)
 
--- `ty == .i32` goes through the opaque equality derived for `Ty`.
+-- A match on the constructor, without going through the equality of `Ty`.
 def _root_.Pendula.Front.Ty.isI32 : Ty → Bool
   | .i32 => true
   | _ => false
