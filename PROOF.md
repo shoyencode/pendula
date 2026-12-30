@@ -200,7 +200,7 @@ order, as well as the types and arities of the four primitives. A table cannot
 be a field or a constant. There is no fallback to 2.1 or 2.2.
 
 The block of seven slots contains the natural length, followed by two
-triples `(clé, quantité, titulaire)` of biased I32. The length selects
+triples `(key, quantite, titulaire)` of biased I32. The length selects
 the present prefix: the keys there are strictly increasing in signed order.
 Each unused I32 encodes zero (`2147483648`), without serving as a sentinel.
 A zero pair associated with key zero is therefore present when the length

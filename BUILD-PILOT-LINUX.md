@@ -18,7 +18,7 @@ on the Linux file system, without reusing the Windows Lake objects.
 ```sh
 export PATH="$HOME/.pendula-tools/lean-4.37.1-linux/bin:$PATH"
 lake --no-cache --rehash build +Pendula.Eval
-# Continuer seulement si Lake a réussi.
+# Continue only if Lake succeeded.
 delivery=$(mktemp -d -p "$HOME" pendula-3c.XXXXXXXX)
 python3 tools/build-pilot-linux.py --entry Demo::maximum \
   --source examples/Demo.pdl --out "$delivery/maximum"
