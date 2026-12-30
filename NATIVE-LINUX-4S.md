@@ -1,93 +1,93 @@
-# 4S — Fidélité de lecture de trois clauses K/2
+# 4S — Reading fidelity of three K/2 clauses
 
-Remise pour contre-revue du 24 décembre 2026, après l'intégration de 4L.
-Expérience réalisée avec
-l'assistance de GitHub Copilot, hors CLI et paquets. Seuls ce document et
-[ReadingFidelity4S.lean](tools/ReadingFidelity4S.lean) sont ajoutés.
+Handover for counter-review of 24 December 2026, after the integration of 4L.
+Experiment carried out with
+the assistance of GitHub Copilot, outside the CLI and packages. Only this document and
+[ReadingFidelity4S.lean](tools/ReadingFidelity4S.lean) are added.
 
-## Ce qui est établi
+## What is established
 
-**Accord structurel observé.** `Snapshot.prepare` lit les trois fichiers
-[Demo](examples/Demo.pdl), [Stock](examples/Stock.pdl) et
-[Policy](examples/Policy.pdl), les passe au vrai `parseSource` puis à
-`build`, et contrôle la fraîcheur des sources. L'expérience projette les
-arbres effectivement obtenus en listes préfixes de nœuds avec arité ;
-elle conserve les noms, opérateurs, annotations et l'ordre des enfants,
-pas les coordonnées des jetons. Elle compare l'arbre brut et l'arbre K/2
-à un attendu écrit à part, sans oracle fondé sur le rendu K/2.
+**Structural agreement observed.** `Snapshot.prepare` reads the three files
+[Demo](examples/Demo.pdl), [Stock](examples/Stock.pdl) and
+[Policy](examples/Policy.pdl), passes them to the real `parseSource` then to
+`build`, and checks the freshness of the sources. The experiment projects the
+trees actually obtained into prefix lists of nodes with arity;
+it keeps the names, operators, annotations and the order of the children,
+not the coordinates of the tokens. It compares the raw tree and the K/2 tree
+with an expected value written separately, without an oracle based on the K/2 rendering.
 
-| Clause | Attendu contrôlé |
+| Clause | Expected value checked |
 |---|---|
-| MAX-1 — `Demo::maximum::upper` | Première postcondition : `result >= a and result >= b`. |
-| MAX-2 — `Demo::maximum::member` | Seconde postcondition : `result = a or result = b`. Aucune autre clause ni précondition ; `a`, `b` et `result` sont `I32`. |
-| DOM-1 — `Stock::reserve::available` | Première précondition : `stock >= 0 and stock < Policy::Limit`, soit `0 <= stock` et `stock < Policy::Limit`. `stock` est le premier paramètre `I32` ; `Policy` est importé directement ; `Policy::Limit` est une constante `I32` déclarée et évaluée à `100`. |
+| MAX-1 — `Demo::maximum::upper` | First postcondition: `result >= a and result >= b`. |
+| MAX-2 — `Demo::maximum::member` | Second postcondition: `result = a or result = b`. No other clause or precondition; `a`, `b` and `result` are `I32`. |
+| DOM-1 — `Stock::reserve::available` | First precondition: `stock >= 0 and stock < Policy::Limit`, that is `0 <= stock` and `stock < Policy::Limit`. `stock` is the first `I32` parameter; `Policy` is directly imported; `Policy::Limit` is an `I32` constant declared and evaluated at `100`. |
 
-Les clauses et leurs comparaisons portent l'annotation `Bool`. Pour le
-corps du maximum, le contrôle structurel de [4T](NATIVE-LINUX-4T.md) est
-réexécuté sans éditer son terme ni ses attendus. Il ne concerne pas le
-maximum K/1 de [PROFILE.md](PROFILE.md).
+The clauses and their comparisons carry the annotation `Bool`. For the
+body of the maximum, the structural check of [4T](NATIVE-LINUX-4T.md) is
+run again without editing its term or its expected values. It does not concern the
+K/1 maximum of [PROFILE.md](PROFILE.md).
 
-**Validation par le lecteur séparé.** `Proof.Reader.validate` confronte
-l'unité typée à l'arbre parsé et aux imports. Il est appelé explicitement,
-sans moteur de recherche ni certificat. La valeur de `Policy::Limit`
-est comparée séparément au littéral et à la valeur de `build` : la réussite
-de `Reader.validate` seule ne valide pas cette valeur. Le recalcul des
-constantes dans `Proof.Semantics.obligations` n'est pas exercé ici.
+**Validation by the separate reader.** `Proof.Reader.validate` confronts
+the typed unit with the parsed tree and the imports. It is called explicitly,
+without a search engine or a certificate. The value of `Policy::Limit`
+is compared separately with the literal and with the value of `build`: the success
+of `Reader.validate` alone does not validate this value. The recomputation of the
+constants in `Proof.Semantics.obligations` is not exercised here.
 
-**Dérivation contrôlée par le noyau.** `Reads s ty raw typed` exige que
-`raw` soit l'effacement des annotations de `typed` et que `Typed s ty typed`
-soit dérivable. Les règles du fragment distinguent les variables locales
-`I32`, les littéraux dans la plage signée, et une liaison de constante
-`I32` associant un propriétaire directement importé, le nom qualifié
-et une valeur dans la plage. `>=`, `<` et `=` prennent deux `I32` et
-produisent un `Bool` ; `and` et `or` prennent deux `Bool`. Le fragment ne
-traite pas la qualification d'un nom global non qualifié.
+**Derivation checked by the kernel.** `Reads s ty raw typed` requires that
+`raw` be the erasure of the annotations of `typed` and that `Typed s ty typed`
+be derivable. The rules of the fragment distinguish local `I32` variables,
+literals within the signed range, and an `I32` constant binding
+associating a directly imported owner, the qualified name
+and a value within the range. `>=`, `<` and `=` take two `I32` and
+produce a `Bool`; `and` and `or` take two `Bool`. The fragment does not
+treat the qualification of an unqualified global name.
 
-`upper_reading`, `member_reading` et `available_reading` dérivent les trois
-formes attendues dans leurs portées respectives. Pour DOM-1, la dérivation
-est paramétrée par la valeur `I32` de la liaison : la référence dans l'arbre
-ne contient pas le nombre. `checkStock` vérifie donc aussi la déclaration
-source, sa forme typée et la valeur de la constante dans l'unité construite.
-Le raccord à l'exécution est la comparaison des projections réelles avec
-les formes de ces dérivations. Lean ne démontre pas le résultat de cette
-comparaison pour les fichiers lus.
+`upper_reading`, `member_reading` and `available_reading` derive the three
+expected forms in their respective scopes. For DOM-1, the derivation
+is parameterized by the `I32` value of the binding: the reference in the tree
+does not contain the number. `checkStock` therefore also checks the source
+declaration, its typed form and the value of the constant in the built unit.
+The link to execution is the comparison of the real projections with
+the forms of these derivations. Lean does not demonstrate the result of this
+comparison for the files read.
 
-## Contre-épreuves et limites
+## Counter-tests and limits
 
-| Copie expérimentale | Observation sur `Stock::reserve::available` (DOM-1) |
+| Experimental copy | Observation on `Stock::reserve::available` (DOM-1) |
 |---|---|
-| Retrait de `import Policy;`, sans déplacer la référence, avec `Policy.pdl` toujours présent | Le vrai `build` refuse avec `IMPORT_REQUIRED` sur la référence. Le vrai lecteur, confronté à cette source parsée et à l'arbre K/2 original, refuse au même site avec `READER_MISMATCH`. |
-| `Policy::Limit` passe de `100` à `50`, avec `Stock.pdl` inchangé octet pour octet | `build` et le lecteur acceptent la variante sous sa propre identité. L'attendu `100` la refuse au contrôle de valeur ; l'attendu `50` confirme sa lecture. Les identités de l'instantané et du sujet changent, ainsi que les clés de `Policy` et de son importateur `Stock`. |
-| Contrôle d'admission pour `stock=75, request=1`, sans appeler le corps | Admis avec `100` ; avec `50`, refus `PRECONDITION` attribué à `available`. Ce résultat ponctuel ne conclut pas sur la compatibilité générale. |
+| Removal of `import Policy;`, without moving the reference, with `Policy.pdl` still present | The real `build` refuses with `IMPORT_REQUIRED` on the reference. The real reader, confronted with this parsed source and the original K/2 tree, refuses at the same site with `READER_MISMATCH`. |
+| `Policy::Limit` changes from `100` to `50`, with `Stock.pdl` unchanged byte for byte | `build` and the reader accept the variant under its own identity. The expected value `100` refuses it at the value check; the expected value `50` confirms its reading. The identities of the snapshot and of the subject change, as do the keys of `Policy` and of its importer `Stock`. |
+| Admission check for `stock=75, request=1`, without calling the body | Admitted with `100`; with `50`, refusal `PRECONDITION` attributed to `available`. This one-off result does not conclude on general compatibility. |
 
-La variante à `50` est construite dans un répertoire temporaire supprimé
-après l'essai. Les contre-épreuves DOM-1 ne modifient pas séparément
-l'opérateur, l'ordre des opérandes, l'étiquette ou la nature de la clause.
+The variant at `50` is built in a temporary directory deleted
+after the trial. The DOM-1 counter-tests do not separately modify
+the operator, the order of the operands, the label or the nature of the clause.
 
-**Premier maillon non démontré :** des octets `.pdl` aux arbres et aux
-liaisons réellement construits. L'oracle, la projection et ses comparaisons
-constituent ici un contrôle exécutable, pas un théorème reliant `parseSource`,
-`build` ou `Reader.validate` à la relation. La sémantique de l'évaluateur
-K/2, le contrôle des budgets et le lien au natif ne sont pas démontrés.
-Les outils et l'hôte observés restent supposés corrects. Aucune conclusion
-sur l'exécution ou l'unicité de la bibliothèque n'est rendue.
+**First link not demonstrated:** from the `.pdl` bytes to the trees and the
+bindings actually built. The oracle, the projection and its comparisons
+constitute here an executable check, not a theorem relating `parseSource`,
+`build` or `Reader.validate` to the relation. The semantics of the K/2
+evaluator, the check of budgets and the link to native code are not demonstrated.
+The tools and the observed host remain assumed correct. No conclusion
+on the execution or the uniqueness of the library is delivered.
 
-## Refaire sur Ubuntu x86-64 / WSL 2
+## Redo on Ubuntu x86-64 / WSL 2
 
-Hôte observé : Ubuntu x86-64 under WSL 2, with GCC, binutils, glibc and
-Python 3. Lean 4.37.1 et Lake
-`5.0.0-src+6be762c`, révision `6be762c4573d467cf3159beda61a8e74cc269a36`,
-étaient déjà présents. Partir d'une archive Git locale de la candidature
-(`git archive --format=tar HEAD`), extraite sur le système de fichiers
-Linux dans un répertoire neuf sans `.lake`. Depuis sa racine, ouvrir un
-sous-shell isolé dans lequel exécuter les commandes de rejeu, sans
-installation ni élévation :
+Host observed: Ubuntu x86-64 under WSL 2, with GCC, binutils, glibc and
+Python 3. Lean 4.37.1 and Lake
+`5.0.0-src+6be762c`, revision `6be762c4573d467cf3159beda61a8e74cc269a36`,
+were already present. Start from a local Git archive of the candidacy
+(`git archive --format=tar HEAD`), extracted on the Linux file
+system into a new directory without `.lake`. From its root, open an
+isolated subshell in which to execute the replay commands, without
+installation or elevation:
 
 ```bash
 unshare --user --map-current-user --net bash
 ```
 
-Dans le sous-shell :
+In the subshell:
 
 ```bash
 set -euo pipefail
@@ -105,20 +105,20 @@ sha256sum tools/{ReadingFidelity4S,MaximumTransfer4T}.lean examples/{Demo,Stock,
   Pendula/{Compiler,Snapshot,Proof/Reader}.lean
 ```
 
-Les quatre commandes Lake ont rendu **0** sur cet hôte : construction du
-lecteur, compilation 4S, exécution 4S (y compris les deux contre-épreuves)
-et réexécution 4T. `#print axioms` ne rapporte **aucun axiome** pour les
-trois dérivations 4S. Pour 4T, `signed_preserves` dépend toujours de
-`propext`, et ses deux théorèmes de contre-épreuve n'ont aucune dépendance
-axiomatique rapportée. Une liste vide ne transforme pas une dérivation
-locale en certificat ni en vérification du frontal.
+The four Lake commands returned **0** on this host: build of the
+reader, 4S compilation, 4S execution (including the two counter-tests)
+and 4T re-execution. `#print axioms` reports **no axiom** for the
+three 4S derivations. For 4T, `signed_preserves` still depends on
+`propext`, and its two counter-test theorems have no reported axiom
+dependency. An empty list does not turn a local
+derivation into a certificate or into a verification of the front end.
 
-| Valeur de `Policy::Limit` | SHA-256 instantané | SHA-256 sujet K/2 |
+| Value of `Policy::Limit` | Snapshot SHA-256 | K/2 subject SHA-256 |
 |---|---|---|
 | 100 | `7b235ab6f6e1b8cc4ac8b21179637f070151583c84c2eb2eedf73a562ac7bd5e` | `ac328eb0c88ecafb5b845ca0a13d8a979bb0ce0dce646fa7d4b5f8a2f4d0efe0` |
 | 50 | `1a9e6203ca6be28758b35b264c8f40129b92244f30fd429d259ef81134a91883` | `4e7217e61686457fcaaaec7354863e7f873960b17af6015cd72fed0e114ad6e7` |
 
-| Fichier dans la copie Linux | SHA-256 |
+| File in the Linux copy | SHA-256 |
 |---|---|
 | `tools/ReadingFidelity4S.lean` | `4f03d1ac98eebfb168782889383af5815582a934808e8ec6be5ce9754b22eabd` |
 | `tools/MaximumTransfer4T.lean` | `afad1fa79dff3a54beec55285cd365a1045b19eca0869ad186a9f81e3f524305` |
@@ -129,7 +129,7 @@ locale en certificat ni en vérification du frontal.
 | `Pendula/Snapshot.lean` | `b742d59fe7c6f4965c09bbc549020eae24ddcff66edb32bf4e1922100e556e8b` |
 | `Pendula/Proof/Reader.lean` | `ffcdd067bdb87409e8af7c4e984fabddd23ffdacd2dd6531a95412c0545dea5a` |
 
-Ces empreintes sont des repères locaux, pas une référence externe ni une
-signature. Aucun `.pcert` n'a été produit ou rejoué, aucun contrôle OpenSSH
-ni essai Windows ou Linux natif n'a été effectué. Pas de qualification J1, de
-réception R6, de bilan J4 final ni de publication. Arrêt pour contre-revue.
+These hashes are local marks, not an external reference or a
+signature. No `.pcert` was produced or replayed, no OpenSSH check
+and no Windows or native Linux trial was carried out. No J1 qualification,
+R6 acceptance, final J4 assessment or publication. Stop for counter-review.
