@@ -1,0 +1,58 @@
+module Transitions;
+
+record Reservation { presente: Bool, quantite: I32, titulaire: I32 }
+record Etat { disponible: I32, total: I32, cible: Reservation, observation: Reservation }
+
+fn reserver(etat: Etat, id: I32, observe: I32, quantite: I32, titulaire: I32)
+  -> Result<Etat, QuantiteNonPositive, IdentifiantPris, StockInsuffisant>
+  ensures res_quantite: quantite <= 0 implies result = error(QuantiteNonPositive);
+  ensures res_identifiant: (quantite > 0 and etat.cible.presente) implies result = error(IdentifiantPris);
+  ensures res_stock: (quantite > 0 and not etat.cible.presente and quantite > etat.disponible) implies
+    result = error(StockInsuffisant);
+  ensures res_succes: (quantite > 0 and not etat.cible.presente and quantite <= etat.disponible) implies
+    (case result {
+      ok(bind apres) =>
+        (as_int(apres.disponible) = as_int(etat.disponible) - as_int(quantite)) and
+        (apres.total = etat.total) and
+        (apres.cible = Reservation { presente: true, quantite: quantite, titulaire: titulaire }) and
+        (apres.observation = (if id = observe then apres.cible else etat.observation));
+      error(QuantiteNonPositive) => false;
+      error(IdentifiantPris) => false;
+      error(StockInsuffisant) => false;
+    });
+{
+  if quantite <= 0 then error(QuantiteNonPositive)
+  else if etat.cible.presente then error(IdentifiantPris)
+  else if quantite > etat.disponible then error(StockInsuffisant)
+  else
+    bind nouvelle = Reservation { presente: true, quantite: quantite, titulaire: titulaire };
+    ok(Etat {
+      disponible: etat.disponible - quantite,
+      total: etat.total,
+      cible: nouvelle,
+      observation: if id = observe then nouvelle else etat.observation
+    })
+}
+
+fn annuler(etat: Etat, id: I32, observe: I32) -> Result<Etat, ReservationAbsente>
+  ensures ann_absente: not etat.cible.presente implies result = error(ReservationAbsente);
+  ensures ann_succes: etat.cible.presente implies
+    (case result {
+      ok(bind apres) =>
+        (as_int(apres.disponible) = as_int(etat.disponible) + as_int(etat.cible.quantite)) and
+        (apres.total = etat.total) and
+        (apres.cible = Reservation { presente: false, quantite: 0, titulaire: 0 }) and
+        (apres.observation = (if id = observe then apres.cible else etat.observation));
+      error(ReservationAbsente) => false;
+    });
+{
+  if not etat.cible.presente then error(ReservationAbsente)
+  else
+    bind absente = Reservation { presente: false, quantite: 0, titulaire: 0 };
+    ok(Etat {
+      disponible: etat.disponible + etat.cible.quantite,
+      total: etat.total,
+      cible: absente,
+      observation: if id = observe then absente else etat.observation
+    })
+}

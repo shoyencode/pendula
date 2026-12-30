@@ -1,0 +1,3 @@
+module Mesures;
+
+record Lecture { valeur: I32, valide: Bool }

@@ -1,0 +1,3 @@
+module Policy;
+
+const Limit: I32 = 100;

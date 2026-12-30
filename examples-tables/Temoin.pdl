@@ -1,0 +1,36 @@
+module Temoin;
+
+record Paire { quantite: I32, titulaire: I32 }
+table T[2] of Paire;
+
+fn vide() -> T
+  ensures exacte: result = table_empty[T];
+{ table_empty[T] }
+
+fn lire(t: T, k: I32) -> Result<Paire, Absent>
+  ensures exacte: result = table_get[t, k];
+{ table_get[t, k] }
+
+fn inserer(t: T, k: I32, q: I32, h: I32) -> Result<T, Doublon, Pleine>
+  ensures exacte: result = table_insert[t, k, q, h];
+{ table_insert[t, k, q, h] }
+
+fn retirer(t: T, k: I32) -> Result<T, Absent>
+  ensures exacte: result = table_remove[t, k];
+{ table_remove[t, k] }
+
+fn presente(t: T, k: I32) -> Bool
+  ensures exacte: result = (case table_get[t, k] {
+    ok(bind p) => true;
+    error(Absent) => false;
+  });
+{
+  case table_get[t, k] {
+    ok(bind p) => true;
+    error(Absent) => false;
+  }
+}
+
+fn egale(a: T, b: T) -> Bool
+  ensures exacte: result = (a = b);
+{ a = b }

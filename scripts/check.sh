@@ -3,4 +3,65 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-bash scripts/lean.sh
+# Sourced, not run: it sets "home", the folder of the Lean release that the lines below use.
+source scripts/lean.sh
+export PATH="$home/bin:$PATH"
+SECONDS=0
+
+# The acceptance tests, each by name: a missing file fails the check.
+lake env lean -DwarningAsError=true --run TestProof.lean
+lake env lean -DwarningAsError=true --run TestTables.lean
+lake env lean -DwarningAsError=true --run TestRecords.lean
+lake env lean -DwarningAsError=true --run TestReplay.lean
+lake env lean -DwarningAsError=true --run TestIntegrity.lean # Needs /usr/bin/ssh-keygen.
+lake env lean -DwarningAsError=true --run TestCompiler.lean
+lake env lean -DwarningAsError=true --run TestDiagnostics.lean
+lake env lean -DwarningAsError=true --run TestTableScaffold.lean
+lake env lean -DwarningAsError=true --run TestTransitions.lean
+
+# Runs Lean and requires a line of its output, and that many theorems without any axiom.
+expect() {
+  local theorems=$1 line=$2 out
+  shift 2
+  out=$(lake env lean -DElab.async=false -DwarningAsError=true "$@") || { echo "$out"; return 1; }
+  echo "$out"
+  if [[ $(grep -c 'does not depend on any axioms' <<<"$out") != "$theorems" ]] ||
+    grep -q 'depends on axioms' <<<"$out" || ! grep -qF -- "$line" <<<"$out"; then
+    echo "Expected '$line' and $theorems theorems without axioms: $*" >&2
+    return 1
+  fi
+}
+
+# The replay of the historical certificate: its README line, alone.
+replayed='PENDULA J1a K/1 max-i32 if-ge a b MAX-1 MAX-2 CHECKED axioms=#[] lean=4.37.1 publication=NO'
+[[ $(PENDULA_CERT=certificates/maximum.pcert lake env lean -DElab.async=false -DwarningAsError=true Replay.lean) == "$replayed" ]]
+
+# The proofs of the examples, as their README files give them.
+olean=.lake/build/lib/lean
+expect 1 'does not depend' ProofTransitions.lean
+expect 8 '2C MODEL_ONLY' --run examples-invariant/ProofStock.lean
+expect 8 'does not depend' -R examples-invariant -o "$olean/ProofStock.olean" examples-invariant/ProofStock.lean
+expect 7 '2C K2_DIFFERENTIAL 216 appels' -o "$olean/ProofProjection.olean" examples-invariant/ProofProjection.lean
+expect 5 'does not depend' -R examples-sequence -o "$olean/ProofSequence.olean" examples-sequence/ProofSequence.lean
+expect 0 '2D SEQ-1 K2_COMPOSED 6 séquences' examples-sequence/TestSequence.lean
+
+# Verify.lean, the official checker's entry point, is in no Lake target: run it on a proof that it must
+# accept (exit 0) and on a contract that it must refuse (exit 1).
+rm -rf .lake/check
+mkdir -p .lake/check
+verify() {
+  local expected=$1 verdict=$2 sources=$3 certificate=.lake/check/$3.pcert snapshot out code=0
+  snapshot=$(.lake/build/bin/pendula snapshot "$sources" .lake/check)
+  # "prove" writes the certificate and exits like "verify" does.
+  .lake/build/bin/pendula prove "$snapshot" "$certificate" "$sources" >/dev/null || code=$?
+  [[ $code == "$expected" ]]
+  code=0
+  out=$(lake env lean -DwarningAsError=true --run Verify.lean "$snapshot" "$certificate" "$sources") || code=$?
+  echo "$out"
+  [[ $code == "$expected" ]]
+  grep -qF "K/2 strict=$verdict" <<<"$out"
+}
+verify 0 PROVED examples-precise
+verify 1 REFUTED examples
+
+echo "Tests, proofs and checker done in ${SECONDS}s"
