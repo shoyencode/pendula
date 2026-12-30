@@ -1,40 +1,40 @@
-# 3D — Sorties et sites du pilote Linux
+# 3D — Outputs and sites of the Linux pilot
 
-Compte rendu de la contre-revue interne du 24 décembre 2026.
-L'historique Git et les pièces de la campagne ne sont pas inclus
-dans la copie de transfert.
+Report of the internal counter-review of 24 December 2026.
+The Git history and the pieces of the campaign are not included
+in the transfer copy.
 
-## Frontière du lanceur
+## Launcher boundary
 
-Le format privé de [3A](NATIVE-LINUX.md) ne change pas : statut **0** pour
-une valeur ou un refus métier `error(Limit)` sans charge, **1** pour un
-diagnostic traité. Ces deux statuts supposent que le lanceur a écrit et
-vidé stdout sans erreur. Au démarrage, le lanceur ignore `SIGPIPE` dans
-son seul processus : un tube sans lecteur fait remonter `EPIPE` à
-`puts`, `printf` ou `fflush`, quelle que soit la disposition héritée.
-Comme pour `/dev/full` (`ENOSPC`), le lanceur tente d'écrire
-`pilot: stdout` sur stderr et retourne **2**, sans observation exploitable.
-Si l'établissement de la disposition échoue, il tente `pilot: SIGPIPE`
-sur stderr et retourne également **2**. La livraison de stderr n'est pas
-garantie et d'éventuels octets partiels de stdout ne valent pas résultat.
+The private format of [3A](NATIVE-LINUX.md) does not change: status **0** for
+a value or a business refusal `error(Limit)` without payload, **1** for a
+handled diagnostic. These two statuses assume that the launcher wrote and
+flushed stdout without error. At startup, the launcher ignores `SIGPIPE` in
+its own process only: a pipe without a reader makes `EPIPE` come back up to
+`puts`, `printf` or `fflush`, whatever the inherited disposition.
+As for `/dev/full` (`ENOSPC`), the launcher attempts to write
+`pilot: stdout` on stderr and returns **2**, without an exploitable observation.
+If setting up the disposition fails, it attempts `pilot: SIGPIPE`
+on stderr and also returns **2**. The delivery of stderr is not
+guaranteed and possible partial bytes of stdout do not count as a result.
 
-V6 classe un retour normal **2** comme `incompatible-status` avant
-d'interpréter les octets. Il continue à distinguer un processus terminé
-par signal (`signal`), une sortie sans LF (`truncated-output`), une
-collecte incomplète (`collection-failed`) et un échec de démarrage
-(`launch-failed`, `errno` disponible, sans déduire une cause du chargeur).
-Le nouveau cas V6 simule un `EIO` à la lecture des attributs de stderr :
-l'ELF de test a terminé à **0**, avec un JSON complet sur stdout, mais
-aucune observation n'est admise.
+V6 classes a normal return **2** as `incompatible-status` before
+interpreting the bytes. It continues to distinguish a process terminated
+by a signal (`signal`), an output without LF (`truncated-output`), an
+incomplete collection (`collection-failed`) and a startup failure
+(`launch-failed`, `errno` available, without deducing a loader cause).
+The new V6 case simulates an `EIO` when reading the attributes of stderr:
+the test ELF ended at **0**, with a complete JSON on stdout, but
+no observation is admitted.
 
-## Rejeu et résultats
+## Replay and results
 
 Ubuntu x86-64 under WSL 2, with GCC, binutils, glibc and Python 3.
-Chaîne préexistante : Lean 4.37.1
+Pre-existing toolchain: Lean 4.37.1
 (`6be762c4573d467cf3159beda61a8e74cc269a36`), Lake
 `5.0.0-src+6be762c`.
-Copies propres extraites de `git archive --format=tar` sur le système de
-fichiers Linux, sans objets Lake transférés. Depuis la copie candidate :
+Clean copies extracted from `git archive --format=tar` on the Linux file
+system, without transferred Lake objects. From the candidate copy:
 
 ```sh
 export PATH="$HOME/.pendula-tools/lean-4.37.1-linux/bin:$PATH"
@@ -48,62 +48,62 @@ for test in TestCompiler TestDiagnostics TestProof TestRecords TestTableScaffold
 done
 ```
 
-Les onze commandes ont rendu **0**, stderr vide. Le corpus existant
-conserve ses **31 attendus** : 15 valeurs et 1 refus métier au statut 0,
-12 diagnostics au statut 1 concordants entre K/2 et ELF, et 3 refus
-d'émission au statut 1. Les **29 essais V6 d'origine** sont inchangés :
-4 observations admises, 20 rejets de sortie/format/statut, un signal
-(`−15`), un délai (enfant récolté à `−9`) et 3 non-lancements.
-Delta : **1** `collection-failed` simulé dans V6, **4** échecs d'écriture
-du vrai ELF et **8** comparaisons de sites.
+The eleven commands returned **0**, empty stderr. The existing corpus
+keeps its **31 expected values**: 15 values and 1 business refusal at status 0,
+12 diagnostics at status 1 concordant between K/2 and ELF, and 3 emission
+refusals at status 1. The **29 original V6 trials** are unchanged:
+4 observations admitted, 20 rejections of output/format/status, one signal
+(`−15`), one timeout (child reaped at `−9`) and 3 non-launches.
+Delta: **1** simulated `collection-failed` in V6, **4** write failures
+of the real ELF and **8** site comparisons.
 
-Sur l'ELF bénin `Demo::maximum(2, 3)` du mandat, le tube sans lecteur
-donnait `−13` (`SIGPIPE`) avec la disposition par défaut et **2** si
-héritée ignorée ; `/dev/full` donnait déjà **2**. Sur le candidat, les
-deux modes du tube et les redirections vers `/dev/full` d'une valeur
-`maximum(2, 3)` et d'un diagnostic `ARITY` (`maximum` lancé avec `2`
-seul) donnent tous **2**, avec `pilot: stdout` sur stderr. Les essais
-redirigent stdout vers le canal réel, pas vers une capture ordinaire.
+On the benign ELF `Demo::maximum(2, 3)` of the mandate, the pipe without a reader
+gave `−13` (`SIGPIPE`) with the default disposition and **2** if
+inherited ignored; `/dev/full` already gave **2**. On the candidate, the
+two modes of the pipe and the redirections to `/dev/full` of a value
+`maximum(2, 3)` and of a diagnostic `ARITY` (`maximum` launched with `2`
+alone) all give **2**, with `pilot: stdout` on stderr. The trials
+redirect stdout to the real channel, not to an ordinary capture.
 
-L'ELF de `Precise::incrementOrKeep` a été reconstruit deux fois depuis le
-même chemin logique `runtime-evidence/sites.pdl`, une fois en LF et
-une fois en CRLF, sans autre différence d'octets. Pour chaque entrée et
-chaque version, l'ELF, `UnitK.run` et l'attendu littéral concordent sur
-le statut **1** et les champs `tag`, `owner`, `clause`, `file`, `line`
-et `column` :
+The ELF of `Precise::incrementOrKeep` was rebuilt twice from the
+same logical path `runtime-evidence/sites.pdl`, once in LF and
+once in CRLF, without any other difference of bytes. For each input and
+each version, the ELF, `UnitK.run` and the literal expected value agree on
+status **1** and the fields `tag`, `owner`, `clause`, `file`, `line`
+and `column`:
 
-| Entrée | Diagnostic et propriétaire | Clause | Site du token |
+| Input | Diagnostic and owner | Clause | Site of the token |
 |---|---|---|---|
-| `-1` | `PRECONDITION`, `Precise::incrementOrKeep` | `nonNegative` | 12:12, étiquette de la première faute |
-| `0` | `PRECONDITION`, `Precise::successor` | `positive` | 17:8, appel dans `case successor(n)` |
-| `1` | `POSTCONDITION`, `Precise::successor` | `next` | 6:11, étiquette de clause |
-| `2147483647` | `POSTCONDITION`, `Precise::successor` | `atLimit` | 5:11, étiquette de clause |
+| `-1` | `PRECONDITION`, `Precise::incrementOrKeep` | `nonNegative` | 12:12, label of the first fault |
+| `0` | `PRECONDITION`, `Precise::successor` | `positive` | 17:8, call in `case successor(n)` |
+| `1` | `POSTCONDITION`, `Precise::successor` | `next` | 6:11, clause label |
+| `2147483647` | `POSTCONDITION`, `Precise::successor` | `atLimit` | 5:11, clause label |
 
-## Pièces locales et limites
+## Local pieces and limits
 
-Chemins relatifs à la racine de la campagne :
+Paths relative to the root of the campaign:
 
-| Pièce | SHA-256 |
+| Piece | SHA-256 |
 |---|---|
 | `candidate.tar` | `b08c9e0fce6612ba4f69a00161304ea65bf2d0b1db79aff78daa27e9ae0bd6dd` |
-| `evidence/SHA256SUMS` (440 entrées revérifiées) | `6e75965a38f79cc677e445a417e3a8e4c9a1223876071520ef175ac6ceecaa70` |
+| `evidence/SHA256SUMS` (440 entries rechecked) | `6e75965a38f79cc677e445a417e3a8e4c9a1223876071520ef175ac6ceecaa70` |
 | `candidate/runtime-evidence/sites-lf.pdl` | `9fc8910f7e5d4b3e79b9014e2e24c9970c99f5fa60fdb06a0ac6d10de3e798c5` |
 | `candidate/runtime-evidence/sites-crlf.pdl` | `097231b7196d5b99e264a9295138dd7b322709b5fd3389c8383d510787912d92` |
 | `candidate/runtime-evidence/runtime-demo.elf` | `6feed5ee6e77a80dc936a00dfdf88cc3dcaa1148dcd75f2b6222c39d16b5ef1d` |
 
-`evidence/commands.tsv` et `host.txt` consignent commandes, statuts et
-hôte. Sous `candidate/`, les trois dossiers `*-evidence` conservent les
-journaux JSONL et les flux bruts disponibles ; `runtime-evidence` conserve
-les deux sources, leurs identités (`sources.jsonl`) et les redirections
-hors capture (`transport.jsonl`). La sonde est consignée dans
+`evidence/commands.tsv` and `host.txt` record commands, statuses and
+host. Under `candidate/`, the three `*-evidence` folders keep the
+JSONL logs and the available raw streams; `runtime-evidence` keeps
+the two sources, their identities (`sources.jsonl`) and the redirections
+outside capture (`transport.jsonl`). The probe is recorded in
 `probes.stdout` (SHA-256
 `73a5e1be584a330cc58c44737a1f164f5c76852f04f89b9c9829746f09e5f735`).
 
-Pas de carte de débogage : les positions viennent des tokens K/2 de la
-source à l'émission, pas de l'ELF ou d'une relecture d'un fichier courant.
-Les empreintes n'attestent ni l'image chargée ni ses dépendances.
-Les écritures courtes et l'absence réelle d'une dépendance n'ont pas été
-exercées. Aucun essai hors Linux, réseau, installation, élévation ou
-changement de protections. Les régressions K/2 ne sont ni une nouvelle
-preuve des témoins, ni un contrôle OpenSSH des références, ni une preuve
-machine. Aucune conclusion J3, fusion ou publication.
+No debug map: the positions come from the K/2 tokens of the
+source at emission, not from the ELF or from reading a current file again.
+The hashes attest neither the loaded image nor its dependencies.
+Short writes and the real absence of a dependency were not
+exercised. No trial outside Linux, network, installation, elevation or
+change of protections. The K/2 regressions are neither a new
+proof of the witnesses, nor an OpenSSH check of the references, nor a machine
+proof. No J3 conclusion, merge or publication.
