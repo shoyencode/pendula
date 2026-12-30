@@ -182,9 +182,9 @@ Positions are counted from 1 in characters, tab
 included. A business error such as `error(Insufficient)` is on the contrary
 a normal return. The evaluator limits each constant computation and each
 root call to 100,000 node visits, sub-calls and clauses included.
-`EVAL_LIMIT` does not demonstrate that the program diverges.
+`EVAL_LIMIT` does not prove that the program diverges.
 
-`compile` types the clauses, but demonstrates neither their consistency, nor their strength,
+`compile` types the clauses, but proves neither their consistency, nor their strength,
 nor that they are respected for all inputs. `run` checks only the requested call.
 [Batch 1E](PROOF.md) treats these properties separately on K/2
 snapshots. Quantification over the admitted inputs is implicit there. Neither the
