@@ -44,6 +44,7 @@ private def dataType (src : Source) (known : List RecordDecl) (t : Token) (raw :
     (tables : List TableDecl := []) : Read Ty := do
   match raw with
   | .i32 | .bool => return raw
+  | .vector => throw (t.message "READER_VECTOR_UNSUPPORTED" "vecteur expérimental")
   | .record name [] =>
     let full ← nominal src t name
     if let some decl := known.find? (·.name.text == full) then return decl.ty
@@ -93,6 +94,11 @@ private partial def term (s : Scope) (raw : Raw) (typed : K) : Read Unit := do
   ensureAt r (t == r && children.length == args.length)
   let types := args.map Tree.ty
   match rawOp, op with
+  | .iterate .., _ | _, .iterate .. =>
+    throw (r.message "READER_ITERATE_UNSUPPORTED" "parcours expérimental")
+  | .vectorLiteral, _ | .vectorLength, _ | .vectorGet, _ | .vectorPush, _ | .vectorSet, _
+  | _, .vectorLiteral | _, .vectorLength | _, .vectorGet | _, .vectorPush | _, .vectorSet =>
+    throw (r.message "READER_VECTOR_UNSUPPORTED" "vecteur expérimental")
   | .tableEmpty x, .tableEmpty y =>
     let name ← nominal s.src r x
     let some table := s.tables.find? (·.name.text == name)

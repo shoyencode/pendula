@@ -214,6 +214,7 @@ def message (o : Options) (tag : String) : Message :=
 
 partial def valueJson : Value → Json
   | .num n => toJson n
+  | .vector items => toJson items
   | .truth b => toJson b
   | .record name fields => Json.mkObj [("kind", .str "record"), ("type", .str name),
       ("fields", Json.mkObj (fields.map fun (k,v) => (k, valueJson v)))]
