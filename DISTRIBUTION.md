@@ -153,8 +153,9 @@ to publish.
 
 ## Provenance and limits of redistribution
 
-The project does not yet have a distribution license chosen by the sponsor.
-**Local use only.** External tools are not redistributed.
+Published versions of the project are under Apache 2.0, in a separate public copy with a clean
+history, each one after the owner's click. This repository stays private and has no `LICENSE` file yet.
+External tools are not redistributed.
 The `LICENSE` and `LICENSES` files of the two Lean 4.37.1 installations
 notably mention Apache-2.0, the LLVM exceptions, the GNU C Library
 and GNU MP under LGPL. This statement does not decide which libraries are

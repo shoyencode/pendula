@@ -1,6 +1,6 @@
 # Contribute to Pendula
 
-The work is done in local Git, without distribution. The mandate covers the
+The work is done in a private repository; published versions are under Apache 2.0. The mandate covers the
 [maximum profile](PROFILE.md), its [J1a replay](QUALIFICATION.md), the
 [1C front end](LANGUAGE.md), [1D integrity](INTEGRITY.md) and the
 [1E local proof](PROOF.md), the [1F diagnostics and comparisons](DIAGNOSTICS.md)
@@ -62,5 +62,5 @@ configurations are never part of the packages.
 
 In case of false acceptance or disagreement, keep both inputs and
 outputs, suspend the distribution of the verdict and alert the logic lead.
-Do not add a dependency, choose a project license or publish the
+Do not add a dependency, change the project license or publish the
 project folder without a decision of the sponsor.
