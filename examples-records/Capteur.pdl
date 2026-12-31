@@ -1,0 +1,26 @@
+module Capteur;
+import Mesures;
+
+record Releve { numero: I32, lecture: Mesures::Lecture }
+
+fn relever(numero: I32, valeur: I32, valide: Bool) -> Releve
+  ensures contenu: result = Releve {
+    numero: numero, lecture: Mesures::Lecture { valeur: valeur, valide: valide }
+  };
+{
+  Releve {
+    lecture: Mesures::Lecture { valide: valide, valeur: valeur }, numero: numero
+  }
+}
+
+fn extraire(r: Releve) -> I32
+  ensures exacte: result = r.lecture.valeur;
+{
+  r.lecture.valeur
+}
+
+fn lire(r: Releve) -> Result<Mesures::Lecture, Invalide>
+  ensures decision: result = (if r.lecture.valide then ok(r.lecture) else error(Invalide));
+{
+  if r.lecture.valide then ok(r.lecture) else error(Invalide)
+}
