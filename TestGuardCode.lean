@@ -14,7 +14,10 @@ files, so build first (`lake build Pendula VerifyPendula`).
    beyond the list below. A module may only hold the extensions listed: a new kind
    of attribute fails here until it is looked at.
 2. The official checker's theorems use no axiom at all.
-3. A second kernel, `nanoda`, written separately from Lean's, checks every public
+3. No declaration, private ones included, rests on an axiom beyond the three standard
+   ones: `sorry` is one. Lean's kernel then checks every module again (`leanchecker`),
+   for a declaration that was added without it.
+4. A second kernel, `nanoda`, written separately from Lean's, checks every public
    declaration of Pendula and what each one rests on, with the three standard
    axioms only.
 
@@ -144,6 +147,36 @@ private def publicNames (env : Environment) : Array String := Id.run do
         names := names.push name.toString
   return names
 
+/-- The axioms that the declarations of Pendula rest on, beyond the three standard ones,
+each with one declaration that reaches it. Private declarations count: what runs can
+depend on them, through a `local csimp` lemma for example. -/
+private def otherAxioms (env : Environment) : Array String := Id.run do
+  let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+  let mut seen : NameHashSet := {}
+  let mut todo : Array (Name × Name) := #[]
+  for h : i in [0:env.header.moduleNames.size] do
+    unless ofPendula env.header.moduleNames[i] do continue
+    todo := todo ++ env.header.moduleData[i]!.constNames.map fun name => (name, name)
+  let mut bad : Array String := #[]
+  while !todo.isEmpty do
+    let (name, root) := todo.back!
+    todo := todo.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some info := env.find? name | continue
+    if info matches .axiomInfo _ then
+      unless allowed.contains name do bad := bad.push s!"{root} rests on {name}"
+    for used in info.getUsedConstantsAsSet do
+      unless seen.contains used do todo := todo.push (used, root)
+  return bad
+
+/-- Lean's kernel again, on every declaration of these modules, private ones included. -/
+private def replayAll (modules : Array Name) : IO Unit := do
+  let out ← IO.Process.output {
+    cmd := ((← findSysroot) / "bin" / "leanchecker").toString, args := modules.map (·.toString) }
+  unless out.exitCode == 0 do
+    throw <| IO.userError s!"leanchecker: {(out.stdout ++ out.stderr).take 2000}"
+
 private def secondKernel (modules : Array Name) (names : Array String) : IO Unit := do
   let bin := (← findSysroot) / "bin"
   IO.FS.withTempDir fun dir => do
@@ -171,11 +204,12 @@ run_cmd do
   -- K/2's command arrives on `main` after this guard does.
   if ← System.FilePath.pathExists "VerifyPendula.lean" then modules := modules.push `VerifyPendula
   let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
-  let mut failures := codeFailures env
+  let mut failures := codeFailures env ++ otherAxioms env
   for name in officialTheorems do
     let axioms ← withEnv env (collectAxioms name)
     unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
       failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
   unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
+  replayAll modules
   secondKernel modules (publicNames env)
   logInfo m!"Code guard: {modules.size} modules, nothing replaced."
