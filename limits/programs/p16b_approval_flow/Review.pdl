@@ -1,0 +1,14 @@
+module Review;
+record Doc { author: I32, first: I32, published: Bool }
+fn approve(doc: Doc, who: I32) -> Result<Doc, OwnWork, Twice, Closed>
+  requires ids: doc.author > 0 and doc.first >= 0 and who > 0;
+  ensures outcome: result = (if doc.published then error(Closed) else if who = doc.author then error(OwnWork)
+    else if who = doc.first then error(Twice)
+    else ok(Doc { author: doc.author, first: if doc.first = 0 then who else doc.first, published: doc.first != 0 }));
+{
+  if doc.published then error(Closed)
+  else if who = doc.author then error(OwnWork)
+  else if who = doc.first then error(Twice)
+  else if doc.first = 0 then ok(Doc { author: doc.author, first: who, published: false })
+  else ok(Doc { author: doc.author, first: doc.first, published: true })
+}
