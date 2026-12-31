@@ -1,0 +1,91 @@
+diff --git a/TestGuardCode.lean b/TestGuardCode.lean
+index 599d51f..cedaf77 100644
+--- a/TestGuardCode.lean
++++ b/TestGuardCode.lean
+@@ -104,19 +104,18 @@ private def opaques : List String := [
+ 
+-/-- Types with many constructors: Lean itself replaces their constructor index by a
+-faster `unsafe` function (`ctorIdx._impl`, through `implemented_by`). -/
+-private def indexedTypes : List String := [
+-  "Pendula.Front.Op",
+-  "Pendula.Front.Value",
+-  "Pendula.Front.Ty",
+-  "Pendula.Proof.Formula",
+-  "Pendula.Proof.Flow",
+-  "Pendula.Proof.Exit",
+-  "Pendula.Proof.Sym",
+-  "Pendula.Proof.Evidence",
+-  "Pendula.Proof.Verdict",
+-  "Pendula.Diagnostics.Language",
+-  "Pendula.Command.Output",
+-  "_private.Pendula.Proof.Search.0.Pendula.Proof.Search.Result"]
+-
+-private def indexedType (name : Name) : Bool := indexedTypes.contains name.toString
++/-- Is `T.ctorIdx` the one that Lean writes for a type with many constructors? Through
++`implemented_by`, it runs an `unsafe` function that reads the tag of the value in memory:
++the number of its constructor. A pair written by hand can run anything. -/
++private def leanIndex (env : Environment) (type : Name) : Bool := Id.run do
++  let some (.inductInfo info) := env.find? type | return false
++  let some (.defnInfo index) := env.find? (type.str "ctorIdx") | return false
++  let some (.defnInfo code) := env.find? ((type.str "ctorIdx").str "_impl") | return false
++  let value := info.numParams + 1 + info.numIndices
++  let args := index.value.getLambdaBody.getAppArgs
++  return info.numCtors > 1 && index.type == code.type &&
++    code.value.getLambdaBody matches .app (.app (.const ``getObjTagNat _) _) (.bvar 0) &&
++    code.value.getNumHeadLambdas == value && index.value.getNumHeadLambdas == value &&
++    index.value.getLambdaBody.isAppOf (type.str "casesOn") &&
++    args.size == value + 1 + info.numCtors && args[value]? == some (.bvar 0) &&
++    (List.range info.numCtors).all fun i =>
++      args[value + 1 + i]?.any (·.getLambdaBody == .lit (.natVal i))
+ 
+@@ -139,3 +138,3 @@ private def reservedPart : Name → Bool
+ /-- Why a declaration is refused: whatever is not ordinary and not allowed by name. -/
+-private def refusal (name : Name) (info : ConstantInfo) : Option String :=
++private def refusal (env : Environment) (name : Name) (info : ConstantInfo) : Option String :=
+   -- `f._unsafe_rec` is the code that runs for `f`. Lean writes it, as `partial`, for a
+@@ -153,3 +152,3 @@ private def refusal (name : Name) (info : ConstantInfo) : Option String :=
+         match name with
+-        | .str (.str type "ctorIdx") "_impl" => if indexedType type then none else some "is unsafe"
++        | .str (.str type "ctorIdx") "_impl" => if leanIndex env type then none else some "is unsafe"
+         | _ => some "is unsafe"
+@@ -196,5 +195,5 @@ private def codeFailures (env : Environment) : Array String := Id.run do
+       if let some info := env.find? name then
+-        if let some reason := refusal name info then bad := bad.push s!"{module}: {name} {reason}"
++        if let some reason := refusal env name info then bad := bad.push s!"{module}: {name} {reason}"
+       if let some target := Compiler.getImplementedBy? env name then
+-        unless name matches .str _ "ctorIdx" && indexedType name.getPrefix &&
++        unless name matches .str _ "ctorIdx" && leanIndex env name.getPrefix &&
+             target == name.str "_impl" do
+@@ -297,3 +296,8 @@ run_cmd do
+     let path := System.SearchPath.toString (← searchPathRef.get)
+-    let mut failures : Array String := #[]
++    let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
++    let mut failures := codeFailures env ++ otherAxioms env
++    unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
++    -- Before the entry files are loaded: both at once need more memory than the gate has.
++    replayAll path modules
++    for file in entryFiles do replayAll path #[file]
+     -- One entry file at a time, K/2's command among them: each declares a `main`.
+@@ -304,3 +308,2 @@ run_cmd do
+         unless failures.contains failure do failures := failures.push failure
+-    let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
+     for name in officialTheorems do
+@@ -310,4 +313,2 @@ run_cmd do
+     unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
+-    replayAll path modules
+-    for file in entryFiles do replayAll path #[file]
+     secondKernel modules (publicNames env)
+diff --git a/TestGuardPrivate.lean b/TestGuardPrivate.lean
+index 2e0077d..efa8e39 100644
+--- a/TestGuardPrivate.lean
++++ b/TestGuardPrivate.lean
+@@ -91,2 +91,9 @@ unsafe def Pendula.T.ctorIdx._impl (_ : Nat) : Bool := true
+ @[implemented_by Pendula.T.ctorIdx._impl] def Pendula.T.ctorIdx (_ : Nat) : Bool := false
++"
++  refused "constructor index replaced" "implemented_by Pendula.U.ctorIdx" "
++set_option genCtorIdx false in
++inductive Pendula.U where
++  | a | b
++unsafe def Pendula.U.ctorIdx._impl (_ : Nat) : Bool := true
++@[implemented_by Pendula.U.ctorIdx._impl] def Pendula.U.ctorIdx (_ : Nat) : Bool := false
+ "
