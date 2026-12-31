@@ -99,23 +99,24 @@ private def opaques : List String := [
   "_private.Pendula.Render.0.Pendula.Diagnostics.variableNames",
   "_private.Pendula.Proof.Kernel.0.Pendula.Proof.Kernel.modelBase"]
 
-/-- Types with many constructors: Lean itself replaces their constructor index by a
-faster `unsafe` function (`ctorIdx._impl`, through `implemented_by`). -/
-private def indexedTypes : List String := [
-  "Pendula.Front.Op",
-  "Pendula.Front.Value",
-  "Pendula.Front.Ty",
-  "Pendula.Proof.Formula",
-  "Pendula.Proof.Flow",
-  "Pendula.Proof.Exit",
-  "Pendula.Proof.Sym",
-  "Pendula.Proof.Evidence",
-  "Pendula.Proof.Verdict",
-  "Pendula.Diagnostics.Language",
-  "Pendula.Command.Output",
-  "_private.Pendula.Proof.Search.0.Pendula.Proof.Search.Result"]
-
-private def indexedType (name : Name) : Bool := indexedTypes.contains name.toString
+/-- Is `T.ctorIdx` the one that Lean writes for a type with many constructors? Through
+`implemented_by`, it runs an `unsafe` function that reads the tag of the value in memory:
+the number of its constructor. A pair written by hand can run anything, so no name is
+trusted: the kernel's side must be the `casesOn` that gives 0, 1, 2... in order, and the
+side that runs exactly `getObjTagNat` on the value. -/
+private def leanIndex (env : Environment) (type : Name) : Bool := Id.run do
+  let some (.inductInfo info) := env.find? type | return false
+  let some (.defnInfo index) := env.find? (type.str "ctorIdx") | return false
+  let some (.defnInfo code) := env.find? ((type.str "ctorIdx").str "_impl") | return false
+  let value := info.numParams + 1 + info.numIndices
+  let args := index.value.getLambdaBody.getAppArgs
+  return info.numCtors > 1 && index.type == code.type &&
+    code.value.getLambdaBody matches .app (.app (.const ``getObjTagNat _) _) (.bvar 0) &&
+    code.value.getNumHeadLambdas == value && index.value.getNumHeadLambdas == value &&
+    index.value.getLambdaBody.isAppOf (type.str "casesOn") &&
+    args.size == value + 1 + info.numCtors && args[value]? == some (.bvar 0) &&
+    (List.range info.numCtors).all fun i =>
+      args[value + 1 + i]?.any (·.getLambdaBody == .lit (.natVal i))
 
 /-- A name part with a leading `_` that Lean writes into declarations. The others are
 for the compiler's own code (`_redArg`, `_boxed`, `_lam_0`, `_closed_0`...): a
@@ -134,7 +135,7 @@ private def reservedPart : Name → Bool
   | .anonymous => false
 
 /-- Why a declaration is refused: whatever is not ordinary and not allowed by name. -/
-private def refusal (name : Name) (info : ConstantInfo) : Option String :=
+private def refusal (env : Environment) (name : Name) (info : ConstantInfo) : Option String :=
   -- `f._unsafe_rec` is the code that runs for `f`. Lean writes it, as `partial`, for a
   -- recursive `f`. Written by hand, it replaces the code of any `f`.
   let helper := name matches .str _ "_unsafe_rec"
@@ -148,7 +149,7 @@ private def refusal (name : Name) (info : ConstantInfo) : Option String :=
     | _ =>
       if info.isUnsafe then
         match name with
-        | .str (.str type "ctorIdx") "_impl" => if indexedType type then none else some "is unsafe"
+        | .str (.str type "ctorIdx") "_impl" => if leanIndex env type then none else some "is unsafe"
         | _ => some "is unsafe"
       else if info.isPartial && !helper then some "is partial"
       else none
@@ -191,13 +192,15 @@ private def codeFailures (env : Environment) : Array String := Id.run do
         bad := bad.push s!"{module} uses {extension}"
     for name in data.constNames do
       if let some info := env.find? name then
-        if let some reason := refusal name info then bad := bad.push s!"{module}: {name} {reason}"
+        if let some reason := refusal env name info then bad := bad.push s!"{module}: {name} {reason}"
       if let some target := Compiler.getImplementedBy? env name then
-        unless name matches .str _ "ctorIdx" && indexedType name.getPrefix &&
+        unless name matches .str _ "ctorIdx" && leanIndex env name.getPrefix &&
             target == name.str "_impl" do
           bad := bad.push s!"implemented_by {name} {target}"
     for (name, _) in regularInitAttr.ext.getModuleEntries env i do
-      unless initializers.contains name.toString do bad := bad.push s!"initializer {name}"
+      -- `initialize` declares an `opaque`: on a definition, the kernel and what runs would differ.
+      unless initializers.contains name.toString && env.find? name matches some (.opaqueInfo _) do
+        bad := bad.push s!"initializer {name}"
     bad := bad ++ keyed module (Elab.macroAttribute.ext.ext.getModuleEntries env i)
     bad := bad ++ keyed module (Elab.Term.termElabAttribute.ext.ext.getModuleEntries env i)
     for entry in Parser.parserExtension.ext.getModuleEntries env i do
@@ -279,11 +282,45 @@ private def secondKernel (modules : Array Name) (names : Array String) : IO Unit
       throw <| IO.userError s!"nanoda: {(checked.stdout ++ checked.stderr).take 2000}"
     IO.println s!"Second kernel: {checked.stdout.trimAscii}"
 
+/- A loaded library takes more than a gigabyte and is not given back while the process
+runs. So the guard loads Pendula once, and reads each entry file in a run of its own,
+before that: two libraries in memory would be more than the gate's machine can spare. -/
+
+/-- What is refused in these modules, and their public names. -/
+private def inspect (env : Environment) : Array String × Array String :=
+  (codeFailures env ++ otherAxioms env, publicNames env)
+
+private def load (modules : Array Name) : IO Environment :=
+  importModules (modules.map ({ module := · })) {} (loadExts := false)
+
+/-- The run that reads one entry file: it writes what it refuses, and ends on a status of
+its own, so that a guard started with these variables by mistake does not pass. -/
+private def readEntry (file out : String) : IO Unit := do
+  let env ← load #[file.toName]
+  IO.FS.writeFile out (toJson (inspect env).1).compress
+  IO.Process.exit 3
+
+/-- What is refused in an entry file and in what it imports. It declares a `main`, so
+it cannot be loaded with another one. -/
+private def entryFailures (guard path : String) (dir : System.FilePath) (file : Name) :
+    IO (Array String) := do
+  let found := dir / s!"{file}.json"
+  let out ← IO.Process.output {
+    cmd := ((← findSysroot) / "bin" / "lean").toString, args := #[guard]
+    env := #[("LEAN_PATH", some path), ("PENDULA_GUARD_ENTRY", some file.toString),
+      ("PENDULA_GUARD_OUT", some found.toString)] }
+  unless out.exitCode == 3 do
+    throw <| IO.userError s!"{file} could not be read: {(out.stdout ++ out.stderr).take 2000}"
+  IO.ofExcept (Json.parse (← IO.FS.readFile found) >>= fromJson?)
+
 run_cmd do
   initSearchPath (← findSysroot)
+  if let some file ← IO.getEnv "PENDULA_GUARD_ENTRY" then
+    readEntry file ((← IO.getEnv "PENDULA_GUARD_OUT").getD "")
   let mut modules ← modulesOf "Pendula" `Pendula
   -- K/2's command arrives on `main` after this guard does.
   if ← System.FilePath.pathExists "VerifyPendula.lean" then modules := modules.push `VerifyPendula
+  let guard ← getFileName
   IO.FS.withTempDir fun dir => do
     let lean := ((← findSysroot) / "bin" / "lean").toString
     for file in entryFiles do
@@ -292,19 +329,20 @@ run_cmd do
       unless out.exitCode == 0 do throwError "{file}.lean does not build: {out.stdout}{out.stderr}"
     searchPathRef.modify (· ++ [dir])
     let path := System.SearchPath.toString (← searchPathRef.get)
-    let mut failures : Array String := #[]
-    -- One entry file at a time: each declares a `main`.
+    let mut ofEntries : Array String := #[]
     for file in entryFiles do
-      let env ← importModules (modules.push file |>.map ({ module := · })) {} (loadExts := false)
-      for failure in codeFailures env ++ otherAxioms env do
-        unless failures.contains failure do failures := failures.push failure
-    let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
+      ofEntries := ofEntries ++ (← entryFailures guard path dir file)
+    let env ← load modules
+    let (found, names) := inspect env
+    let mut failures := found
+    for failure in ofEntries do
+      unless failures.contains failure do failures := failures.push failure
     for name in officialTheorems do
       let axioms ← withEnv env (collectAxioms name)
       unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
         failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
     unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
-    replayAll path modules
-    for file in entryFiles do replayAll path #[file]
-    secondKernel modules (publicNames env)
+    -- One module a run: given several, `leanchecker` holds them all at once.
+    for module in modules ++ entryFiles.toArray do replayAll path #[module]
+    secondKernel modules names
     logInfo m!"Code guard: {modules.size} modules, nothing replaced."
