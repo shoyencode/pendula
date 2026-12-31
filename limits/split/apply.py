@@ -3,6 +3,7 @@
     python3 -I limits/split/apply.py COPY [--steps N] [--tree-nodes N] [--formula-size N] [--restart]
 
 --restart puts the kernel's step counter back to zero before each function.
+--quiet leaves the measure lines out, for the existing tests.
 The measures print on stderr: `SEARCH`, `SIZE` and `GOAL` lines."""
 import argparse, pathlib, shutil
 
@@ -12,6 +13,7 @@ p.add_argument("--steps", type=int, default=65536)
 p.add_argument("--tree-nodes", type=int, default=8192)
 p.add_argument("--formula-size", type=int, default=5_000_000)
 p.add_argument("--restart", action="store_true")
+p.add_argument("--quiet", action="store_true")
 a = p.parse_args()
 here = pathlib.Path(__file__).resolve().parent
 root = a.copy
@@ -224,3 +226,9 @@ sub(s, "      let (model, work) ← named ((describe ctx).run {})\n", """      l
         | throw (d.name.message "FORMULA_LIMIT" d.name.text)
       dbg_trace s!"SIZE {d.name.text} steps={maxSymbolicSteps - work.fuel} domain={x} violation={y} defined={z} unique={w}"
 """)
+
+if a.quiet:
+    for f in ("Search", "Semantics", "Comparison"):
+        path = proof / f"{f}.lean"
+        lines = path.read_bytes().decode().split("\n")
+        path.write_bytes("\n".join(l for l in lines if "dbg_trace s!" not in l and 'IO.eprintln s!"GOAL' not in l).encode())
