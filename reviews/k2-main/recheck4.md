@@ -1,0 +1,74 @@
+## Recheck of the two corrections and the syntax point
+
+**Verdict: nothing blocks. The seven groups are ready to go to `main` in order.** G6, G7 and G8 are closed. Three small points are left, in issue #90 (`proposal`).
+
+Heads read: `6892af7`, `bef790c`, `a6f94c6`, `d4adef6`, `d439a08`, `d97cf83`, `c3d2af8`. I changed none of them, opened no pull request and restarted no gate.
+
+### The attacks
+
+Each attack that ends on a false claim still makes the checker answer `PROVED` once built, so what follows is the guard's refusal, not a broken attack.
+
+| Attack | Group | Guard |
+|---|---|---|
+| Hand-written `ctorIdx` of `Exit`, false claim to `Verify.lean` | 1 | Refused |
+| Hand-written `ctorIdx` of `Command.Output`, false claim to `pendula-k2` | 7 | Refused |
+| `modelBase` as a definition with `@[init]`, `false` for the kernel and `true` when run, false claim to `Verify.lean` | 1 | Refused |
+| Listed syntax turned into `"example" …`, which empties `TestGuardStatements.lean` | 7 | Refused |
+| Private `sorry`, theorem without the kernel, self-referring `unsafe` equation, false claim to `Verify.lean` | 1 | Refused |
+| In `Main.lean`: `unsafe` equation, theorem without the kernel | 1 | Refused |
+| In `Verify.lean`: `sorry`, theorem without the kernel, `@[init]` on a definition, `_unsafe_rec` by hand | 1 | Refused |
+| In `VerifyPendula.lean`: `unsafe` equation, theorem without the kernel | 7 | Refused |
+
+### Does the lighter guard check less?
+
+No. An entry file is now read with what it imports, instead of with the whole library, and the library is read on its own afterwards: together they cover the same modules. `leanchecker` gets every module and both entry files, one a run. `nanoda` checks the same number of declarations as with the previous guard: 12,595 on group 1 and 17,370 on group 7. The new run for an entry file ends with status 3, so the two variables set by mistake cannot make the guard pass.
+
+### Memory
+
+Peak private memory of `TestGuardCode.lean`, 2 cores, limit of 7.3 GB, no swap:
+
+| Group | Previous heads | Now |
+|---|---|---|
+| 5 | over 7 GB | 2.7 GB |
+| 6 | over 7 GB | 3.4 GB |
+| 7 | 9.0 GB, killed | 3.6 GB |
+
+`npm run check` passes under the same limit on group 7 from a clean checkout in 337 s, and on group 1 in 146 s (already built).
+
+### The new tests
+
+| Protection removed | Case that then fails |
+|---|---|
+| Form of the constructor index | `constructor index replaced` |
+| The same, for `Search.Result` only | `constructor index of one of Pendula's types replaced` |
+| An initializer must be an `opaque` | `initializer on a definition` |
+| First word of a listed syntax | `listed syntax with another word` |
+
+The six earlier cases still fail without theirs. The guard of `1888517` lets the `Search.Result` case through, as the coder's report says. Removing the check of a syntax's *category* makes no case fail: see the issue.
+
+### The merges
+
+Only `TestGuardCode.lean` and `TestGuardPrivate.lean` changed. Each branch holds its previous head and the branch below it. `TestGuardPrivate.lean` is the same file on groups 1 to 6; group 7 adds the syntax case. The guard differs between groups only in the `partial def`s that exist there, and on group 7 in the syntax check and `VerifyPendula.lean`.
+
+### What the guard cannot promise
+
+**A green guard does not prove that no swapped code or false proof is hidden. It refuses the ways that we know.** Every round of review so far found one more, except this one. In particular it does not see:
+
+- **ordinary code**: a command that answers `PROVED` without calling the checker, or a changed body of a listed `partial def` or initializer;
+- **meaning**: a definition that the statements speak about, made weaker, unless `TestGuardStatements.lean` writes it out;
+- **code that runs during the build**: it can rewrite any file, the guard and the `.olean` files it reads included;
+- **changes to the checks**: the guard, its lists, `scripts/`, `lakefile.toml`, the Lean version;
+- **Lean itself**: its compiler, interpreter and runtime, and an error shared by its kernel and `nanoda`. `nanoda` sees neither private declarations nor names that hold a number: for those, Lean's kernel is alone.
+
+`docs/K2.md` names all of these except the first sentence and the limit of `nanoda`. Its list reads as if it were complete, which is the first point of the issue. Since changes merge here without a person reading them, the review of each change to `Pendula/Proof/` stays the real protection for the first two.
+
+### Not verified
+
+- The full `npm run check` on groups 2 to 6. I ran the build and `TestGuardCode.lean` there: they pass. The coder's report gives the full check on all seven.
+- The gate itself, Windows and WSL, and the run with part E's release test.
+- That no other way past the guard exists.
+
+The new scripts are `atk4.py` and an updated `prot.py`, in [`reviews/k2-main`](https://github.com/shoyencode/pendula/tree/claude/review-k2-main/reviews/k2-main) on my own branch.
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
