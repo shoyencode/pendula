@@ -51,7 +51,7 @@ theorem checkEach (paths : Formula.Branches) : ∀ ws, Formula.check paths ws = 
           refine ⟨ns, ?_⟩
           unfold Formula.check
           dsimp only
-          rw [if_pos hit]
+          rw [ite_eq_left hit]
           unfold Formula.check
           rfl
         | tail _ m => exact ih ws h rs m
