@@ -327,7 +327,8 @@ run_cmd do
       let out ← IO.Process.output {
         cmd := lean, args := #["-o", (dir / s!"{file}.olean").toString, s!"{file}.lean"] }
       unless out.exitCode == 0 do throwError "{file}.lean does not build: {out.stdout}{out.stderr}"
-    searchPathRef.modify (· ++ [dir])
+    -- First: Lake's own `Main.olean`, built from an older `Main.lean`, must not be read instead.
+    searchPathRef.modify (dir :: ·)
     let path := System.SearchPath.toString (← searchPathRef.get)
     let mut ofEntries : Array String := #[]
     for file in entryFiles do
