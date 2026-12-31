@@ -7,12 +7,15 @@ declaration added without the kernel, nor a syntax that empties a guard.
 
 This file imports only Lean: the modules of Pendula are loaded as data, so none of
 their syntax, attributes or initializers is active here. It reads the `.olean`
-files, so build first (`lake build Pendula VerifyPendula`).
+files, so build first (`lake build Pendula VerifyPendula`). The entry files of the
+checkers, `Main.lean` and `Verify.lean`, are compiled here and read in the same way.
 
-1. No module of Pendula declares an axiom, or runs other code than its definitions
-   say (`implemented_by`, `extern`, `csimp`, `export`, `init`), or adds syntax
-   beyond the list below. A module may only hold the extensions listed: a new kind
-   of attribute fails here until it is looked at.
+1. A declaration is an ordinary one, or one that a list below allows by name: no
+   `axiom`, `unsafe`, `partial` or `opaque`, and no `implemented_by`. No name is one
+   that Lean's compiler gives to its own code. A module may not run other code than
+   its definitions say (`extern`, `csimp`, `export`, `init`) or add syntax beyond the
+   list: it may only hold the extensions listed, and a new kind of attribute fails here
+   until it is looked at.
 2. The official checker's theorems use no axiom at all.
 3. No declaration, private ones included, rests on an axiom beyond the three standard
    ones: `sorry` is one. Lean's kernel then checks every module again (`leanchecker`),
@@ -75,6 +78,84 @@ private def syntaxKinds : List String := [
 private def initializers : List String :=
   ["_private.Pendula.Proof.Kernel.0.Pendula.Proof.Kernel.modelBase"]
 
+/-- Recursion with no proof that it ends (`partial def`), which the kernel reads as an
+unknown value of its type: no theorem can say what such a function returns. They read,
+compile, compare, run and print programs, and write the goals to prove, where the depth
+of the input is the only limit. The `modelBase` one is the initializer above. -/
+private def opaques : List String := [
+  "Pendula.Front.Tree.render",
+  "_private.Pendula.Parser.0.Pendula.Front.projected",
+  "_private.Pendula.Parser.0.Pendula.Front.atom",
+  "_private.Pendula.Parser.0.Pendula.Front.literal",
+  "_private.Pendula.Parser.0.Pendula.Front.expr",
+  "_private.Pendula.Compiler.0.Pendula.Front.lower",
+  "Pendula.Proof.instToExprSym.toExpr",
+  "_private.Pendula.Proof.Reader.0.Pendula.Proof.Reader.term",
+  "_private.Pendula.Proof.Semantics.0.Pendula.Proof.implementation",
+  "_private.Pendula.Proof.Semantics.0.Pendula.Proof.clauses",
+  "_private.Pendula.Proof.Semantics.0.Pendula.Proof.evaluate",
+  "_private.Pendula.Proof.Semantics.0.Pendula.Proof.arguments",
+  "Pendula.Diagnostics.valueJson",
+  "_private.Pendula.Render.0.Pendula.Diagnostics.variableNames",
+  "_private.Pendula.Proof.Kernel.0.Pendula.Proof.Kernel.modelBase",
+  "Pendula.Proof.Pilot.instToExprTy.toExpr",
+  "Pendula.Proof.Pilot.instToExprValue.toExpr",
+  "Pendula.Proof.Pilot.instToExprTree.toExpr"]
+
+/-- Types with many constructors: Lean itself replaces their constructor index by a
+faster `unsafe` function (`ctorIdx._impl`, through `implemented_by`). -/
+private def indexedTypes : List String := [
+  "Pendula.Front.Op",
+  "Pendula.Front.Value",
+  "Pendula.Front.Ty",
+  "Pendula.Proof.Formula",
+  "Pendula.Proof.Flow",
+  "Pendula.Proof.Exit",
+  "Pendula.Proof.Sym",
+  "Pendula.Proof.Evidence",
+  "Pendula.Proof.Verdict",
+  "Pendula.Diagnostics.Language",
+  "Pendula.Command.Output",
+  "_private.Pendula.Proof.Search.0.Pendula.Proof.Search.Result"]
+
+private def indexedType (name : Name) : Bool := indexedTypes.contains name.toString
+
+/-- A name part with a leading `_` that Lean writes into declarations. The others are
+for the compiler's own code (`_redArg`, `_boxed`, `_lam_0`, `_closed_0`...): a
+declaration of that name takes the place of that code, with no error. -/
+private def writtenByLean (part : String) : Bool :=
+  ["_@", "_arg_pusher", "_default", "_f", "_flat_ctor", "_hyg", "_hygCtx", "_impl",
+    "_mutual", "_private", "_sizeOf_inst", "_sunfold", "_unary", "_unsafe_rec"].contains part ||
+  part.startsWith "_aux_" ||
+  ["_proof_", "_simp_", "_sizeOf_", "_sparseCasesOn_"].any fun stem =>
+    part.startsWith stem &&
+      (((part.drop stem.length).toString.splitOn "_").all fun n => n.isNat || n == "eq")
+
+private def reservedPart : Name → Bool
+  | .str parent part => (part.startsWith "_" && !writtenByLean part) || reservedPart parent
+  | .num parent _ => reservedPart parent
+  | .anonymous => false
+
+/-- Why a declaration is refused: whatever is not ordinary and not allowed by name. -/
+private def refusal (name : Name) (info : ConstantInfo) : Option String :=
+  -- `f._unsafe_rec` is the code that runs for `f`. Lean writes it, as `partial`, for a
+  -- recursive `f`. Written by hand, it replaces the code of any `f`.
+  let helper := name matches .str _ "_unsafe_rec"
+  if reservedPart name then some "has a name that Lean keeps for its compiler"
+  else if helper && !info.isPartial then some "takes the place of compiled code"
+  else match info with
+    | .axiomInfo _ => some "is an axiom"
+    | .quotInfo _ => some "is a quotient primitive"
+    | .opaqueInfo value =>
+      if !value.isUnsafe && opaques.contains name.toString then none else some "is opaque or partial"
+    | _ =>
+      if info.isUnsafe then
+        match name with
+        | .str (.str type "ctorIdx") "_impl" => if indexedType type then none else some "is unsafe"
+        | _ => some "is unsafe"
+      else if info.isPartial && !helper then some "is partial"
+      else none
+
 private partial def modulesOf (dir : System.FilePath) (pre : Name) : IO (Array Name) := do
   let mut out := #[]
   for entry in ← dir.readDir do
@@ -83,12 +164,11 @@ private partial def modulesOf (dir : System.FilePath) (pre : Name) : IO (Array N
       out := out.push (pre.str (entry.path.fileStem.getD ""))
   return out
 
-private def ofPendula (name : Name) : Bool := (`Pendula).isPrefixOf name || name == `VerifyPendula
+/-- The files that start a checker, outside `Pendula/`. -/
+private def entryFiles : List Name := [`Main, `Verify]
 
-/-- Lean only generates `implemented_by` for the constructor index of an inductive type. -/
-private def generated (env : Environment) (name target : Name) : Bool :=
-  name.getString! == "ctorIdx" && target == name.str "_impl" &&
-    env.find? name.getPrefix matches some (.inductInfo _)
+private def ofPendula (name : Name) : Bool :=
+  (`Pendula).isPrefixOf name || name == `VerifyPendula || entryFiles.contains name
 
 private def keyed (module : Name) (entries : Array (ScopedEnvExtension.Entry
     KeyedDeclsAttribute.OLeanEntry)) : Array String :=
@@ -113,9 +193,12 @@ private def codeFailures (env : Environment) : Array String := Id.run do
           checkedExtensions.contains extension.toString do
         bad := bad.push s!"{module} uses {extension}"
     for name in data.constNames do
-      if env.find? name matches some (.axiomInfo _) then bad := bad.push s!"axiom {name}"
+      if let some info := env.find? name then
+        if let some reason := refusal name info then bad := bad.push s!"{module}: {name} {reason}"
       if let some target := Compiler.getImplementedBy? env name then
-        unless generated env name target do bad := bad.push s!"implemented_by {name} {target}"
+        unless name matches .str _ "ctorIdx" && indexedType name.getPrefix &&
+            target == name.str "_impl" do
+          bad := bad.push s!"implemented_by {name} {target}"
     for (name, _) in regularInitAttr.ext.getModuleEntries env i do
       unless initializers.contains name.toString do bad := bad.push s!"initializer {name}"
     bad := bad ++ keyed module (Elab.macroAttribute.ext.ext.getModuleEntries env i)
@@ -171,9 +254,10 @@ private def otherAxioms (env : Environment) : Array String := Id.run do
   return bad
 
 /-- Lean's kernel again, on every declaration of these modules, private ones included. -/
-private def replayAll (modules : Array Name) : IO Unit := do
+private def replayAll (path : String) (modules : Array Name) : IO Unit := do
   let out ← IO.Process.output {
-    cmd := ((← findSysroot) / "bin" / "leanchecker").toString, args := modules.map (·.toString) }
+    cmd := ((← findSysroot) / "bin" / "leanchecker").toString, args := modules.map (·.toString)
+    env := #[("LEAN_PATH", some path)] }
   unless out.exitCode == 0 do
     throw <| IO.userError s!"leanchecker: {(out.stdout ++ out.stderr).take 2000}"
 
@@ -203,13 +287,27 @@ run_cmd do
   let mut modules ← modulesOf "Pendula" `Pendula
   -- K/2's command arrives on `main` after this guard does.
   if ← System.FilePath.pathExists "VerifyPendula.lean" then modules := modules.push `VerifyPendula
-  let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
-  let mut failures := codeFailures env ++ otherAxioms env
-  for name in officialTheorems do
-    let axioms ← withEnv env (collectAxioms name)
-    unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
-      failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
-  unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
-  replayAll modules
-  secondKernel modules (publicNames env)
-  logInfo m!"Code guard: {modules.size} modules, nothing replaced."
+  IO.FS.withTempDir fun dir => do
+    let lean := ((← findSysroot) / "bin" / "lean").toString
+    for file in entryFiles do
+      let out ← IO.Process.output {
+        cmd := lean, args := #["-o", (dir / s!"{file}.olean").toString, s!"{file}.lean"] }
+      unless out.exitCode == 0 do throwError "{file}.lean does not build: {out.stdout}{out.stderr}"
+    searchPathRef.modify (· ++ [dir])
+    let path := System.SearchPath.toString (← searchPathRef.get)
+    let mut failures : Array String := #[]
+    -- One entry file at a time: each declares a `main`.
+    for file in entryFiles do
+      let env ← importModules (modules.push file |>.map ({ module := · })) {} (loadExts := false)
+      for failure in codeFailures env ++ otherAxioms env do
+        unless failures.contains failure do failures := failures.push failure
+    let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
+    for name in officialTheorems do
+      let axioms ← withEnv env (collectAxioms name)
+      unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
+        failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
+    unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
+    replayAll path modules
+    for file in entryFiles do replayAll path #[file]
+    secondKernel modules (publicNames env)
+    logInfo m!"Code guard: {modules.size} modules, nothing replaced."
