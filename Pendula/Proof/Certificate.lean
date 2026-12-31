@@ -48,8 +48,26 @@ def maxKernelDepth := 4096
 
 def Certificate.encode (c : Certificate) : String := (Lean.toJson c).compress
 
+-- Parsing 400,000 digits takes about a minute, and writing `1e100000` back, 8
+-- characters, takes seconds: `decode` refuses such numbers before parsing. The
+-- largest number that a certificate can use, 4294967295, has 10 digits.
+def maxNumberLength : Nat := 20
+
+/-- Whether some number of this JSON text, strings left out, is longer than the
+limit or has an exponent. -/
+def longNumber (text : String) : Bool :=
+  let step := fun (inString, escaped, length, found) (c : Char) =>
+    if inString then
+      (escaped || c != '"', !escaped && c == '\\', 0, found)
+    else if c.isDigit || (length > 0 && ['.', 'e', 'E', '+', '-'].contains c) then
+      let exponent := length > 0 && (c == 'e' || c == 'E')
+      (false, false, length + 1, found || length ≥ maxNumberLength || exponent)
+    else (c == '"', false, 0, found)
+  (text.foldl step (false, false, 0, false)).2.2.2
+
 def Certificate.decode (text : String) (expected : Option String := none) : Except String Certificate := do
   if text.utf8ByteSize > maxCertificateBytes then throw "CERT_SIZE"
+  if longNumber text then throw "CERT_NUMBER"
   let c : Certificate ← Lean.Json.parse text >>= Lean.fromJson?
   unless c.encode == text do throw "CERT_NONCANONICAL"
   unless [formatVersion, recordFormatVersion, tableFormatVersion].contains c.format &&
