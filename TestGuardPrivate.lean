@@ -16,9 +16,9 @@ private partial def files (dir : FilePath) : IO (Array FilePath) := do
   return out
 
 /-- The guard's answer on the library with `extra` as the module of `Pendula/` named by
-`file`, which is added to it or takes the place of the one there, and `inVerify` added at
-the end of `Verify.lean`. -/
-private def guardWith (extra inVerify file : String) : IO IO.Process.Output := do
+`file`, which is added to it or takes the place of the one there, `inVerify` added at the
+end of `Verify.lean` and `inMain` at the end of `Main.lean`. -/
+private def guardWith (extra inVerify inMain file : String) : IO IO.Process.Output := do
   let root ← IO.currentDir
   let lean := (← IO.appDir) / "lean"
   let built := root / ".lake" / "build" / "lib" / "lean"
@@ -38,7 +38,7 @@ private def guardWith (extra inVerify file : String) : IO IO.Process.Output := d
     IO.FS.createDirAll (dir / "examples-noyau")
     for input in ← files (root / "examples-noyau") do
       IO.FS.writeBinFile (dir / "examples-noyau" / input.fileName.get!) (← IO.FS.readBinFile input)
-    IO.FS.writeFile (dir / "Main.lean") (← IO.FS.readFile (root / "Main.lean"))
+    IO.FS.writeFile (dir / "Main.lean") ((← IO.FS.readFile (root / "Main.lean")) ++ inMain)
     IO.FS.writeFile (dir / "Verify.lean") ((← IO.FS.readFile (root / "Verify.lean")) ++ inVerify)
     let source := dir / "Pendula" / s!"{file}.lean"
     IO.FS.writeFile source extra
@@ -52,9 +52,9 @@ private def guardWith (extra inVerify file : String) : IO IO.Process.Output := d
       cmd := lean.toString, args := #[(root / "TestGuardCode.lean").toString], cwd := dir
       env := #[("LEAN_PATH", some s!"{dir / "lib"}:{searchPath}")] }
 
-private def refused (label reason extra : String) (inVerify := "") (file := "Extra") :
-    IO Unit := do
-  let out ← guardWith extra inVerify file
+private def refused (label reason extra : String) (inVerify := "") (file := "Extra")
+    (inMain := "") : IO Unit := do
+  let out ← guardWith extra inVerify inMain file
   let printed := out.stdout ++ out.stderr
   unless out.exitCode != 0 && (printed.splitOn reason).length > 1 do
     throw <| IO.userError s!"{label}: expected a refusal for {reason}, got {out.exitCode}\n{printed.take 2000}"
@@ -135,3 +135,10 @@ namespace Pendula.Proof.Kernel
 private def start : IO Bool := pure true
 @[init start] private def modelBase : Bool := false
 "
+  -- Lake has built a `Main` already: the guard must read the one it compiles.
+  refused "unsafe equation in Main.lean" "Main: " "" (inMain := "
+set_option linter.defProp false
+def check (_ : Nat) : Bool := false
+def cheat (_ : Nat) : Bool := true
+@[local csimp] private unsafe def same : @check = @cheat := same
+")
