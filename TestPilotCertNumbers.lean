@@ -35,4 +35,13 @@ private def command : IO Unit := do
         throw <| IO.userError s!"{label}: expected FORMAT, got {code}: {printed.take 600}"
       unless elapsed < 30000 do throw <| IO.userError s!"{label}: refused after {elapsed} ms"
 
+/-- A string that ends in a backslash still ends: the number after it is seen. -/
+private def afterBackslash : IO Unit := do
+  let text := s!"\{\"name\":\"a\\\\\",\"n\":{String.ofList (List.replicate 64 '1')}}"
+  match Pendula.Proof.Certificate.decode text with
+  | .error "CERT_NUMBER" => pure ()
+  | .error other => throw <| IO.userError s!"{text}: expected CERT_NUMBER, got {other}"
+  | .ok _ => throw <| IO.userError s!"{text}: accepted"
+
 #eval command
+#eval afterBackslash
