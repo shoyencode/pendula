@@ -79,6 +79,15 @@ def fromFront {α : Type} (r : Except Front.Issue α) : Control α :=
   | .ok value => pure value
   | .error issue => throw {issue, exitCode := 1}
 
+-- "file:line:column: SYMBOLIC_LIMIT: Module::name", as `obligations` writes it.
+private def tooLarge (detail : String) : Option Front.Issue := do
+  let [place, name] := detail.splitOn ": SYMBOLIC_LIMIT: " | none
+  let column :: line :: file := (place.splitOn ":").reverse | none
+  let short := (name.splitOn "::").getLast?.getD name
+  let path := String.intercalate ":" file.reverse
+  let at_ : Front.Token := ⟨path, ← line.toNat?, ← column.toNat?, short⟩
+  some { tag := "SYMBOLIC_LIMIT", location := some at_, detail := "SYMBOLIC_LIMIT", owner := some name }
+
 private def externalError (command : String) (e : IO.Error) : Failure :=
   let detail := e.toString
   let key := (detail.takeWhile (fun c => c.isUpper || c == '_')).toString
@@ -89,7 +98,7 @@ private def externalError (command : String) (e : IO.Error) : Failure :=
     "INPUT_LIMIT"]
   let tag := if known.contains key then key else "IO"
   let code := if ["prove","verify","diff","mutations"].contains command then 2 else 1
-  {issue := {tag, detail}, exitCode := code}
+  {issue := (tooLarge detail).getD {tag, detail}, exitCode := code}
 
 def withProofUnit {α : Type} (unit : Front.UnitK) (action : Control α) : Control α :=
   if unit.tables.isEmpty then action else ExceptT.mk do

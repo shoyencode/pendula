@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The checks of this project. The gate runs this same script (see conditions.json), so run it before pushing.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
-# Sourced, not run: it sets "home", the folder of the Lean release that the lines below use.
-source scripts/lean.sh
+# Sourced, not run: it sets "home", the folder of the Lean release that the lines below use. It also moves to
+# the repository root, so no "cd" comes before it: a second one would start from the wrong folder.
+source "$(dirname "$0")/lean.sh"
 export PATH="$home/bin:$PATH"
 SECONDS=0
 
@@ -18,6 +18,8 @@ lake env lean -DwarningAsError=true --run TestCompiler.lean
 lake env lean -DwarningAsError=true --run TestDiagnostics.lean
 lake env lean -DwarningAsError=true --run TestTableScaffold.lean
 lake env lean -DwarningAsError=true --run TestTransitions.lean
+lake env lean -DwarningAsError=true --run TestCertificateNumbers.lean
+lake env lean -DwarningAsError=true --run TestClearMessages.lean
 
 # Runs Lean and requires a line of its output, and that many theorems without any axiom.
 expect() {
