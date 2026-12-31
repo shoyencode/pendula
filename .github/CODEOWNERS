@@ -1,7 +1,5 @@
-# Locked files: a change to one of them waits for the owner. Work without touching them (see CLAUDE.md).
-# Everything else merges alone when the checks and the review are green.
-# The gate adds its own rules: docs/PRODUCT.md, CLAUDE.md, AGENTS.md and .claude/ in any folder, a mission refused
-# too many times, a change longer than "maxLines", and more.
+# While this project merges without approval, no file here waits for the owner: see CLAUDE.md for what the gate refuses.
+# The paths below only count if approvals come back.
 
 # Keys, agents' rules and tools. Hidden files at the root include .github/, .claude/, .agents/ and .mcp.json.
 /.* @shoyencode
