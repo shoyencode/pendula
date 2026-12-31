@@ -1,233 +1,233 @@
-# 3A — Interfaces internes du pilote natif Linux
+# 3A — Internal interfaces of the native Linux pilot
 
-Ce contrat décrit l'abaissement et son harnais V6,
-la [construction 3C](BUILD-PILOT-LINUX.md) et
-le [complément de sorties et de sites de 3D](NATIVE-LINUX-3D.md).
-La voie retenue pour la v0.1 est **K/2 → C restreint
-→ ELF64 Linux x86-64** (conventions SysV via la chaîne C). Les observations
-figées portent uniquement sur Ubuntu x86-64 sous WSL 2 ; WSL 2 n'est pas
-un prérequis du futur produit. Le pilote reste hors CLI et hors des
-[paquets locaux](DISTRIBUTION.md). Ce contrat interne ne publie ni ABI,
-ni format, ni runtime.
+This contract describes the lowering and its V6 harness,
+the [3C build](BUILD-PILOT-LINUX.md) and
+the [3D addendum on outputs and sites](NATIVE-LINUX-3D.md).
+The path retained for v0.1 is **K/2 → restricted C
+→ ELF64 Linux x86-64** (SysV conventions via the C toolchain). The frozen
+observations bear only on Ubuntu x86-64 under WSL 2; WSL 2 is not
+a prerequisite of the future product. The pilot remains outside the CLI and outside the
+[local packages](DISTRIBUTION.md). This internal contract publishes neither ABI,
+nor format, nor runtime.
 
-## Admission et fermeture
+## Admission and closure
 
-Dans [PilotMaximum.lean](tools/PilotMaximum.lean), `load` lit un seul
-`.pdl` UTF-8 et appelle `build` sur ce module. Le
-[frontal](Pendula/Compiler.lean) type toute l'unité, sans résolution de
-fichiers importés sur disque ; `build` évalue ses constantes. `lower`
-choisit ensuite une racine non constante par son nom qualifié. Entrée
-absente ou constante : `ENTRY`. Un enregistrement ou une table déclarés
-dans l'unité suffisent à faire refuser l'émission, même sans référence
-depuis la racine.
+In [PilotMaximum.lean](tools/PilotMaximum.lean), `load` reads a single
+UTF-8 `.pdl` and calls `build` on this module. The
+[front end](Pendula/Compiler.lean) types the whole unit, without resolving
+imported files on disk; `build` evaluates its constants. `lower`
+then chooses a non-constant root by its qualified name. Entry
+absent or constant: `ENTRY`. A record or a table declared
+in the unit is enough to have emission refused, even without a reference
+from the root.
 
-| Racine (`Entry`) | Signature exigée | Fermeture d'abaissement |
+| Root (`Entry`) | Required signature | Lowering closure |
 |---|---|---|
-| `Demo::maximum` (par défaut) | Deux `I32` → `I32`, exactement deux `ensures`, aucun `requires` | Racine seule. `upper` et `member` sont les noms du [témoin](examples/Demo.pdl), pas des noms imposés par le filtre. |
-| `Precise::successor` | Un `I32` → `Result<I32, motif unique>` | Racine seule. Le filtre exige un motif unique, pas son orthographe `Limit`, qui vient du [témoin](examples-precise/Precise.pdl). |
-| `Precise::incrementOrKeep` | Un `I32` → `I32` | Racine et, si utilisé, `Precise::successor`, non constant, déclaré avant elle et de la signature ci-dessus. L'appel n'est admis que dans le corps de la racine ; aucun appel dans l'appelé ni dans une clause. |
+| `Demo::maximum` (default) | Two `I32` → `I32`, exactly two `ensures`, no `requires` | Root alone. `upper` and `member` are the names of the [witness](examples/Demo.pdl), not names imposed by the filter. |
+| `Precise::successor` | One `I32` → `Result<I32, single reason>` | Root alone. The filter requires a single reason, not its spelling `Limit`, which comes from the [witness](examples-precise/Precise.pdl). |
+| `Precise::incrementOrKeep` | One `I32` → `I32` | Root and, if used, `Precise::successor`, non-constant, declared before it and of the signature above. The call is admitted only in the body of the root; no call in the callee or in a clause. |
 
-`emitExpr` accepte, pour les trois racines, les références locales (dont
-`result` en postcondition), les littéraux `I32` dans la plage et `Bool`,
-`if`, `>=` signé, `=`, `and` et `or` stricts. Le mode précis ajoute `<`
-signé, `+` vérifiée, `implies`, `ok`, `error`, `case` sur un résultat à
-motif unique et l'égalité de tels résultats (tag, puis charge seulement
-pour `ok`). Le `case` ne lie la charge que dans la branche `ok`. Il n'y a
-ni paramètre `Bool` à la frontière C, ni référence à une constante globale
-dans la fermeture, ni `as_int`, soustraction, liaison `bind` hors `case`, appel
-général, récursion ou `Result` imbriqué. Un terme que K/2 accepte peut
-donc être hors pilote.
+`emitExpr` accepts, for the three roots, local references (including
+`result` in a postcondition), `I32` literals within range and `Bool`,
+`if`, signed `>=`, `=`, strict `and` and `or`. The precise mode adds signed
+`<`, checked `+`, `implies`, `ok`, `error`, `case` on a result with a
+single reason and the equality of such results (tag, then payload only
+for `ok`). The `case` binds the payload only in the `ok` branch. There is
+neither a `Bool` parameter at the C boundary, nor a reference to a global constant
+in the closure, nor `as_int`, subtraction, `bind` binding outside `case`, general
+call, recursion or nested `Result`. A term that K/2 accepts may
+therefore be outside the pilot.
 
-Le parcours d'émission inspecte corps et clauses des fonctions de la
-fermeture, même les sous-arbres non exécutés. Une fonction non appelée
-n'est pas abaissée. `emitFile` n'écrit le C sur stdout qu'après succès
-complet ; sur refus traité, statut 1, stdout vide et diagnostic JSON
-sur stderr (`PILOT_UNSUPPORTED` pour le filtre, avec site et propriétaire,
-clause et détail si fournis). Le harnais n'entame alors ni compilation ni
-liaison. Voir `dead-branch`, `clause-rhs` et `dead-callee-clause` dans
-[le corpus](tools/test-pilot-maximum.py).
+The emission walk inspects the bodies and clauses of the functions of the
+closure, even the subtrees not executed. A function not called
+is not lowered. `emitFile` writes the C on stdout only after complete
+success; on a handled refusal, status 1, empty stdout and a JSON diagnostic
+on stderr (`PILOT_UNSUPPORTED` for the filter, with site and owner,
+clause and detail if supplied). The harness then starts neither compilation nor
+linking. See `dead-branch`, `clause-rhs` and `dead-callee-clause` in
+[the corpus](tools/test-pilot-maximum.py).
 
-## Frontière `Lowered` et convention d'appel C
+## `Lowered` boundary and C calling convention
 
-`lower : Entry → UnitK → Except Issue Lowered` remet `name`, `arity`,
-`resultReason` (motif du retour de la racine, ou absent) et `definitions`
-(texte C : `fail`, types du mode précis, éventuel `callee`, puis `run`).
-`assembleLinux` concatène `linuxPreamble`, ces définitions et `linuxDriver`
-dans **une seule unité C** ; il ne retype pas K/2 et ne lance pas la
-chaîne. Le préambule exige les macros `__linux__` et `__x86_64__` ;
-`runTool` teste Linux, tandis que le harnais exige spécifiquement Ubuntu
-x86-64/WSL 2. C'est `main` qui décode les arguments, alloue les sorties et
-sérialise l'observation.
+`lower : Entry → UnitK → Except Issue Lowered` returns `name`, `arity`,
+`resultReason` (reason of the root's return, or absent) and `definitions`
+(C text: `fail`, types of the precise mode, possible `callee`, then `run`).
+`assembleLinux` concatenates `linuxPreamble`, these definitions and `linuxDriver`
+into **a single C unit**; it does not retype K/2 and does not run the
+toolchain. The preamble requires the macros `__linux__` and `__x86_64__`;
+`runTool` tests Linux, while the harness specifically requires Ubuntu
+x86-64/WSL 2. It is `main` that decodes the arguments, allocates the outputs and
+serializes the observation.
 
-| Symbole C | Paramètres dans l'ordre effectif |
+| C symbol | Parameters in the actual order |
 |---|---|
 | `static int run` (`maximum`) | `int32_t arg0, int32_t arg1, int32_t *value, const char **issue, uint32_t *fuel` |
 | `static int run` (`successor`) | `int32_t arg0, struct result *value, const char **issue, uint32_t *fuel` |
 | `static int run` (`incrementOrKeep`) | `int32_t arg0, int32_t *value, const char **issue, uint32_t *fuel` |
-| `static int callee` (si émis) | Comme `run` pour `successor`, puis `const char *const *pre_issues` seulement si l'appelé a des préconditions. |
+| `static int callee` (if emitted) | Like `run` for `successor`, then `const char *const *pre_issues` only if the callee has preconditions. |
 
-Les scalaires passent par valeur ; les agrégats ne traversent pas
-l'appel par valeur. `struct result` contient un `enum result_tag` (`result_ok`
-ou `result_error_0`) et un `int32_t payload`. Le seul tag d'erreur
-représente le motif déclaré, pas une table de motifs ; sa charge n'est
-pas significative. Le C utilise `bool` pour les temporaires booléens.
-Aucune taille ou disposition binaire d'agrégat n'est promise à un
-consommateur externe.
+Scalars are passed by value; aggregates do not cross
+the call by value. `struct result` contains an `enum result_tag` (`result_ok`
+or `result_error_0`) and an `int32_t payload`. The single error tag
+represents the declared reason, not a table of reasons; its payload is
+not significant. The C uses `bool` for boolean temporaries.
+No size or binary layout of an aggregate is promised to an
+external consumer.
 
-Les pointeurs désignent des emplacements valides fournis par l'appelant :
-sortie du bon type, emplacement inscriptible pour le pointeur de
-diagnostic, compteur partagé inscriptible, tous vivants pendant l'appel.
-`run` reçoit ces adresses de `main` ; `callee` reçoit un temporaire de
-l'appelant et les mêmes pointeurs `issue` et `fuel`. Le tableau composé
-`pre_issues` est fourni à chaque site, dans l'ordre des préconditions ;
-seul l'appel en cours s'en sert. `fail` écrit dans `*issue` l'adresse
-d'un littéral C (durée statique) et retourne 1 ; l'échec de `callee`
-remonte tel quel en statut 1, avec le même diagnostic. Le statut 0 rend
-`*value` utilisable, seulement après les postconditions ; il ne rend
-pas `*issue` utilisable. Au statut 1, aucune valeur de retour n'est
-exploitable. `error(Limit)` est une valeur normale de statut 0.
+The pointers designate valid locations supplied by the caller:
+an output of the right type, a writable location for the diagnostic
+pointer, a writable shared counter, all alive during the call.
+`run` receives these addresses from `main`; `callee` receives a temporary of
+the caller and the same pointers `issue` and `fuel`. The compound array
+`pre_issues` is supplied at each site, in the order of the preconditions;
+only the call in progress uses it. `fail` writes into `*issue` the address
+of a C literal (static duration) and returns 1; the failure of `callee`
+propagates as such as status 1, with the same diagnostic. Status 0 makes
+`*value` usable, only after the postconditions; it does not make
+`*issue` usable. At status 1, no return value is
+usable. `error(Limit)` is a normal value of status 0.
 
-## Ordre et budget
+## Order and budget
 
-`emitFunction` suit `invoke` et `checkClauses` dans
-[Eval.lean](Pendula/Eval.lean) pour ce fragment : préconditions dans leur
-ordre relatif, corps, puis postconditions dans leur ordre relatif, y
-compris sur un résultat métier en erreur. Arrêt à la première faute.
-Les opérandes et l'argument de l'appel sont calculés avant usage ; un
-binaire visite la gauche puis la droite, sauf `implies` qui saute la
-droite si la gauche est fausse. `and` et `or` évaluent les deux côtés
-sauf faute antérieure. `if` et `case` ne calculent que la branche retenue.
-`+` calcule deux I32 en `int64_t`, vérifie les bornes, puis réduit à
-`int32_t`, même dans une clause.
+`emitFunction` follows `invoke` and `checkClauses` in
+[Eval.lean](Pendula/Eval.lean) for this fragment: preconditions in their
+relative order, body, then postconditions in their relative order, including
+on a business result in error. Stop at the first fault.
+The operands and the argument of the call are computed before use; a
+binary visits the left then the right, except `implies`, which skips the
+right if the left is false. `and` and `or` evaluate both sides
+unless an earlier fault occurs. `if` and `case` compute only the branch taken.
+`+` computes two I32 in `int64_t`, checks the bounds, then reduces to
+`int32_t`, even in a clause.
 
-`evaluate`/`visit` et `emitExpr` débitent une unité avant chaque nœud
-effectivement visité, références, littéraux et nœud d'appel compris.
-`UnitK.run` et `linuxDriver` partent d'un budget de 100 000 partagé entre
-racine, clauses et appels ; le décodage des arguments n'y est pas débité.
-`build` a son budget séparé de 100 000 par constante. Le nœud qui aurait
-besoin de la 100 001e visite donne `EVAL_LIMIT` à son propre site, pas
-un délai de processus ni un `OVERFLOW`. Les cas `budget-100000` et
-`budget-100001` distinguent le retour de `2147483647` et l'arrêt au site
-`budget-over.pdl:16:21` sans clause.
+`evaluate`/`visit` and `emitExpr` debit one unit before each node
+actually visited, references, literals and call node included.
+`UnitK.run` and `linuxDriver` start from a budget of 100,000 shared between
+root, clauses and calls; the decoding of the arguments is not debited from it.
+`build` has its separate budget of 100,000 per constant. The node that would
+need the 100,001st visit gives `EVAL_LIMIT` at its own site, not
+a process timeout or an `OVERFLOW`. The cases `budget-100000` and
+`budget-100001` distinguish the return of `2147483647` and the stop at the site
+`budget-over.pdl:16:21` without a clause.
 
-## Lanceur : arguments, statut et observation
+## Launcher: arguments, status and observation
 
-`read_i32` exige un `-` facultatif suivi d'au moins un chiffre ASCII
-(`0`–`9`), sans espace, `+`, séparateur ni préfixe ; `strtoimax` en base
-10 et le contrôle de plage excluent toute valeur hors I32. La mauvaise
-arité est traitée avant les valeurs d'argument. Ce décodage est plus
-strict que `readArg`/`String.toInt?` de K/2 (la contre-revue cite `1_0`).
-`oracle` utilise `UnitK.run`, **pas** `lower`, et écrit sur stdout aussi
-bien l'issue normale (statut 0) que le diagnostic traité (statut 1).
-L'accord ne porte que sur les cas et graphies comparés.
+`read_i32` requires an optional `-` followed by at least one ASCII digit
+(`0`–`9`), without space, `+`, separator or prefix; `strtoimax` in base
+10 and the range check exclude any value outside I32. A wrong
+arity is handled before the argument values. This decoding is stricter
+than `readArg`/`String.toInt?` of K/2 (the counter-review cites `1_0`).
+`oracle` uses `UnitK.run`, **not** `lower`, and writes on stdout both
+the normal outcome (status 0) and the handled diagnostic (status 1).
+The agreement bears only on the cases and spellings compared.
 
-`linuxDriver` émet un objet JSON UTF-8 suivi de LF sur stdout, sans
-champ de version ; stderr reste vide en fonctionnement normal. V6
-(`elf_record` et `elf_outcome` dans [le harnais](tools/test-pilot-maximum.py))
-vérifie la forme et le statut, mais pas la justesse de l'observation :
+`linuxDriver` emits a UTF-8 JSON object followed by LF on stdout, without
+a version field; stderr stays empty in normal operation. V6
+(`elf_record` and `elf_outcome` in [the harness](tools/test-pilot-maximum.py))
+checks the form and the status, but not the correctness of the observation:
 
-| Statut | Classe V6 | Champs exacts et sens |
+| Status | V6 class | Exact fields and meaning |
 |---|---|---|
-| 0 | `result` | `{"value":3}` pour les racines scalaires ; `{"kind":"ok","value":1}` pour `successor`, avec un entier signé I32, jamais un booléen ni un flottant. |
-| 0 | `business-error` | `{"kind":"error","reason":"Limit"}` sur le témoin `successor`, sans `value`. V6 valide une chaîne non vide, pas le motif déclaré ; `compare` impose l'attendu littéral. |
-| 1 | `k2-diagnostic` | `ARGUMENT` : `tag` seul. `ARITY` : `tag`, `owner` égal à la racine. `EVAL_LIMIT`, et `OVERFLOW` hors `maximum` : `tag` et site. `POSTCONDITION`, et `PRECONDITION` hors `maximum` : `tag`, site, `owner`, `clause`. V6 admet la racine comme propriétaire et aussi `Precise::successor` pour `incrementOrKeep`. Aucun de ces diagnostics ne porte de valeur. |
-| 2 | `incompatible-status` | Le lanceur ignore `SIGPIPE` dans son propre processus. S'il ne peut pas établir cette disposition, il tente d'écrire `pilot: SIGPIPE` sur stderr. Si `puts`, `printf` ou `fflush(stdout)` échoue (y compris sur un tube sans lecteur), il tente d'écrire `pilot: stdout`. Dans les deux cas, aucun octet émis ne vaut résultat K/2. |
+| 0 | `result` | `{"value":3}` for the scalar roots; `{"kind":"ok","value":1}` for `successor`, with a signed I32 integer, never a boolean or a float. |
+| 0 | `business-error` | `{"kind":"error","reason":"Limit"}` on the witness `successor`, without `value`. V6 validates a non-empty string, not the declared reason; `compare` imposes the literal expected value. |
+| 1 | `k2-diagnostic` | `ARGUMENT`: `tag` alone. `ARITY`: `tag`, `owner` equal to the root. `EVAL_LIMIT`, and `OVERFLOW` outside `maximum`: `tag` and site. `POSTCONDITION`, and `PRECONDITION` outside `maximum`: `tag`, site, `owner`, `clause`. V6 admits the root as owner and also `Precise::successor` for `incrementOrKeep`. None of these diagnostics carries a value. |
+| 2 | `incompatible-status` | The launcher ignores `SIGPIPE` in its own process. If it cannot establish this disposition, it attempts to write `pilot: SIGPIPE` on stderr. If `puts`, `printf` or `fflush(stdout)` fails (including on a pipe without a reader), it attempts to write `pilot: stdout`. In both cases, no byte emitted counts as a K/2 result. |
 
-`observation` utilise le site du `Token` K quand il existe : `file`
-(chemin transmis à `load`), `line`, `column` (à partir de 1). Le
-[lexeur](Pendula/Parser.lean) ramène CRLF à LF avant de compter par
-caractère. Une clause
-fausse donne son étiquette et le propriétaire ; le site est l'étiquette,
-sauf pour une précondition de l'appelé, où il est le site d'appel
+`observation` uses the site of the K `Token` when it exists: `file`
+(path passed to `load`), `line`, `column` (from 1). The
+[lexer](Pendula/Parser.lean) brings CRLF back to LF before counting by
+character. A false
+clause gives its label and the owner; the site is the label,
+except for a precondition of the callee, where it is the call site
 (`positive`, `pre-order.pdl:17:8`). `upper`, `member`, `next`, `atLimit`
-et `nonNegative` illustrent les positions d'étiquettes. `OVERFLOW` et
-`EVAL_LIMIT` conservent le site du nœud sans inventer propriétaire ou
-clause, même dans une clause. `ARITY` et `ARGUMENT` n'ont pas de site.
-Le champ `observedResult` de l'`Issue` K/2 de postcondition n'est pas
-sérialisé. Il n'y a ni carte source indépendante ni position
-déduite de l'ELF ; V6 vérifie seulement que le site est complet, avec
-fichier non vide et coordonnées entières positives.
+and `nonNegative` illustrate the positions of labels. `OVERFLOW` and
+`EVAL_LIMIT` keep the site of the node without inventing an owner or a
+clause, even in a clause. `ARITY` and `ARGUMENT` have no site.
+The `observedResult` field of the postcondition K/2 `Issue` is not
+serialized. There is neither an independent source map nor a position
+deduced from the ELF; V6 only checks that the site is complete, with a
+non-empty file and positive integer coordinates.
 
-## V6 : identité, collecte et comparaison
+## V6: identity, collection and comparison
 
-`build` sépare l'émission (`lake --no-cache env lean -DwarningAsError=true`),
-la compilation en objet (`gcc -std=c11 -O0 -g -Wall -Wextra -Werror -pedantic`)
-et la liaison GCC avec `ld.bfd`. `readelf` conserve les inspections et le
-harnais vérifie ELF64 x86-64, objet `REL`, exécutable `DYN` ou `EXEC` et
-interpréteur `/lib64/ld-linux-x86-64.so.2`. `pin_image` mémorise le
-chemin absolu et le SHA-256 local dans `images.jsonl` (`private-campaign`).
-`observe_elf` ouvre deux fichiers de collecte distincts, puis contrôle
-que l'image est un fichier ordinaire selon `lstat` et relit son
-empreinte. `image-unreadable` (notamment fichier absent ou lien
-symbolique) et `image-mismatch` interdisent le lancement. Ce contrôle
-du fichier n'est pas atomique avec `Popen`, n'authentifie pas une
-référence et n'atteste ni l'image chargée ni ses dépendances.
+`build` separates the emission (`lake --no-cache env lean -DwarningAsError=true`),
+the compilation into an object (`gcc -std=c11 -O0 -g -Wall -Wextra -Werror -pedantic`)
+and the GCC linking with `ld.bfd`. `readelf` keeps the inspections and the
+harness checks ELF64 x86-64, a `REL` object, a `DYN` or `EXEC` executable and
+the interpreter `/lib64/ld-linux-x86-64.so.2`. `pin_image` memorizes the
+absolute path and the local SHA-256 in `images.jsonl` (`private-campaign`).
+`observe_elf` opens two distinct collection files, then checks
+that the image is a regular file according to `lstat` and reads its
+hash again. `image-unreadable` (notably an absent file or a symbolic
+link) and `image-mismatch` forbid the launch. This check
+of the file is not atomic with `Popen`, does not authenticate a
+reference and attests neither the loaded image nor its dependencies.
 
-Le lancement est direct, sans shell, avec `LC_ALL=C`. Une erreur
-`Popen` donne `launch-failed` et l'`errno` disponible, sans conclure à une
-cause du chargeur. Le délai (120 s pour le vrai pilote) porte sur
-l'attente de l'enfant direct ; à expiration il est tué puis récolté
-(`timeout`, statut après arrêt journalisé séparément). Un retour négatif
-donne `signal`. Le harnais n'impose ni quota de sortie ni gestion de
-l'arbre des processus. Après une fin normale, il rejette d'abord tout
-statut hors 0/1, puis examine stdout, vérifie la forme et son accord
-avec le statut, et exige enfin stderr vide.
+The launch is direct, without a shell, with `LC_ALL=C`. A `Popen`
+error gives `launch-failed` and the available `errno`, without concluding to a
+loader cause. The timeout (120 s for the real pilot) bears on
+the waiting for the direct child; on expiry it is killed then reaped
+(`timeout`, status after the stop logged separately). A negative return
+gives `signal`. The harness imposes neither an output quota nor management of
+the process tree. After a normal end, it first rejects any
+status outside 0/1, then examines stdout, checks the form and its agreement
+with the status, and finally requires an empty stderr.
 
-`elf_record` distingue `missing-output`, `truncated-output` (pas de
-LF), `extra-output` (octets après le premier LF ou contenu non blanc
-après l'objet), `malformed-output` (UTF-8 ou JSON invalide, doublons,
-constantes JSON non standard) et `invalid-record` (objet ou forme
-attendue absents). Le LF doit être le seul et dernier ; le lecteur
-tolère espace, tabulation et CR autour de l'objet sur cette ligne,
-contrairement à la forme compacte émise. `unexpected-stderr`, un
-`incompatible-status` ou une erreur d'E/S de collecte
-(`collection-failed`) ne livrent pas d'observation. Le corpus 3D simule
-un échec de lecture des attributs de stderr après un retour 0, même si
-stdout contient un objet complet. Les flux sont conservés en octets, séparément du
-décodage, dans la mesure où la collecte le permet.
+`elf_record` distinguishes `missing-output`, `truncated-output` (no
+LF), `extra-output` (bytes after the first LF or non-blank content
+after the object), `malformed-output` (invalid UTF-8 or JSON, duplicates,
+non-standard JSON constants) and `invalid-record` (expected object or form
+absent). The LF must be the only one and the last; the reader
+tolerates space, tab and CR around the object on that line,
+unlike the compact form emitted. `unexpected-stderr`, an
+`incompatible-status` or a collection I/O error
+(`collection-failed`) deliver no observation. The 3D corpus simulates
+a failure to read the attributes of stderr after a return 0, even if
+stdout contains a complete object. The streams are kept as bytes, separately from
+decoding, as far as the collection allows it.
 
-`commands.jsonl` relie entrée, commande, dossier, provenance,
-empreintes attendue et observée, lancement, délai, statut (ou absence),
-classe, signal ou `errno` selon le cas, et noms des fichiers de flux
-relatifs au dossier de campagne. La présence
-d'octets sur stdout, même un objet plausible, ne vaut pas résultat.
-`compare` compare séparément le statut et l'objet de l'oracle puis
-ceux de l'ELF aux attendus littéraux du harnais, consignés dans
-`expectations.jsonl` mais non relus pour la comparaison ; il
-contrôle ainsi les faits du cas, pas le texte traduit. `refuse` compare
-le diagnostic d'émission à un attendu distinct. Le
-[corpus V6](tools/test-pilot-observation.py) contrôle la collecte et son
-journal avec un petit ELF de test, des données inertes et un refus
-`EACCES` simulé, indépendamment du différentiel K/2.
+`commands.jsonl` links input, command, folder, provenance,
+expected and observed hashes, launch, timeout, status (or absence),
+class, signal or `errno` as the case may be, and names of the stream files
+relative to the campaign folder. The presence
+of bytes on stdout, even a plausible object, does not count as a result.
+`compare` separately compares the status and the object of the oracle then
+those of the ELF with the literal expected values of the harness, recorded in
+`expectations.jsonl` but not read back for the comparison; it
+thus checks the facts of the case, not the translated text. `refuse` compares
+the emission diagnostic with a distinct expected value. The
+[V6 corpus](tools/test-pilot-observation.py) checks the collection and its
+log with a small test ELF, inert data and a simulated `EACCES`
+refusal, independently of the K/2 differential.
 
-## Matrice de passage à instruire, pas de décision 3C/3D
+## Transition matrix to be examined, not a 3C/3D decision
 
-La remise et la contre-revue du candidat du 24 décembre 2026
-rapportent dix sources C identiques à chemins logiques identiques, 31
-attendus (28 accords K/2–ELF, dont 15 valeurs, 1 erreur métier et 12
-diagnostics ; 3 refus d'émission), 29 essais V6 et sept régressions K/2
-distinctes. Hôte observé : Ubuntu x86-64 under WSL 2, with GCC, binutils,
-glibc and Python 3 ; chaîne préexistante Lean 4.37.1.
-Ce sont des résultats du dossier figé, pas des essais de cette
-remise documentaire. Les identifiants V1–V6 ci-dessous reprennent le
-volet Linux du cadrage historique, sans adopter ses propositions
-comme décisions.
+The handover and the counter-review of the candidate of 24 December 2026
+report ten identical C sources at identical logical paths, 31
+expected values (28 K/2–ELF agreements, of which 15 values, 1 business error and 12
+diagnostics; 3 emission refusals), 29 V6 trials and seven distinct K/2
+regressions. Host observed: Ubuntu x86-64 under WSL 2, with GCC, binutils,
+glibc and Python 3; pre-existing toolchain Lean 4.37.1.
+These are results of the frozen record, not trials of this
+documentary handover. The identifiers V1–V6 below take up the
+Linux part of the historical framing, without adopting its proposals
+as decisions.
 
-| Axe | Observé dans le socle | À soumettre aux lots 3C et 3D | Hors périmètre de ce lot |
+| Axis | Observed in the base | To submit to batches 3C and 3D | Out of scope of this batch |
 |---|---|---|---|
-| **V1 — Valeurs, chaîne et mise en paquet (3C)** | `v1-1` à `v1-7` : signes, égalité, bornes, valeur supérieure à 255 ; phases et inspections ELF séparées. | Identifier chaîne, provenance et dépendances par phase ; définir le contenu et la réception du paquet Linux séparément des paquets source actuels. Décider si et comment exercer pile, registres et arguments au-delà des registres, en comptant les pointeurs. | ABI publique, qualification de redistribution, reproductibilité ELF octet pour octet. |
-| **V2 — Appel et issues (3C/3D)** | `successor-*` et `keep-*` : `ok`, `error(Limit)`, reprise scalaire et appel acyclique. | Fixer les signatures privées retenues, les tags et la charge ; comparer la restitution par le processus aux attendus indépendants et à K/2. | Appels généraux, `Result` imbriqués, stock ou témoin 2E comme cas natifs. |
-| **V3 — Clauses, entrées et localisation (3D)** | `v3-upper`, `v3-member`, arité/plage, `caller-pre-first`, `callee-pre-site`, `callee-post-*` ; sites de tokens, pas de carte. | Relier aux positions d'origine en LF et CRLF ; décider chemin logique, identité d'une éventuelle carte et traitement d'un site absent ou périmé. Figer les graphies communes comparables. | Localisation inventée, débogueur complet ou obligation de DWARF complet. |
-| **V4 — Ordre et arithmétique (3C/3D)** | `callee-overflow` et témoins précis : addition vérifiée, garde à la borne, ordre des clauses ; règles des opérandes lues dans le code. | Choisir les cas obligatoires distinguant ordre, première faute et court-circuit, y compris dans les clauses, pour les opérations effectivement retenues. | Présenter la soustraction ou tout autre opérateur non admis comme déjà exercé. |
-| **V5 — Filtre, budget et rejeu Linux (3C/3D)** | Trois refus localisés, seuils 100 000/100 001, différentiel sur un seul environnement Ubuntu/WSL 2. | Figer le jeu positif/négatif et la méthode de rejeu sur candidature Linux identifiée ; conserver attendus, statuts, premiers écarts et voies non effectuées. Calibrer répétitions et plafonds d'environnement sans changer le budget K/2. | Qualification de tous les Linux, autre cible active, décision J3. |
-| **V6 — Runtime, transport et identité (3D)** | 4 observations admises, 20 rejets de sortie/format/statut, 1 signal, 1 délai et 3 non-lancements ; empreinte du fichier avant lancement. | Figer démarrage, protocole (dont éventuel versionnage), statuts et politique de canal fermé ; décider les cas et la collecte à exiger pour dépendance absente, interruption, écritures courtes ou en échec, et limites de ressources. | Attestation du chargeur, runtime complet, identification d'une cause OS par le texte de stderr. |
+| **V1 — Values, toolchain and packaging (3C)** | `v1-1` to `v1-7`: signs, equality, bounds, value greater than 255; phases and ELF inspections separated. | Identify toolchain, provenance and dependencies per phase; define the content and acceptance of the Linux package separately from the current source packages. Decide whether and how to exercise stack, registers and arguments beyond the registers, counting the pointers. | Public ABI, redistribution qualification, byte-for-byte ELF reproducibility. |
+| **V2 — Call and outcomes (3C/3D)** | `successor-*` and `keep-*`: `ok`, `error(Limit)`, scalar fallback and acyclic call. | Fix the private signatures retained, the tags and the payload; compare the value returned by the process with the independent expected values and with K/2. | General calls, nested `Result`, stock or 2E witness as native cases. |
+| **V3 — Clauses, inputs and location (3D)** | `v3-upper`, `v3-member`, arity/range, `caller-pre-first`, `callee-pre-site`, `callee-post-*`; token sites, no map. | Relate to the original positions in LF and CRLF; decide logical path, identity of a possible map and handling of an absent or stale site. Freeze the common comparable spellings. | Invented location, complete debugger or obligation of complete DWARF. |
+| **V4 — Order and arithmetic (3C/3D)** | `callee-overflow` and precise witnesses: checked addition, guard at the bound, order of clauses; rules of operands read in the code. | Choose the mandatory cases distinguishing order, first fault and short circuit, including in clauses, for the operations actually retained. | Presenting subtraction or any other operator not admitted as already exercised. |
+| **V5 — Filter, budget and Linux replay (3C/3D)** | Three located refusals, thresholds 100,000/100,001, differential on a single Ubuntu/WSL 2 environment. | Freeze the positive/negative set and the replay method on an identified Linux candidate; keep expected values, statuses, first differences and paths not carried out. Calibrate repetitions and environment ceilings without changing the K/2 budget. | Qualification of all Linux systems, other active target, J3 decision. |
+| **V6 — Runtime, transport and identity (3D)** | 4 observations admitted, 20 rejections of output/format/status, 1 signal, 1 timeout and 3 non-launches; hash of the file before launch. | Freeze startup, protocol (including possible versioning), statuses and closed-channel policy; decide the cases and the collection to require for absent dependency, interruption, short or failed writes, and resource limits. | Attestation of the loader, complete runtime, identification of an OS cause by the text of stderr. |
 
-Une concordance du corpus n'est ni une équivalence du fragment ni une
-preuve machine ; l'identité des dix C n'est pas la reproductibilité du
-binaire. Les [preuves K/2](PROOF.md) concernent leur modèle, non le C
-ou l'ELF, et restent distinctes du contrôle des références avec OpenSSH :
-une référence signée n'est pas une preuve. Le [sujet K/1](PROFILE.md)
-fixé à la main ne désigne pas cette unité typée K/2. Un refus du pilote
-n'est pas une réfutation ; un contrôle absent, interrompu ou périmé
-est indéterminé. Arrêt pour contre-revue documentaire, sans ouverture
-de 3C, 3D ou J3.
+An agreement of the corpus is neither an equivalence of the fragment nor a
+machine proof; the identity of the ten C files is not the reproducibility of the
+binary. The [K/2 proofs](PROOF.md) concern their model, not the C
+or the ELF, and remain distinct from the check of references with OpenSSH:
+a signed reference is not a proof. The [K/1 subject](PROFILE.md)
+fixed by hand does not designate this typed K/2 unit. A refusal of the pilot
+is not a refutation; a check that is absent, interrupted or stale
+is indeterminate. Stop for documentary counter-review, without opening
+3C, 3D or J3.
