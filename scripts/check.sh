@@ -28,6 +28,7 @@ lake env lean -DwarningAsError=true TestAxioms.lean
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
+lake env lean -DwarningAsError=true examples-noyau/LemmesNoyau.lean
 
 # Runs Lean and requires a line of its output, and that many theorems without any axiom.
 expect() {

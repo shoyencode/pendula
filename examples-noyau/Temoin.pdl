@@ -1,0 +1,55 @@
+module NoyauTemoin;
+import NoyauSomme;
+import NoyauBlocs;
+
+record Etat { total: Vec[I32], valid: Bool }
+record Cursor { state: Etat, coeffStart: I32, valueStart: I32 }
+
+fn avance(coeff: Vec[I32], bits: Vec[I32], previous: Etat) -> Etat {
+  if not previous.valid then previous
+  else case NoyauSomme::produit(coeff, bits) {
+    ok(bind product) => case NoyauSomme::sumDigits(previous.total, product) {
+      ok(bind sum) => Etat { total: sum, valid: true };
+      error(Invalid) => Etat { total: previous.total, valid: false };
+    };
+    error(Invalid) => Etat { total: previous.total, valid: false };
+  }
+}
+
+fn arret(acc: Cursor) -> Cursor {
+  Cursor { state: Etat { total: acc.state.total, valid: false },
+    coeffStart: acc.coeffStart, valueStart: acc.valueStart }
+}
+
+fn avanceBloc(coefficients: Vec[I32], values: Vec[I32], width: I32, acc: Cursor) -> Cursor {
+  if not acc.state.valid then acc
+  else case NoyauBlocs::fin(acc.coeffStart, width, vec_length[coefficients]) {
+    ok(bind coeffEnd) => case NoyauBlocs::fin(acc.valueStart, 32, vec_length[values]) {
+      ok(bind valueEnd) =>
+        bind coeff = iterate[width, vec[], j, ds, vec_push[ds, vec_get[coefficients, acc.coeffStart + j]]];
+        bind rawBits = iterate[32, vec[], j, ds, vec_push[ds, vec_get[values, acc.valueStart + j]]];
+        bind lastBit = iterate[32, 0, j, last, if vec_get[rawBits,j] != 0 then j + 1 else last];
+        bind bits = iterate[lastBit, vec[], j, ds, vec_push[ds, vec_get[rawBits,j]]];
+        Cursor { state: avance(coeff, bits, acc.state), coeffStart: coeffEnd, valueStart: valueEnd };
+      error(Invalid) => arret(acc);
+    };
+    error(Invalid) => arret(acc);
+  }
+}
+
+fn scalaire(bias: Vec[I32], coefficients: Vec[I32], values: Vec[I32], width: I32, count: I32)
+  -> Result<Vec[I32], Invalid>
+{
+  if count < 0 or count > 32 or width < 1 or width > 8192 or not NoyauSomme::digitsValides(bias)
+  then error(Invalid)
+  else
+    bind coeffSize = iterate[count, 0, i, acc, acc + width];
+    bind bitsSize = iterate[count, 0, i, acc, acc + 32];
+    if coeffSize != vec_length[coefficients] or bitsSize != vec_length[values]
+    then error(Invalid)
+    else
+      bind final = iterate[count, Cursor { state: Etat { total: bias, valid: true },
+                                            coeffStart: 0, valueStart: 0 }, i, acc,
+        avanceBloc(coefficients, values, width, acc)];
+      if final.state.valid then ok(final.state.total) else error(Invalid)
+}
