@@ -15,9 +15,10 @@ private partial def files (dir : FilePath) : IO (Array FilePath) := do
     if ← entry.path.isDir then out := out ++ (← files entry.path) else out := out.push entry.path
   return out
 
-/-- The guard's answer on the library with `Pendula.Extra` added to it, and `inVerify`
-added at the end of `Verify.lean`. -/
-private def guardWith (extra inVerify : String) : IO IO.Process.Output := do
+/-- The guard's answer on the library with `extra` as the module of `Pendula/` named by
+`file`, which is added to it or takes the place of the one there, and `inVerify` added at
+the end of `Verify.lean`. -/
+private def guardWith (extra inVerify file : String) : IO IO.Process.Output := do
   let root ← IO.currentDir
   let lean := (← IO.appDir) / "lean"
   let built := root / ".lake" / "build" / "lib" / "lean"
@@ -35,11 +36,11 @@ private def guardWith (extra inVerify : String) : IO IO.Process.Output := do
       IO.FS.writeBinFile copy (← IO.FS.readBinFile olean)
     IO.FS.writeFile (dir / "Main.lean") (← IO.FS.readFile (root / "Main.lean"))
     IO.FS.writeFile (dir / "Verify.lean") ((← IO.FS.readFile (root / "Verify.lean")) ++ inVerify)
-    let source := dir / "Pendula" / "Extra.lean"
+    let source := dir / "Pendula" / s!"{file}.lean"
     IO.FS.writeFile source extra
     let compiled ← IO.Process.output {
       cmd := lean.toString
-      args := #["-R", dir.toString, "-o", (dir / "lib" / "Pendula" / "Extra.olean").toString,
+      args := #["-R", dir.toString, "-o", (dir / "lib" / "Pendula" / s!"{file}.olean").toString,
         source.toString] }
     unless compiled.exitCode == 0 do
       throw <| IO.userError s!"the attack does not build: {compiled.stdout}{compiled.stderr}"
@@ -47,8 +48,9 @@ private def guardWith (extra inVerify : String) : IO IO.Process.Output := do
       cmd := lean.toString, args := #[(root / "TestGuardCode.lean").toString], cwd := dir
       env := #[("LEAN_PATH", some s!"{dir / "lib"}:{searchPath}")] }
 
-private def refused (label reason extra : String) (inVerify := "") : IO Unit := do
-  let out ← guardWith extra inVerify
+private def refused (label reason extra : String) (inVerify := "") (file := "Extra") :
+    IO Unit := do
+  let out ← guardWith extra inVerify file
   let printed := out.stdout ++ out.stderr
   unless out.exitCode != 0 && (printed.splitOn reason).length > 1 do
     throw <| IO.userError s!"{label}: expected a refusal for {reason}, got {out.exitCode}\n{printed.take 2000}"
@@ -96,3 +98,29 @@ def check (_ : Nat) : Bool := false
 def cheat (_ : Nat) : Bool := true
 @[local csimp] private unsafe def same : @check = @cheat := same
 ")
+  -- A new type whose index is replaced, and, under the name of types that Pendula has, a
+  -- module put in the place of one of its own.
+  refused "constructor index replaced" "implemented_by Pendula.U.ctorIdx" "
+set_option genCtorIdx false in
+inductive Pendula.U where
+  | a | b
+unsafe def Pendula.U.ctorIdx._impl (_ : Nat) : Bool := true
+@[implemented_by Pendula.U.ctorIdx._impl] def Pendula.U.ctorIdx (_ : Nat) : Bool := false
+"
+  let search ← IO.FS.readFile "Pendula/Proof/Search.lean"
+  let declared := "private inductive Result where"
+  unless (search.splitOn declared).length == 2 do throw <| IO.userError s!"no single {declared}"
+  refused "constructor index of one of Pendula's types replaced"
+    "Search.Result.ctorIdx" (file := "Proof/Search") <|
+    search.replace declared ("set_option genCtorIdx false in\n" ++ declared) ++ "
+namespace Pendula.Proof.Search
+private unsafe def Result.ctorIdx._impl (_ : Nat) : Bool := true
+@[implemented_by Result.ctorIdx._impl] private def Result.ctorIdx (_ : Nat) : Bool := false
+end Pendula.Proof.Search
+"
+  refused "initializer on a definition" "initializer _private.Pendula.Proof.Kernel"
+    (file := "Proof/Kernel") "
+namespace Pendula.Proof.Kernel
+private def start : IO Bool := pure true
+@[init start] private def modelBase : Bool := false
+"
