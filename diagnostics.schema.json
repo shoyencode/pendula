@@ -125,6 +125,7 @@
     "data13": {
       "oneOf": [
         {"$ref": "#/$defs/i32"},
+        {"type": "array", "items": {"$ref": "#/$defs/i32"}},
         {"type": "boolean"},
         {
           "type": "object", "required": ["kind", "type", "fields"],
@@ -203,6 +204,7 @@
     "data": {
       "oneOf": [
         {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+        {"type": "array", "items": {"$ref": "#/$defs/i32"}},
         {"type": "boolean"},
         {
           "type": "object", "required": ["kind", "type", "fields"],

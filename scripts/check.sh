@@ -25,12 +25,14 @@ lake env lean -DwarningAsError=true --run TestClearMessages.lean
 # trusted once it has checked what Pendula adds to their syntax.
 lake build --wfail +VerifyPendula
 lake env lean -DwarningAsError=true TestGuardCode.lean
+lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
 lake env lean -DwarningAsError=true TestGuardStatements.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
 lake env lean -DwarningAsError=true TestAxiomsPilot.lean
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
+lake env lean -DwarningAsError=true --run TestVectorJson.lean
 lake env lean -DwarningAsError=true examples-noyau/LemmesNoyau.lean
 lake env lean -DwarningAsError=true examples-noyau/TestNoyauBranches.lean
 lake env lean -DwarningAsError=true TestPilotCallLimit.lean
