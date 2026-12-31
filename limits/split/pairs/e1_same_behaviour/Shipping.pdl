@@ -1,0 +1,15 @@
+module Shipping;
+const Light: I32 = 1000;
+const Heavy: I32 = 5000;
+fn fee(grams: I32, express: Bool) -> Result<I32, BadWeight>
+  ensures fee: result = (if grams <= 0 then error(BadWeight)
+    else if grams <= Light then ok(if express then 900 else 400)
+    else if grams <= Heavy then ok(if express then 1300 else 800)
+    else ok(if express then 2000 else 1500));
+{
+  if grams <= 0 then error(BadWeight)
+  else
+    if grams <= Light then ok(if express then 900 else 400)
+    else if grams <= Heavy then ok(if express then 1300 else 800)
+    else ok(if express then 2000 else 1500)
+}
