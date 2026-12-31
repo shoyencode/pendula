@@ -1,0 +1,27 @@
+--- a/TestGuardCode.lean	2026-12-31 17:32:37.373797888 +0000
++++ b/TestGuardCode.lean	2026-12-31 17:32:37.375208288 +0000
+@@ -114,6 +114,11 @@
+         bad := bad.push s!"{module} uses {extension}"
+     for name in data.constNames do
+       if env.find? name matches some (.axiomInfo _) then bad := bad.push s!"axiom {name}"
++      -- `unsafe` code can prove anything without an axiom, and `leanchecker` lets it through:
++      -- as an equation, it can be a `local csimp` lemma, which leaves no trace here.
++      if let some info := env.find? name then
++        if (info.isUnsafe || info.isPartial) && info.type.consumeMData.isAppOf ``Eq then
++          bad := bad.push s!"unsafe equation {name}"
+       if let some target := Compiler.getImplementedBy? env name then
+         unless generated env name target do bad := bad.push s!"implemented_by {name} {target}"
+     for (name, _) in regularInitAttr.ext.getModuleEntries env i do
+--- a/TestGuardPrivate.lean	2026-12-31 17:32:37.376741379 +0000
++++ b/TestGuardPrivate.lean	2026-12-31 17:32:37.378045148 +0000
+@@ -63,3 +63,10 @@
+ set_option debug.skipKernelTC true in
+ private theorem wrong : (1 : Nat) = 2 := by decide +kernel
+ "
++  refused "unsafe equation behind local csimp" "unsafe equation" "
++set_option linter.defProp false
++def Pendula.check (_ : Nat) : Bool := false
++def Pendula.cheat (_ : Nat) : Bool := true
++@[local csimp] private unsafe def same : @Pendula.check = @Pendula.cheat := same
++def Pendula.run (n : Nat) : Bool := Pendula.check n
++"

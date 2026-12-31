@@ -10,3 +10,4 @@ Paths (`/home/user/w/N` for a built worktree of group N, `0` for `main`, `r` for
 - `atk1.py`, `atk7.py`: attacks on the guards, each in a copy of a built tree.
 - `guard-fix.patch`: the correction proposed for `TestGuardCode.lean`, tried on groups 1 and 7.
 - `mut.py`, `Num.lean`: changes to `longNumber` that the tests catch or miss, and costly certificates.
+- `atk_hide.py`: the recheck's ways to hide a false private theorem. Its false claim is the one that `atk7.py` writes. `guard-fix-2.patch`: the correction proposed after it, with its test.
