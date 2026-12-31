@@ -1,0 +1,12 @@
+# Programs of the review of `claude/k2-main-1-guard` to `-7-command`
+
+Report: the review comment on issue #54. Not part of the project's checks, not meant for `main`.
+Paths (`/home/user/w/N` for a built worktree of group N, `0` for `main`, `r` for `claude/k2-ready`;
+`/home/user/s` for this folder) are the review's own: adapt them. `lake` must be on the `PATH`.
+
+- `official.py TREE CORPUS OUT`: every command of the official tool on each program of a corpus (`Gen.lean N DIR` writes one); compare two `OUT` folders with `cmp`.
+- `cmp3.sh`, `cdiff.sh`: the moved files of group 3 as a diff, and the generated C of two trees.
+- `Dump.lean`, `dump.sh`, `dcmp.py`: every constant of two trees, with the hash of its type and body, and the axioms of the theorems.
+- `atk1.py`, `atk7.py`: attacks on the guards, each in a copy of a built tree.
+- `guard-fix.patch`: the correction proposed for `TestGuardCode.lean`, tried on groups 1 and 7.
+- `mut.py`, `Num.lean`: changes to `longNumber` that the tests catch or miss, and costly certificates.

@@ -1,0 +1,1 @@
+. /home/user/s/env.sh; for i in $*; do (cd /home/user/w/$i; lake env lean --run /home/user/s/Dump.lean $(find Pendula -name '*.lean' | sed 's/.lean//;s#/#.#g') > /home/user/s/dump$i.txt 2>&1) & done; wait

@@ -1,0 +1,35 @@
+diff --git a/TestGuardCode.lean b/TestGuardCode.lean
+index 1be3c4c..e79464a 100644
+--- a/TestGuardCode.lean
++++ b/TestGuardCode.lean
+@@ -111,6 +111,9 @@ private def codeFailures (env : Environment) : Array String := Id.run do
+         bad := bad.push s!"{module} uses {extension}"
+     for name in data.constNames do
+       if env.find? name matches some (.axiomInfo _) then bad := bad.push s!"axiom {name}"
++      -- Private theorems too: `nanoda` is only given the public names.
++      if let some info := env.find? name then
++        if info.getUsedConstantsAsSet.contains ``sorryAx then bad := bad.push s!"sorry in {name}"
+       if let some target := Compiler.getImplementedBy? env name then
+         unless generated env name target do bad := bad.push s!"implemented_by {name} {target}"
+     for (name, _) in regularInitAttr.ext.getModuleEntries env i do
+@@ -144,6 +147,13 @@ private def publicNames (env : Environment) : Array String := Id.run do
+         names := names.push name.toString
+   return names
+ 
++/-- Lean's kernel again, on every declaration, private ones included. -/
++private def replayAll (modules : Array Name) : IO Unit := do
++  let out ← IO.Process.output {
++    cmd := ((← findSysroot) / "bin" / "leanchecker").toString, args := modules.map (·.toString) }
++  unless out.exitCode == 0 do
++    throw <| IO.userError s!"leanchecker: {(out.stdout ++ out.stderr).take 2000}"
++
+ private def secondKernel (modules : Array Name) (names : Array String) : IO Unit := do
+   let bin := (← findSysroot) / "bin"
+   IO.FS.withTempDir fun dir => do
+@@ -177,5 +187,6 @@ run_cmd do
+     unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
+       failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
+   unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
++  replayAll modules
+   secondKernel modules (publicNames env)
+   logInfo m!"Code guard: {modules.size} modules, nothing replaced."
