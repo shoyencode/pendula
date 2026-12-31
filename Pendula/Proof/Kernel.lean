@@ -12,7 +12,26 @@ open Lean
 -- Share only the pristine model, never the declarations of a proof.
 private initialize modelBase : Std.Mutex (Option (SearchPath × Environment)) ← Std.Mutex.new none
 
+-- Lean's small allocations made by the checks of the current run; `environment` starts a run.
+private initialize runAllocations : IO.Ref Nat ← IO.mkRef 0
+
+-- The kernel counts `maxKernelSteps` per thread and never resets that count: a check
+-- on a thread of its own gets the whole limit, whatever was checked before. The run
+-- stays bounded: past `maxRunAllocations` it ends, at most one check later, and its
+-- KERNEL_STEPS drops every result of the run.
+private def isolated {α : Type} (check : Control α) : Control α := do
+  let task ← IO.asTask (prio := .dedicated) do
+    let before ← IO.getNumHeartbeats
+    let result ← check.run
+    return (result, (← IO.getNumHeartbeats) - before)
+  let (result, used) ← liftM (IO.ofExcept task.get : IO (Except Failure α × Nat))
+  let value ← ExceptT.mk (pure result)
+  let total ← runAllocations.modifyGet fun n => (n + used, n + used)
+  if total > maxRunAllocations then block "KERNEL_STEPS"
+  return value
+
 def environment : IO Environment := do
+  runAllocations.set 0
   unless Lean.versionString == "4.37.1" &&
       Lean.githash == "6be762c4573d467cf3159beda61a8e74cc269a36" do
     throw <| IO.userError "INDETERMINATE: TOOLCHAIN_MISMATCH"
@@ -73,12 +92,12 @@ private def establish (env : Environment) (name : Name) (width : Nat)
 
 -- For comparisons the caller reconstructs the relation between the two models.
 def compareEvidence (base : Environment) (width : Nat) (q : Formula) (e : Evidence) :
-    Control Unit := do
+    Control Unit := isolated do
   discard <| establish base `comparisonEvidence width q (toExpr q) e
 
 -- The four roots and their polarities come exclusively from the local model.
 -- A witness of a violation is useful evidence, but never a proof of correctness.
-def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := do
+def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := isolated do
   if o.tableProfile && o.slots > maxSlots then
     let .unknown := r.domain | block "INPUT_LIMIT" r.name
     let .unknown := r.violation | block "INPUT_LIMIT" r.name

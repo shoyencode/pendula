@@ -20,6 +20,7 @@ lake env lean -DwarningAsError=true --run TestTableScaffold.lean
 lake env lean -DwarningAsError=true --run TestTransitions.lean
 lake env lean -DwarningAsError=true --run TestCertificateNumbers.lean
 lake env lean -DwarningAsError=true --run TestClearMessages.lean
+lake env lean -DwarningAsError=true --run TestKernelBudget.lean
 
 # Runs Lean and requires a line of its output, and that many theorems without any axiom.
 expect() {
