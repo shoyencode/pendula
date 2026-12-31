@@ -8,6 +8,20 @@ source "$(dirname "$0")/lean.sh"
 export PATH="$home/bin:$PATH"
 SECONDS=0
 
+# The release recipe of DISTRIBUTION.md: package the sources listed in tools/files.txt, install the package into a
+# new directory and run "produce" there. It builds its own copy and uses no file that the tests below write, so
+# it runs beside them; "wait" below fails the check if it failed.
+release() {
+  local sha
+  rm -rf .lake/release
+  mkdir -p .lake/release
+  sha=$(bash tools/bundle.sh pack .lake/release/pendula.tar.gz)
+  PENDULA_LEAN_HOME=$home bash tools/bundle.sh install .lake/release/pendula.tar.gz "$sha" .lake/release/full
+  (cd .lake/release/full && lake --no-cache env lean -DwarningAsError=true --run TestRelease.lean produce out)
+}
+release >.lake/release.log 2>&1 &
+releasing=$!
+
 # The acceptance tests, each by name: a missing file fails the check.
 lake env lean -DwarningAsError=true --run TestProof.lean
 lake env lean -DwarningAsError=true --run TestTables.lean
@@ -20,6 +34,10 @@ lake env lean -DwarningAsError=true --run TestTableScaffold.lean
 lake env lean -DwarningAsError=true --run TestTransitions.lean
 lake env lean -DwarningAsError=true --run TestCertificateNumbers.lean
 lake env lean -DwarningAsError=true --run TestClearMessages.lean
+
+# Before the guards, which use both cores themselves.
+wait "$releasing" || { cat .lake/release.log; exit 1; }
+cat .lake/release.log
 
 # The guards, then K/2. TestGuardCode.lean goes first: the files that import Pendula can only be
 # trusted once it has checked what Pendula adds to their syntax.
@@ -85,13 +103,5 @@ verify() {
 }
 verify 0 PROVED examples-precise
 verify 1 REFUTED examples
-
-# The release recipe of DISTRIBUTION.md: package the sources listed in tools/files.txt, install the package into a
-# new directory and run "produce" there.
-rm -rf .lake/release
-mkdir -p .lake/release
-sha=$(bash tools/bundle.sh pack .lake/release/pendula.tar.gz)
-PENDULA_LEAN_HOME=$home bash tools/bundle.sh install .lake/release/pendula.tar.gz "$sha" .lake/release/full
-(cd .lake/release/full && lake --no-cache env lean -DwarningAsError=true --run TestRelease.lean produce out)
 
 echo "Tests, proofs and checker done in ${SECONDS}s"
