@@ -8,6 +8,7 @@ R Pendula/Compiler.lean
 R Pendula/Eval.lean
 R Pendula/Snapshot.lean
 R Pendula/Command.lean
+R Pendula/CommandCore.lean
 R Pendula/Diagnostics.lean
 R Pendula/Render.lean
 R Pendula/Proof/Logic.lean
@@ -18,6 +19,7 @@ R Pendula/Proof/Certificate.lean
 R Pendula/Proof/Report.lean
 R Pendula/Proof/Kernel.lean
 R Pendula/Proof/Replay.lean
+R Pendula/Proof/ReplayCore.lean
 R examples/Demo.pdl
 R examples/Policy.pdl
 R examples/Stock.pdl
@@ -41,6 +43,7 @@ F Main.lean
 F Pendula/Approval.lean
 F Pendula/Proof/Search.lean
 F Pendula/Proof/Comparison.lean
+F Pendula/Proof/ComparisonCore.lean
 F Replay.lean
 F certificates/maximum.pcert
 F TestReplay.lean
