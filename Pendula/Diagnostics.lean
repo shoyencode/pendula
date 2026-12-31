@@ -66,8 +66,12 @@ def message (o : Options) (tag : String) : Message :=
     tr "Ce calcul intermédiaire sort de la plage I32." "This intermediate computation exceeds the I32 range.",
     tr "Traitez la borne avant le calcul. Un résultat final dans la plage ne suffit pas."
        "Handle the boundary before computing. A final result in range is not sufficient."⟩
+  | "SYMBOLIC_LIMIT" => ⟨"P1201", "proof",
+    tr "Le contrôle n'a pas permis de conclure." "The check was inconclusive.",
+    tr "Simplifiez la fonction nommée ou son contrat : moins de branches, de clauses ou d'appels. Cette limite ne réfute pas le programme."
+       "Simplify the named function or its contract: fewer branches, clauses or calls. This limit does not refute the program."⟩
   | "OPEN" | "EVAL_LIMIT" | "KERNEL_STEPS" | "KERNEL_MEMORY" | "KERNEL_DEPTH"
-  | "KERNEL_INTERRUPTED" | "BRANCH_LIMIT" | "SYMBOLIC_LIMIT" | "INPUT_LIMIT"
+  | "KERNEL_INTERRUPTED" | "BRANCH_LIMIT" | "INPUT_LIMIT"
   | "TABLE_UNSUPPORTED" | "INDETERMINATE" => ⟨"P1201", "proof",
     tr "Le contrôle n'a pas permis de conclure." "The check was inconclusive.",
     tr "Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle."
