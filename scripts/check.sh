@@ -24,6 +24,7 @@ lake env lean -DwarningAsError=true --run TestClearMessages.lean
 # The guards, then K/2. TestGuardCode.lean goes first: the files that import Pendula can only be
 # trusted once it has checked what Pendula adds to their syntax.
 lake env lean -DwarningAsError=true TestGuardCode.lean
+lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
