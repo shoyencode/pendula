@@ -296,9 +296,10 @@ run_cmd do
     searchPathRef.modify (· ++ [dir])
     let path := System.SearchPath.toString (← searchPathRef.get)
     let mut failures : Array String := #[]
-    -- One entry file at a time: each declares a `main`.
-    for file in entryFiles do
-      let env ← importModules (modules.push file |>.map ({ module := · })) {} (loadExts := false)
+    -- One entry file at a time, K/2's command among them: each declares a `main`.
+    let library := modules.filter (· != `VerifyPendula)
+    for file in entryFiles ++ modules.toList.filter (· == `VerifyPendula) do
+      let env ← importModules (library.push file |>.map ({ module := · })) {} (loadExts := false)
       for failure in codeFailures env ++ otherAxioms env do
         unless failures.contains failure do failures := failures.push failure
     let env ← importModules (modules.map ({ module := · })) {} (loadExts := false)
