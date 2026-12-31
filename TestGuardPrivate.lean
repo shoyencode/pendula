@@ -109,6 +109,13 @@ def cheat (_ : Nat) : Bool := true
     (file := "PilotProgram") <|
     (program.replace declared "elab (name := «termCompiled_pilot%») \"compiled_other%\"").replace
       ":= compiled_pilot%" ":= compiled_other%"
+  refused "listed syntax in another category"
+    "adds the syntax Pendula.Proof.Pilot.«termCompiled_pilot%»" (file := "PilotProgram") <|
+    program.replace declared "elab (name := renamed) \"compiled_pilot%\"" ++ "
+namespace Pendula.Proof.Pilot
+syntax (name := «termCompiled_pilot%») \"compiled_pilot%\" : command
+end Pendula.Proof.Pilot
+"
   -- A new type whose index is replaced, and, under the name of types that Pendula has, a
   -- module put in the place of one of its own.
   refused "constructor index replaced" "implemented_by Pendula.U.ctorIdx" "
