@@ -2,7 +2,8 @@
 
     python3 -I limits/split/apply.py COPY [--steps N] [--tree-nodes N] [--formula-size N] [--restart]
 
---restart puts the kernel's step counter back to zero before each function.
+--restart checks each function on a new thread, so the kernel's step counter starts again.
+(IO.setNumHeartbeats 0 did not do that: the same three functions still ran out of steps.)
 --quiet leaves the measure lines out, for the existing tests.
 The measures print on stderr: `SEARCH`, `SIZE` and `GOAL` lines."""
 import argparse, pathlib, shutil
@@ -92,7 +93,8 @@ sub(r, "  unless cert.format == formatFor f && cert.snapshot == f.id do", """  l
   unless cert.format == (if split then base ++ splitSuffix else base) && cert.snapshot == f.id do""")
 if a.restart:
     sub(r, "    functions := functions.push (← confirm env f.unit o r)\n",
-        "    IO.setNumHeartbeats 0\n    functions := functions.push (← confirm env f.unit o r)\n")
+        "    let task ← IO.asTask (prio := .dedicated) (confirm env f.unit o r).run\n"
+        "    let result ← IO.ofExcept task.get\n    functions := functions.push result\n")
 
 m = "Pendula/Proof/Comparison.lean"
 sub(m, """  | .closed _, _, _ | _, .witness _, _ | _, _, .witness _ => .refuted
