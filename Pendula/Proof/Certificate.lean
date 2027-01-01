@@ -43,6 +43,7 @@ def maxBranches := 256
 def maxRows := 96
 def maxFormulaNodes := 8192
 def maxBoundPairs := 1024
+def maxTreeNodes := 8192 -- nodes of the case splits of one function, over all its goals
 def maxKernelSteps := 20000000 -- for each function checked
 def maxRunAllocations := 1000000000 -- for all the checks of a run together
 def maxKernelDepth := 4096

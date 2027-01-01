@@ -73,8 +73,11 @@ theorem inventory (f : Frozen) (tasks : List Obligation) (h : obligations f = .o
           cases bad
     · rename_i constant
       obtain ⟨⟨model, work⟩, _, ran⟩ := bind_ok ran
-      cases ran
-      exact ⟨_, rfl, by simp [constant]⟩
+      split at ran
+      · cases ran
+        exact ⟨_, rfl, by simp [constant]⟩
+      · obtain ⟨_, bad, _⟩ := bind_ok ran
+        cases bad
   split at h
   · obtain ⟨_, bad, _⟩ := bind_ok h
     cases bad

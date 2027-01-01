@@ -50,14 +50,15 @@ def fromFront {α : Type} (r : Except Front.Issue α) : Control α :=
   | .ok value => pure value
   | .error issue => throw {issue, exitCode := 1}
 
--- "file:line:column: SYMBOLIC_LIMIT: Module::name", as `obligations` writes it.
+-- "file:line:column: SYMBOLIC_LIMIT: Module::name" or BRANCH_LIMIT, as `obligations` writes it.
 private def tooLarge (detail : String) : Option Front.Issue := do
-  let [place, name] := detail.splitOn ": SYMBOLIC_LIMIT: " | none
+  let tag := if detail.contains ": BRANCH_LIMIT: " then "BRANCH_LIMIT" else "SYMBOLIC_LIMIT"
+  let [place, name] := detail.splitOn s!": {tag}: " | none
   let column :: line :: file := (place.splitOn ":").reverse | none
   let short := (name.splitOn "::").getLast?.getD name
   let path := String.intercalate ":" file.reverse
   let at_ : Front.Token := ⟨path, ← line.toNat?, ← column.toNat?, short⟩
-  some { tag := "SYMBOLIC_LIMIT", location := some at_, detail := "SYMBOLIC_LIMIT", owner := some name }
+  some { tag, location := some at_, detail := tag, owner := some name }
 
 private def externalError (command : String) (e : IO.Error) : Failure :=
   let detail := e.toString
