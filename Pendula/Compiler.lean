@@ -40,7 +40,7 @@ private def resolveType (src : Source) (records : List RecordDecl) (tables : Lis
     (allowTable : Bool) (t : Token)
     (ty : Ty) : Check Ty := do
   match ty with
-  | .i32 | .bool => return ty
+  | .i32 | .bool | .vector => return ty
   | .record name _ =>
     let full ← qualify src t name
     if let some table := tables.find? (·.name.text == full) then
@@ -181,6 +181,8 @@ private partial def lower (ctx : Context) (raw : Raw) : Check K := do
     let x ← lower ctx a
     let y ← lower ctx b
     requireType y x.ty
+    if (symbol == "=" || symbol == "!=") && x.ty.hasVector then
+      throw (t.issue "VECTOR_SCOPE" "égalité vectorielle non prise en charge")
     if ["and", "or", "implies"].contains symbol then requireType x .bool
     else if symbol != "=" && symbol != "!=" then numeric x
     let ty := if symbol == "+" || symbol == "-" then x.ty else Ty.bool
@@ -196,6 +198,31 @@ private partial def lower (ctx : Context) (raw : Raw) : Check K := do
     let v ← lower ctx value
     let b ← lower (← ctx.addLocal t v.ty) body
     return build b.ty [v,b]
+  | .iterate index state, [count, initial, step] =>
+    if ctx.contract || ctx.constant then
+      throw (t.issue "ITERATE_SCOPE" "iterate réservé au corps d'une fonction")
+    let n ← lower ctx count
+    requireType n .i32
+    let v ← lower ctx initial
+    let locals ← (← ctx.addLocal index .i32).addLocal state v.ty
+    let b ← lower locals step
+    requireType b v.ty
+    return build v.ty [n, v, b]
+  | .vectorLiteral, _ | .vectorLength, _ | .vectorGet, _ | .vectorPush, _ | .vectorSet, _ =>
+    if ctx.contract || ctx.constant then
+      throw (t.issue "VECTOR_SCOPE" "opération vectorielle réservée au corps d'une fonction")
+    let values ← args.mapM (lower ctx)
+    let types := values.map Tree.ty
+    if op == .vectorLiteral then
+      unless values.length ≤ maxVectorItems do throw (t.issue "VECTOR_LIMIT" op.render)
+      for value in values do requireType value .i32
+      return build .vector values
+    let expected := if op == .vectorLength then [.vector]
+      else if op == .vectorSet then [.vector, .i32, .i32] else [.vector, .i32]
+    unless types.length == expected.length do
+      throw (Issue.mismatch "ARITY" (toString expected.length) (toString types.length) (some t))
+    for value in values, ty in expected do requireType value ty
+    return build (if op == .vectorPush || op == .vectorSet then .vector else .i32) values
   | .success, [arg] =>
     let .outcome payload _ := ctx.output
       | throw (t.issue "RESULT_TYPE" "ok exige un retour Result")

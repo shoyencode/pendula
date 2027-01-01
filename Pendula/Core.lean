@@ -23,12 +23,33 @@ structure TableEntry where
 inductive Value where
   | num (n : Int)
   | truth (b : Bool)
+  | vector (items : Array Int)
   | record (name : String) (fields : List (String × Value))
   -- Only present entries, in strictly increasing signed key order.
   | table (name : String) (entries : List TableEntry)
   | success (v : Value)
   | failure (reason : String)
-  deriving BEq
+
+-- Written by hand: `deriving BEq` yields an opaque function on this nested type,
+-- about which nothing can be proved.
+mutual
+def Value.beq : Value → Value → Bool
+  | .num a, .num b => a == b
+  | .truth a, .truth b => a == b
+  | .vector a, .vector b => a == b
+  | .record a xs, .record b ys => a == b && Value.beqFields xs ys
+  | .table a xs, .table b ys => a == b && xs == ys
+  | .success a, .success b => Value.beq a b
+  | .failure a, .failure b => a == b
+  | _, _ => false
+
+def Value.beqFields : List (String × Value) → List (String × Value) → Bool
+  | [], [] => true
+  | (k, a) :: xs, (l, b) :: ys => k == l && Value.beq a b && Value.beqFields xs ys
+  | _, _ => false
+end
+
+instance : BEq Value := ⟨Value.beq⟩
 
 structure Issue where
   tag : String
@@ -60,6 +81,8 @@ instance : ToString Issue where
 
 def fitsI32 (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
+def maxVectorItems : Nat := 8192
+
 def TableEntry.valid (capacity : Nat) (entries : List TableEntry) : Bool :=
   entries.length <= capacity &&
     entries.all (fun e => fitsI32 e.key && fitsI32 e.quantite && fitsI32 e.titulaire) &&
@@ -77,17 +100,38 @@ end TableLayout
 def tableUnsupported : String := "TABLE_UNSUPPORTED"
 
 inductive Ty where
-  | i32 | bool | math
+  | i32 | bool | math | vector
   -- Only unresolved references have an empty layout.
   | record (name : String) (fields : List (String × Ty))
   | table (name : String) (capacity : Nat) (payload : String)
   | outcome (payload : Ty) (errors : List String)
-  deriving BEq, Inhabited
+  deriving Inhabited
+
+-- Written by hand, like the equality of `Value`: the derived one is opaque.
+mutual
+def Ty.beq : Ty → Ty → Bool
+  | .i32, .i32 => true
+  | .bool, .bool => true
+  | .math, .math => true
+  | .vector, .vector => true
+  | .record a xs, .record b ys => a == b && Ty.beqFields xs ys
+  | .table a m p, .table b n q => a == b && m == n && p == q
+  | .outcome a es, .outcome b fs => Ty.beq a b && es == fs
+  | _, _ => false
+
+def Ty.beqFields : List (String × Ty) → List (String × Ty) → Bool
+  | [], [] => true
+  | (k, a) :: xs, (l, b) :: ys => k == l && Ty.beq a b && Ty.beqFields xs ys
+  | _, _ => false
+end
+
+instance : BEq Ty := ⟨Ty.beq⟩
 
 def Ty.render : Ty → String
   | .i32 => "I32"
   | .bool => "Bool"
   | .math => "Int"
+  | .vector => "Vec[I32]"
   | .record name _ => name
   | .table name .. => name
   | .outcome ty errors => "Result<" ++ String.intercalate "," (ty.render :: errors) ++ ">"
@@ -114,6 +158,20 @@ decreasing_by
 def Ty.nodes (ty : Ty) := ty.measure 1
 def Ty.width (ty : Ty) := ty.measure 0
 
+def Ty.hasVector : Ty → Bool
+  | .vector => true
+  | .record _ fields => fields.any (·.2.hasVector)
+  | .outcome payload _ => payload.hasVector
+  | _ => false
+termination_by ty => sizeOf ty
+decreasing_by
+  · rename_i f h
+    have h' := List.sizeOf_lt_of_mem h
+    cases f
+    simp_all only [Prod.mk.sizeOf_spec, Ty.record.sizeOf_spec]
+    omega
+  · simp_wf; omega
+
 -- Evaluate in source order, then store in declaration order.
 def orderedFields {α : Type} (layout : List (String × Ty)) (labels : List Token)
     (values : List α) : Option (List (String × α)) := do
@@ -133,6 +191,8 @@ inductive Op where
   | binary (symbol : String)
   | negate | widen | branch
   | bind (name : String)
+  | iterate (index state : Token)
+  | vectorLiteral | vectorLength | vectorGet | vectorPush | vectorSet
   | success | failure (reason : String)
   | cases (binder : String) (errors : List String)
   deriving BEq, Inhabited
@@ -229,6 +289,12 @@ def Op.render : Op → String
   | .widen => "as_int"
   | .branch => "if"
   | .bind name => "bind " ++ name
+  | .iterate index state => "iterate " ++ index.text ++ " " ++ state.text
+  | .vectorLiteral => "vec"
+  | .vectorLength => "vec_length"
+  | .vectorGet => "vec_get"
+  | .vectorPush => "vec_push"
+  | .vectorSet => "vec_set"
   | .success => "ok"
   | .failure reason => "error " ++ reason
   | .cases binder errors => "case ok:" ++ binder ++ " " ++ String.intercalate " " errors

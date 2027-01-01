@@ -83,8 +83,6 @@ unknown value of its type: no theorem can say what such a function returns. They
 compile, compare, run and print programs, and write the goals to prove, where the depth
 of the input is the only limit. The `modelBase` one is the initializer above. -/
 private def opaques : List String := [
-  "Pendula.Front.instBEqTy.beq",
-  "Pendula.Front.instBEqValue.beq",
   "Pendula.Front.Tree.render",
   "_private.Pendula.Parser.0.Pendula.Front.projected",
   "_private.Pendula.Parser.0.Pendula.Front.atom",
@@ -92,10 +90,6 @@ private def opaques : List String := [
   "_private.Pendula.Parser.0.Pendula.Front.expr",
   "_private.Pendula.Compiler.0.Pendula.Front.lower",
   "Pendula.Proof.instToExprSym.toExpr",
-  "Pendula.Front.Value.render",
-  "_private.Pendula.Eval.0.Pendula.Front.evaluate",
-  "_private.Pendula.Eval.0.Pendula.Front.invoke",
-  "_private.Pendula.Eval.0.Pendula.Front.checkClauses",
   "_private.Pendula.Proof.Reader.0.Pendula.Proof.Reader.term",
   "_private.Pendula.Proof.Semantics.0.Pendula.Proof.implementation",
   "_private.Pendula.Proof.Semantics.0.Pendula.Proof.clauses",

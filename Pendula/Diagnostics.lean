@@ -208,12 +208,33 @@ def message (o : Options) (tag : String) : Message :=
     tr "Les conditions du raffinement ne sont pas établies." "Refinement prerequisites are not established.",
     tr "Vérifiez le domaine, la totalité et la définition des clauses des deux versions."
        "Check the domain, totality and definedness of both versions."⟩
+  | "VECTOR_INDEX" => ⟨"P1801", "execution",
+    tr "Cet indice est en dehors du vecteur." "This index is outside the vector.",
+    tr "Comparez l'indice à vec_length avant de lire ou de remplacer un élément."
+       "Check the index against vec_length before reading or replacing an item."⟩
+  | "ITERATE_COUNT" => ⟨"P1802", "execution",
+    tr "Le nombre d'itérations est négatif." "The iteration count is negative.",
+    tr "Traitez ce cas avant iterate." "Handle that case before iterate."⟩
+  | "VECTOR_LIMIT" => ⟨"P1803", "execution",
+    tr "Le vecteur dépasse la taille permise." "The vector is larger than allowed.",
+    tr s!"Gardez au plus {maxVectorItems} éléments dans un vecteur."
+       s!"Keep at most {maxVectorItems} items in a vector."⟩
+  | "VECTOR_SCOPE" | "ITERATE_SCOPE" => ⟨"P1804", "typing",
+    tr "Les vecteurs et iterate ne sont pas permis ici." "Vectors and iterate are not allowed here.",
+    tr "Employez-les dans le corps d'une fonction, et ne comparez pas des vecteurs avec = ou !=."
+       "Use them in a function body, and do not compare vectors with = or !=."⟩
+  | "READER_VECTOR_UNSUPPORTED" | "READER_ITERATE_UNSUPPORTED" => ⟨"P1805", "proof",
+    tr "La preuve ne prend pas encore en charge les vecteurs ni iterate. Cela ne réfute pas le programme."
+       "The official checker does not support vectors or iterate yet. This does not refute the program.",
+    tr "Retirez-les de la bibliothèque à prouver, ou contrôlez-la par des exécutions."
+       "Remove them from the library to be proved, or check it by running it."⟩
   | _ => ⟨"P1900", "infrastructure",
     tr "L'opération n'a pas pu aboutir." "The operation could not complete.",
     tr "Vérifiez les fichiers, les droits et la version des outils." "Check files, permissions and tool versions."⟩
 
 partial def valueJson : Value → Json
   | .num n => toJson n
+  | .vector items => toJson items
   | .truth b => toJson b
   | .record name fields => Json.mkObj [("kind", .str "record"), ("type", .str name),
       ("fields", Json.mkObj (fields.map fun (k,v) => (k, valueJson v)))]
@@ -256,6 +277,13 @@ private def detail (o : Options) (e : Issue) : String :=
     | "LEX_COMMENT" => "Check block comment delimiters. Nesting is not supported."
     | "NO_SOURCE" => "Provide at least one source file."
     | "EVAL_LIMIT" => "Evaluation budget exhausted."
+    | "VECTOR_INDEX" => "The index is negative or past the last item."
+    | "ITERATE_COUNT" => "The number of iterations is negative."
+    | "VECTOR_LIMIT" => s!"Too many items: {e.detail}"
+    | "VECTOR_SCOPE" => "This vector operation is not supported here."
+    | "ITERATE_SCOPE" => "iterate is allowed only in a function body."
+    | "READER_VECTOR_UNSUPPORTED" => "Vectors are not supported by the proof yet."
+    | "READER_ITERATE_UNSUPPORTED" => "iterate is not supported by the proof yet."
     | _ => e.detail
 
 private def lineAt (sources : List Snapshot.Input) (t : Token) : Option (List String × String) := do
