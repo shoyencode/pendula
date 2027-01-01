@@ -5,7 +5,8 @@ import Pendula.PilotCommand
 import Pendula.PilotSoundness
 
 -- Issue #66: both checkers accept a certificate that splits cases, and refuse a false or altered
--- one. Nothing produces splits yet, so the test builds them itself.
+-- one; the test builds these itself. Issue #67: the search produces them, for a goal over the
+-- limits of `closed` only.
 open System Lean Elab Term Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Pilot
 
 local elab "comparison_private% " n:ident : term => do
@@ -122,8 +123,7 @@ private def testProgram (tmp : FilePath) : IO Unit := do
   let good ← capture tmp "good" (program "x")
   let o ← only good
   -- Without a split this program stays open.
-  let (_, reasons) := Search.recordWithReasons o
-  check (reasons.contains ("execution", "BRANCH_LIMIT")) "the program closes without a split"
+  check (!o.model.violation.bounded) "the program closes without a split"
   let record ← proofs o
   let honest ← certificate good [record]
   check (honest.format == formatVersion ++ ":splits") "format of a certificate with a split"
@@ -280,9 +280,70 @@ private def testRefutations (tmp : FilePath) : IO Unit := do
     f.diagnostics.any (fun d => d.issue.tag == "CONTRADICTORY_POST" || d.issue.tag == "NO_RESULT"))
     "a split alternative is not reported as impossible"
 
+/-! ### The search (issue 67) -/
+
+private def many (n : Nat) : String :=
+  " ".intercalate ((List.range n).map fun i => s!"requires r{i}: x<{2*i} or x>{2*i};")
+
+private def excluded (n : Nat) (name body : String) : String :=
+  s!"fn {name}(x:I32) -> I32 {many n} ensures same: result=x; \{{body}}"
+
+private def testSearch (tmp : FilePath) : IO Unit := do
+  -- Proved, and refuted with a counterexample, over the limits of `closed`.
+  let good ← capture tmp "found" (program "x")
+  let c ← Search.generate good
+  check (c.records.any Record.hasSplit && c.format == formatVersion ++ ":splits")
+    "the search does not split a goal over the limits"
+  both "the search's splits" good c "PROVED" "PROVED"
+  let bad ← capture tmp "wrong" (program "99")
+  let c ← Search.generate bad
+  check (c.records.any fun r => r.violation matches .witness _)
+    "no counterexample over the limits"
+  both "a counterexample over the limits" bad c "REFUTED" "REFUTED"
+  -- A domain that is empty, over the limits.
+  let empty ← capture tmp "none"
+    s!"module M; fn f(x:I32) -> I32 requires r: {conditions} and x<0 and x>0; ensures same: result=x; \{x}"
+  check (!(← only empty).model.domain.bounded) "the empty domain is within the limits"
+  let c ← Search.generate empty
+  check (c.records.any fun r => r.domain matches .split ..) "no split of an empty domain"
+  both "an empty domain over the limits" empty c "REFUTED" "REFUTED"
+  -- A goal within the limits is closed as before.
+  let small ← capture tmp "small" "module M; fn f(x:I32) -> I32 ensures same: result=x; {x}"
+  let c ← Search.generate small
+  check (!c.records.any Record.hasSplit && c.format == formatVersion) "a split within the limits"
+
+-- A split too heavy for the official checker is not produced: the function keeps an open
+-- goal, and the run goes on to report the other function.
+private def testHeavy (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "heavy" s!"module M; {excluded 35 "big" "x"} {excluded 1 "bad" "99"}"
+  let [big, _] ← IO.ofExcept (obligations f) | throw <| IO.userError "two functions expected"
+  let (record, reasons) := Search.recordWithReasons big
+  check (record.violation.isSplit && reasons == [("unique", "BRANCH_LIMIT")])
+    "the splits of a function are not bounded together"
+  let .ok report ← (replay f (← Search.generate f)).run
+    | throw <| IO.userError "a heavy function ends the run"
+  check (report.functions.map (·.verdict.label) == ["INDETERMINATE", "REFUTED"])
+    "a heavy function hides the other one"
+
+-- The comparisons of one function share that bound too. The checks accept everything here:
+-- only what the search leaves open is looked at.
+private def testShared (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "shared" s!"module M; {excluded 25 "f" "x"}"
+  let o ← only f
+  let checks : IO Comparison.Checks := pure (fun _ _ => pure true, fun _ _ _ => pure ())
+  let .ok report ← (Comparison.analyzeWith checks f f true).run
+    | throw <| IO.userError "comparison"
+  let open_ := report.functions.flatMap fun g => g.goals.filter (·.status == "INDETERMINATE")
+  check (!open_.isEmpty && open_.all fun g => (Search.search o.slots g.formula).2.isNone)
+    "the comparisons of a function do not share a bound"
+  check (report.findings.all (·.reason == some "BRANCH_LIMIT")) "reason of a shared bound"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testShape
   testProgram tmp
   testRefutations tmp
   testWork tmp
+  testSearch tmp
+  testHeavy tmp
+  testShared tmp
   IO.println "split certificates: OK"
