@@ -131,7 +131,7 @@ theorem runCircuit_true {code : List Int} {testAtom : Nat → Work Bool} {ans : 
         (first := (0, -1)) (s := (pc, head, -1)) (.inr (.inl ⟨rfl, reached⟩)) count
       generalize steps code.toArray count (pc, head, -1) = after at shape valid follows
       obtain ⟨p', v', a'⟩ := after
-      simp only [etat, Value.record.injEq, List.cons.injEq, Prod.mk.injEq, Value.num.injEq,
+      simp only [stateValue, Value.record.injEq, List.cons.injEq, Prod.mk.injEq, Value.num.injEq,
         true_and, and_true] at shape
       obtain ⟨rfl, rfl, rfl⟩ := shape
       split at ran
