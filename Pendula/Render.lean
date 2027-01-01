@@ -38,7 +38,20 @@ private def math (f : Formula) : StateM Terms String := do
   | .both a b => intern s!"{← math a} and {← math b}"
   | .either a b => intern s!"{← math a} or {← math b}"
 
+-- `overBudget`, which stands for a formula that was not built.
+private def marker : Nat → Formula → Bool
+  | 0, .lit true => true
+  | n+1, .both f (.either (.lit true) (.lit true)) => marker n f
+  | _, _ => false
+
+private def notBuilt : Formula → Bool
+  | .lit _ | .test _ => false
+  | .neg a => notBuilt a
+  | .either a b => notBuilt a || notBuilt b
+  | .both a b => marker 9 (.both a b) || notBuilt a || notBuilt b
+
 private def statement (d : Decl Ty) (g : Goal) : String :=
+  if notBuilt g.formula then "not built: over the size budget of one formula" else
   let vars := s!"v0..v{d.totalSlots - 1} : Nat"
   let (root, terms) := (math g.formula).run {}
   let conclusion := if g.existential then s!"exists {vars}, {root}" else s!"forall {vars}, not {root}"
