@@ -1,0 +1,191 @@
+import Pendula.Command
+import Pendula.Proof.Search
+import Pendula.Proof.Replay
+import Pendula.Proof.Comparison
+import Pendula.Proof.Split
+
+-- Issue #64: an oversized formula is refused before it is built, and case splits have a
+-- budget of nodes. The counts are compared with the formulas built for real.
+open System Lean Elab Term Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Comparison
+
+local elab "comparison_private% " n:ident : term => do
+  mkConstWithLevelParams
+    (mkPrivateNameCore `Pendula.Proof.ComparisonCore (`Pendula.Proof.Comparison ++ n.getId))
+
+/-! ### Every obligation that the reader hands out is within the budget -/
+
+private theorem bindOk {α β : Type} {a : Except String α} {f : α → Except String β} {v : β}
+    (h : (a >>= f) = .ok v) : ∃ x, a = .ok x ∧ f x = .ok v := by
+  cases a with
+  | error e => cases h
+  | ok x => exact ⟨x, rfl, h⟩
+
+private theorem forInKeeps {α σ : Type} {body : α → σ → Except String (ForInStep σ)}
+    (P : σ → Prop) {l : List α} {s out : σ} (h : forIn l s body = .ok out) (start : P s)
+    (turn : ∀ x s step, body x s = .ok step → P s → ∃ s', step = .yield s' ∧ P s') : P out := by
+  induction l generalizing s with
+  | nil => cases h; exact start
+  | cons x rest ih =>
+    rw [List.forIn_cons] at h
+    obtain ⟨step, ran, h⟩ := bindOk h
+    obtain ⟨s', rfl, kept⟩ := turn _ _ _ ran start
+    exact ih h kept
+
+theorem budgeted (f : Frozen) (tasks : List Obligation) (h : obligations f = .ok tasks) :
+    ∀ o ∈ tasks, o.model.fits = true := by
+  unfold obligations at h
+  obtain ⟨_, _, h⟩ := bindOk h
+  dsimp only at h
+  obtain ⟨last, loop, h⟩ := bindOk h
+  have all : ∀ o ∈ last.2.toList, o.model.fits = true := by
+    refine forInKeeps (fun s : List (String × Sym) × Array Obligation =>
+      ∀ o ∈ s.2.toList, o.model.fits = true) loop (by simp) ?_
+    intro d s step ran known
+    split at ran
+    · obtain ⟨⟨trace, work⟩, _, ran⟩ := bindOk ran
+      dsimp only at ran
+      obtain ⟨_, _, ran⟩ := bindOk ran
+      split at ran
+      rotate_left
+      · obtain ⟨_, bad, _⟩ := bindOk ran
+        cases bad
+      split at ran
+      all_goals
+        obtain ⟨v, _, ran⟩ := bindOk ran
+        split at ran
+        · cases ran
+          exact ⟨_, rfl, known⟩
+        · obtain ⟨_, bad, _⟩ := bindOk ran
+          cases bad
+    · obtain ⟨⟨model, work⟩, _, ran⟩ := bindOk ran
+      split at ran
+      · rename_i fits
+        cases ran
+        refine ⟨_, rfl, fun o member => ?_⟩
+        simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
+        rcases member with old | new
+        · exact known o old
+        · subst new; exact fits
+      · obtain ⟨_, bad, _⟩ := bindOk ran
+        cases bad
+  split at h
+  · obtain ⟨_, bad, _⟩ := bindOk h
+    cases bad
+  cases h
+  exact all
+
+/-! ### The counts -/
+
+private def check (ok : Bool) (what : String) : IO Unit :=
+  unless ok do throw <| IO.userError what
+
+private def formulas (m : Model) : List Formula := [m.domain, m.violation, m.undefinedPost, m.ambiguous]
+
+private def largest (m : Model) : Nat := (formulas m).foldl (fun n f => max n (formulaSize f)) 0
+
+-- `2^depth` paths, each returning a number.
+private def paths (depth : Nat) (guard : Formula) : Flow :=
+  match depth with
+  | 0 => .stop (.returned (.num (.const 0)))
+  | n+1 => .branch guard (paths n guard) (paths n guard)
+
+private def model (depth : Nat) : Model :=
+  let entry := Flow.branch (.lit true) (.stop (.returned (.flag (.lit true)))) (.stop .outside)
+  let flow := paths depth (.test ⟨.var 0, .const 0⟩)
+  ⟨entry, flow, flow, flow⟩
+
+private def testCounts : IO Unit := do
+  let small := model 4
+  let size := largest small
+  check (small.fits size && !small.fits (size - 1)) "count of a model differs from its formulas"
+  -- About 10 * 4^depth nodes for "unique": 2.6 million at depth 9, 10 million at depth 10.
+  check (model 9).fits "a model under the budget is refused"
+  check (!(model 10).fits) "a model over 5,000,000 nodes is accepted"
+  -- Far over: the count stops at the budget instead of walking 4^24 pairs.
+  check (!(model 24).fits) "a model far over the budget is accepted"
+  -- The comparison of two bodies pairs their paths when the guards differ.
+  let other := fun (depth : Nat) =>
+    let flow := paths depth (.test ⟨.var 1, .const 0⟩)
+    ({model depth with checkedBody := flow} : Model)
+  let size := formulaSize ((comparison_private% differentBody) (model 4) (other 4))
+  check (bodiesFit (model 4) (other 4) size && !bodiesFit (model 4) (other 4) (size - 1))
+    "count of the compared bodies differs from their formula"
+  check (!bodiesFit (model 12) (other 12)) "compared bodies over the budget are accepted"
+
+private def testTreeBudget : IO Unit := do
+  let rec full : Nat → Split
+    | 0 => .leaf
+    | n+1 => .node (full n) (full n)
+  -- 8,191 nodes, leaves included, then the same again for the function's next goal.
+  check ((full 12).charge maxTreeNodes == some 1) "count of a split"
+  check (((full 12).charge maxTreeNodes).bind (full 12).charge == none) "budget of two goals"
+  check ((full 13).charge maxTreeNodes == none) "split over the budget"
+  let useless := (List.range 5000).foldl (fun s _ => Split.node s .leaf) .leaf
+  check (useless.charge maxTreeNodes == none) "useless splits within the budget"
+
+/-! ### The hostile programs of the review of issue 59, as far as today's reading goes -/
+
+private def frozen (tmp : FilePath) (name source : String) : IO Frozen := do
+  let root := tmp / name
+  IO.FS.createDir root
+  IO.FS.writeFile (root / "M.pdl") source
+  IO.FS.createDirAll (tmp / "pds")
+  let .ok (_, f) ← captureFrozen root.toString (tmp / "pds").toString
+    | throw <| IO.userError s!"{name}: capture"
+  return f
+
+private def testHostile (tmp : FilePath) : IO Unit := do
+  -- A long `if` chain with a record result: "unique" is the contract times itself.
+  let chain := " ".intercalate ((List.range 49).map fun i => s!"if x <= {i} then true else")
+  let wide ← frozen tmp "wide" s!"module M; record Wide \{ a:I32, b:I32, c:I32, d:I32 }
+    fn wide(x:I32) -> Wide ensures all: ({chain} true); \{ Wide \{ a:x, b:x, c:x, d:x } }"
+  -- Twice `x` is one of the first 70 odd numbers: parity, which splits cannot refute cheaply.
+  let odd := " or ".intercalate ((List.range 70).map fun i => s!"as_int(x)+as_int(x)=as_int({2*i+1})")
+  let parity ← frozen tmp "parity" s!"module M; fn f(x:I32) -> I32 requires odd: {odd};
+    ensures same: result=x; \{x}"
+  for (f, goal) in [(wide, "unique"), (parity, "domain")] do
+    let [o] ← IO.ofExcept (obligations f) | throw <| IO.userError "one function expected"
+    check ((Search.recordWithReasons o).2.contains (goal, "BRANCH_LIMIT")) s!"{goal}: BRANCH_LIMIT"
+    let size := largest o.model
+    check (o.model.fits size && !o.model.fits (size - 1)) s!"{goal}: count {size}"
+
+-- A refusal of the reader names the function and answers BRANCH_LIMIT.
+private def testAnswer : IO Unit := do
+  let out ← IO.mkRef ({} : IO.FS.Stream.Buffer)
+  let code ← IO.withStdout (IO.FS.Stream.ofBuffer out) <|
+    Pendula.Command.run "verify" ["--format", "json"] fun _ =>
+      liftM (throw (IO.userError "M.pdl:2:4: BRANCH_LIMIT: M::wide") : IO Pendula.Command.Output)
+  let text := String.fromUTF8! (← out.get).data
+  check (code == 2 && text.contains "\"BRANCH_LIMIT\"" && text.contains "M::wide" &&
+    text.contains "INDETERMINATE") s!"answer of a refusal: exit {code}\n{text}"
+
+/-! ### What was refused as false stays refused -/
+
+private def testForged (tmp : FilePath) : IO Unit := do
+  let source := fun (body : String) =>
+    s!"module M; fn f(x:I32) -> I32 ensures same: result=x; \{{body}}"
+  let good ← frozen tmp "good" (source "x")
+  let bad ← frozen tmp "bad" (source "99")
+  let honest ← Search.generate good
+  let own ← Search.generate bad
+  let [proof] := honest.records | throw <| IO.userError "one record expected"
+  let [record] := own.records | throw <| IO.userError "one record expected"
+  let .closed rows := proof.violation | throw <| IO.userError "no proof to forge from"
+  let .witness _ := record.violation | throw <| IO.userError "no counterexample"
+  let refused := fun (f : Frozen) (r : Record) => do
+    let c : Certificate := {own with snapshot := f.id, subject := ← sha256 f.unit.render, records := [r]}
+    match ← (replay f c).run with
+    | .error _ => pure ()
+    | .ok report => check (report.verdict != .proved) "a false certificate is accepted"
+  -- The proof of the true program, then weights of zero, then a false counterexample.
+  refused bad {record with violation := proof.violation}
+  refused bad {record with violation := .closed (rows.map (·.map fun _ => 0))}
+  refused good {proof with violation := .witness [0]}
+
+def main : IO Unit := IO.FS.withTempDir fun tmp => do
+  testCounts
+  testTreeBudget
+  testHostile tmp
+  testAnswer
+  testForged tmp
+  IO.println "size budgets: OK"

@@ -88,6 +88,17 @@ def paths (path : List Row) (f : Formula) : Split → Option Formula.Branches
         | none => none
         | some b => some (a ++ b)
 
+/-- What is left of a budget of nodes, leaves included, after `s`, or `none` if `s` is
+larger. It stops where the budget runs out. The checkers and the search are to call it
+with `maxTreeNodes` once certificates hold splits (issues 66 and 67). -/
+def charge : Split → Nat → Option Nat
+  | _, 0 => none
+  | s, room + 1 => match s with
+    | .leaf => some room
+    | .node yes no => match charge yes room with
+      | none => none
+      | some left => charge no left
+
 private theorem isLit (v : Assignment) (x : Formula) (b : Bool) (h : lit? x = some b) :
     x.eval v = b := by
   cases x with

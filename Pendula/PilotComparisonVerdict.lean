@@ -180,6 +180,10 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
   have first := prerequisites remaining old a oldFacts oldRan oldOk
   have second := prerequisites remaining current b newFacts newRan newOk
   refine ⟨fun o which => which.elim (fun same => same ▸ first) (fun same => same ▸ second), ?_⟩
+  -- Bodies too large to compare end the run: no report comes back.
+  split at h
+  · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+    exact ((always_block (P := fun _ => False)) _ bad).elim
   split at h
   all_goals
     rename_i mode
