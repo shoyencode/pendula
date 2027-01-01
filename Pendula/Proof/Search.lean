@@ -71,13 +71,12 @@ private def solveBranch (rows : List Constraint) (width : Nat) : Result := Id.ru
       return .solution (x :: tail)
     | other => return other
 
--- The splits that the search produces for one function must be checked within its kernel
--- limit (`maxKernelSteps`), or the official checker ends the whole run, and the failures of
--- the other functions are not reported. The checkers' own limits are wider: these two only
--- bound the search, over all the goals of a function. The kernel's time grows mostly with
--- `terms`, the inequalities of the paths and their coefficients, each counted again for each
--- copy that a weight asks for, and with `work`, the formula nodes that a split walks. The
--- largest seen within these limits takes about half of the kernel's limit.
+-- The checkers' own limits on splits are wider: these two only bound the search, over all the
+-- goals of a function, so that it does not spend long on a split that the official checker
+-- would then refuse. They do not say what that checker accepts: its kernel limit does, and
+-- the producer of a certificate asks it (`Comparison.lean`). `terms` are the inequalities of
+-- the paths and their coefficients, each counted again for each copy that a weight asks for;
+-- `work` is the formula nodes that a split walks.
 def maxSearchTerms := 75000
 def maxSearchWork := 3000000
 
@@ -188,11 +187,11 @@ def searchBuilt (built : Bool) (width : Nat) (goal : Formula) (room : Room := {}
 
 -- Search limits explain an open goal in a live comparison. They are not
 -- evidence and must not be taken from a producer's certificate.
-def recordWithReasons (o : Obligation) : Record × List (String × String) :=
+def recordWithReasons (o : Obligation) (start : Room := {}) : Record × List (String × String) :=
   -- The splits of all the goals of a function share one budget, in the order of `Record.answers`.
   let decideGoal := fun goal room => searchBuilt (!o.notBuilt) o.slots goal room
-  let (domain, d) := decideGoal o.model.domain {}
-  let room := Room.after {} o.model.domain domain
+  let (domain, d) := decideGoal o.model.domain start
+  let room := start.after o.model.domain domain
   let (violation, v) := decideGoal o.model.violation room
   let room := room.after o.model.violation violation
   let (undefinedPost, p) := decideGoal o.model.undefinedPost room
@@ -208,6 +207,9 @@ def recordWithReasons (o : Obligation) : Record × List (String × String) :=
   (record, reasons.filterMap fun (key, why) => why.map (key, ·))
 
 def record (o : Obligation) : Record := (recordWithReasons o).1
+
+/-- A room without a node: no goal is split, and a goal over the limits of `closed` stays open. -/
+def noSplits : Room := {nodes := 0}
 
 def generate (f : Snapshot.Frozen) : IO Certificate := do
   let tasks ← IO.ofExcept (obligations f)
