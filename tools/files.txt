@@ -18,6 +18,7 @@ R Pendula/Proof/Certificate.lean
 R Pendula/Proof/Report.lean
 R Pendula/Proof/Kernel.lean
 R Pendula/Proof/Replay.lean
+R Pendula/Proof/ReplayCore.lean
 R examples/Demo.pdl
 R examples/Policy.pdl
 R examples/Stock.pdl
