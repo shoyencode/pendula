@@ -110,9 +110,11 @@ private def comparedBody (a b : Model) : Formula :=
   if bodiesFit a b then differentBody a b else overBudget
 
 private def evidence (check : Nat → Formula → Evidence → Control Unit) (id : String) (a b : Obligation)
-    (before after : UnitK) (q : Formula) : Control (Goal × Option Finding × Verdict) := do
-  let built := id != "BEHAVIOR" || bodiesFit a.model b.model
-  let (answer, reason) := Search.searchBuilt built a.slots q
+    (before after : UnitK) (q : Formula)
+    (found : Evidence × Option String :=
+      Search.searchBuilt (id != "BEHAVIOR" || bodiesFit a.model b.model) a.slots q) :
+    Control (Goal × Option Finding × Verdict) := do
+  let (answer, reason) := found
   let reverse := id.startsWith "REVERSE"
   let isDomain := id == "COMP-1" || id == "REVERSE-1"
   if let .unknown := answer then
@@ -187,10 +189,14 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   if mutation then
     requests := requests ++ [("REVERSE-1", lostDomain b.model a.model),
       ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", comparedBody a.model b.model)]
+  -- The splits of all the comparisons of a function share one budget.
+  let mut room : Search.Room := {}
   for (id, q) in requests do
+    let found := Search.searchBuilt (id != "BEHAVIOR" || bodiesFit a.model b.model) a.slots q room
+    room := room.after q found.1
     let (goal, finding, status) ← if id.startsWith "REVERSE" then
-      evidence checkEvidence id b a current old q
-    else evidence checkEvidence id a b old current q
+      evidence checkEvidence id b a current old q found
+    else evidence checkEvidence id a b old current q found
     goals := goals.push goal
     if let some f := finding then findings := findings.push f
     if status == .refuted && result != .refuted then

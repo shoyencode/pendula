@@ -65,13 +65,13 @@ private theorem combine_eq_proved {a b : Verdict} (h : a.combine b = .proved) :
   cases a <;> cases b <;> first | exact ⟨rfl, rfl⟩ | cases h
 
 private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b : Obligation)
-    (before after : UnitK) (q : Formula) (goal : Goal) (finding : Option Finding)
+    (before after : UnitK) (q : Formula) (found : Evidence × Option String) (goal : Goal)
+    (finding : Option Finding)
     (h : Returns ((comparison_private% evidence)
       (fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e)
-      id a b before after q) (goal, finding, .proved)) : q.Empty := by
+      id a b before after q found) (goal, finding, .proved)) : q.Empty := by
   rw [(comparison_unfold% evidence)] at h
   dsimp only at h
-  generalize Search.searchBuilt _ a.slots q = found at h
   obtain ⟨answer, reason⟩ := found
   dsimp only at h
   cases answer with
@@ -204,7 +204,7 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
               s.2.2.1 = .proved ∧ x.2.Empty := fun low => by
             obtain ⟨start, here⟩ := combine_eq_proved low
             subst here
-            exact ⟨start, proved_evidence _ _ _ _ _ _ _ _ _ asked⟩
+            exact ⟨start, proved_evidence _ _ _ _ _ _ _ _ _ _ asked⟩
           split at ran
           all_goals
             split at ran

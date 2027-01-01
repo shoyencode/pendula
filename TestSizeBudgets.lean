@@ -191,9 +191,13 @@ private def testHostile (tmp : FilePath) : IO Unit := do
   let odd := " or ".intercalate ((List.range 70).map fun i => s!"as_int(x)+as_int(x)=as_int({2*i+1})")
   let parity ← frozen tmp "parity" s!"module M; fn f(x:I32) -> I32 requires odd: {odd};
     ensures same: result=x; \{x}"
-  for (f, goal) in [(wide, "unique"), (parity, "domain")] do
+  -- Splitting refutes the first one: its result is free, and the search (issue 67) now finds
+  -- two results. The second stays refused.
+  for (f, goal, refused) in [(wide, "unique", false), (parity, "domain", true)] do
     let [o] ← IO.ofExcept (obligations f) | throw <| IO.userError "one function expected"
-    check ((Search.recordWithReasons o).2.contains (goal, "BRANCH_LIMIT")) s!"{goal}: BRANCH_LIMIT"
+    let (record, reasons) := Search.recordWithReasons o
+    if refused then check (reasons.contains (goal, "BRANCH_LIMIT")) s!"{goal}: BRANCH_LIMIT"
+    else check (record.ambiguous matches .witness _) s!"{goal}: no counterexample"
     let size := largest o.model
     check (o.model.fits size && !o.model.fits (size - 1)) s!"{goal}: count {size}"
 

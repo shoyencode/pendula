@@ -71,9 +71,95 @@ private def solveBranch (rows : List Constraint) (width : Nat) : Result := Id.ru
       return .solution (x :: tail)
     | other => return other
 
-def search (width : Nat) (goal : Formula) : Evidence × Option String := Id.run do
+-- The splits that the search produces for one function must be checked within its kernel
+-- limit (`maxKernelSteps`), or the official checker ends the whole run, and the failures of
+-- the other functions are not reported. The checkers' own limits are wider: these two only
+-- bound the search, over all the goals of a function. The kernel's time grows mostly with
+-- `terms`, the inequalities of the paths and their coefficients, each counted again for each
+-- copy that a weight asks for, and with `work`, the formula nodes that a split walks. The
+-- largest seen within these limits takes about half of the kernel's limit.
+def maxSearchTerms := 75000
+def maxSearchWork := 3000000
+
+/-- What the splits of one function may still use. -/
+structure Room where
+  nodes : Nat := maxTreeNodes
+  work : Nat := maxSearchWork
+  terms : Nat := maxSearchTerms
+
+private def pathCost (path : List Row) (weights : List Nat) : Nat :=
+  (path.zip weights).foldl (init := 0) fun total (row, copies) =>
+    total + (1 + copies) * (1 + row.lhs.coeff.length + row.rhs.coeff.length)
+
+-- The state of one split search: what it may still spend, the weights of the paths closed so
+-- far, and why some path is not closed.
+private structure Walk where
+  room : Room
+  weights : Array (List Nat) := #[]
+  witness : Option Assignment := none
+  stopped : Bool := false
+  pending : Bool := false
+  limited : Bool := false
+
+-- One path of the split that `Split.paths` will list: close it by weights, refute the goal
+-- with one of its solutions, or split on the first inequality left. `depth` is never below
+-- the nodes left.
+private def walk (width : Nat) (goal : Formula) :
+    (depth : Nat) → List Row → Formula → Walk → Split × Walk
+  | 0, _, _, w => (.leaf, {w with stopped := true})
+  | depth + 1, path, f, w => Id.run do
+    if w.stopped || w.witness.isSome then return (.leaf, w)
+    if w.room.nodes == 0 then return (.leaf, {w with stopped := true})
+    let w := {w with room.nodes := w.room.nodes - 1}
+    if Split.lit? f == some false then return (.leaf, w)
+    let solved := solveBranch (path.mapIdx (constraint width path.length)) width
+    let mut limit := false
+    match solved with
+    | .clash ns =>
+      if ns.sum > maxCopies then return (.leaf, {w with limited := true})
+      if !Formula.check [path] [ns] then return (.leaf, {w with pending := true})
+      let cost := pathCost path ns
+      if cost > w.room.terms then return (.leaf, {w with stopped := true})
+      return (.leaf, {w with weights := w.weights.push ns, room.terms := w.room.terms - cost})
+    | .solution v =>
+      if goal.eval v then return (.leaf, {w with witness := some v})
+    | .stuck => pure ()
+    | .limit => limit := true
+    let some r := Split.first f
+      | return (.leaf, if limit then {w with limited := true} else {w with pending := true})
+    let some work := chargeNodes (formulaSize f) w.room.work
+      | return (.leaf, {w with stopped := true})
+    let (yes, w) := walk width goal depth (r :: path) (Split.subst r true f) {w with room.work := work}
+    let (no, w) := walk width goal depth (r.flip :: path) (Split.subst r false f) w
+    return (.node yes no, w)
+
+-- For a goal over the limits of `closed`.
+private def splitSearch (width : Nat) (goal : Formula) (room : Room) : Evidence × Option String :=
+  let (tree, w) := walk width goal room.nodes [] goal {room}
+  match w.witness with
+  | some v => (.witness v, none)
+  | none =>
+    if w.stopped then (.unknown, some "BRANCH_LIMIT")
+    else if w.limited then (.unknown, some "ELIMINATION_LIMIT")
+    else if w.pending then (.unknown, some "NO_DERIVATION")
+    else (.split tree w.weights.toList, none)
+
+-- What the answer to `goal` leaves of `room` to the next goals of the function.
+def Room.after (room : Room) (goal : Formula) : Evidence → Room
+  | .split tree weights =>
+    { nodes := (tree.charge room.nodes).getD 0
+      work := (splitWork tree goal room.work).getD 0
+      terms := room.terms -
+        (((Split.paths [] goal tree).getD []).zip weights).foldl (init := 0)
+          (fun total (path, ns) => total + pathCost path ns) }
+  | .closed _ => room
+  | .witness _ => room
+  | .unknown => room
+
+def search (width : Nat) (goal : Formula) (room : Room := {}) :
+    Evidence × Option String := Id.run do
   if width > maxSlots then return (.unknown, some "INPUT_LIMIT")
-  if !goal.bounded then return (.unknown, some "BRANCH_LIMIT")
+  if !goal.bounded then return splitSearch width goal room
   let mut pending := false
   let mut limited := false
   let mut weights := #[]
@@ -96,18 +182,24 @@ def search (width : Nat) (goal : Formula) : Evidence × Option String := Id.run 
 def solve (width : Nat) (goal : Formula) : Evidence := (search width goal).1
 
 -- A goal that stands for a formula over the budget is not looked at.
-def searchBuilt (built : Bool) (width : Nat) (goal : Formula) : Evidence × Option String :=
-  if built then search width goal else (.unknown, some "BRANCH_LIMIT")
+def searchBuilt (built : Bool) (width : Nat) (goal : Formula) (room : Room := {}) :
+    Evidence × Option String :=
+  if built then search width goal room else (.unknown, some "BRANCH_LIMIT")
 
 -- Search limits explain an open goal in a live comparison. They are not
 -- evidence and must not be taken from a producer's certificate.
 def recordWithReasons (o : Obligation) : Record × List (String × String) :=
-  let decideGoal := searchBuilt (!o.notBuilt) o.slots
-  let (domain, d) := decideGoal o.model.domain
-  let (violation, v) := decideGoal o.model.violation
-  let (undefinedPost, p) := decideGoal o.model.undefinedPost
-  let (ambiguous, u) := decideGoal o.model.ambiguous
-  let alternative := (o.alternative violation).map decideGoal
+  -- The splits of all the goals of a function share one budget, in the order of `Record.answers`.
+  let decideGoal := fun goal room => searchBuilt (!o.notBuilt) o.slots goal room
+  let (domain, d) := decideGoal o.model.domain {}
+  let room := Room.after {} o.model.domain domain
+  let (violation, v) := decideGoal o.model.violation room
+  let room := room.after o.model.violation violation
+  let (undefinedPost, p) := decideGoal o.model.undefinedPost room
+  let room := room.after o.model.undefinedPost undefinedPost
+  let (ambiguous, u) := decideGoal o.model.ambiguous room
+  let room := room.after o.model.ambiguous ambiguous
+  let alternative := (o.alternative violation).map (decideGoal · room)
   let reasons := [("domain", d), ("execution", v), ("defined", p), ("unique", u),
     ("alternative", alternative.bind Prod.snd)]
   let record : Record := {
@@ -119,6 +211,7 @@ def record (o : Obligation) : Record := (recordWithReasons o).1
 
 def generate (f : Snapshot.Frozen) : IO Certificate := do
   let tasks ← IO.ofExcept (obligations f)
-  return ⟨formatFor f, f.id, ← Snapshot.sha256 f.unit.render, tasks.map record⟩
+  let records := tasks.map record
+  return ⟨certificateFormat (formatFor f) records, f.id, ← Snapshot.sha256 f.unit.render, records⟩
 
 end Pendula.Proof.Search
