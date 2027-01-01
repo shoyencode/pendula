@@ -48,6 +48,7 @@ lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
 lake env lean -DwarningAsError=true TestGuardStatements.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
 lake env lean -DwarningAsError=true TestAxiomsPilot.lean
+lake env lean -DwarningAsError=true --run TestSplit.lean # After TestGuardCode.lean, as it imports Pendula.
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
