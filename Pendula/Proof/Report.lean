@@ -33,6 +33,9 @@ structure Failure where
   exitCode : UInt32 := 2
   classification : Option String := none
   tableUnit : Option UnitK := none
+  /-- Only the function being checked is concerned: it stays open and the run goes on. Only K/2
+  says so, about its own limits. -/
+  oneFunction : Bool := false
 
 def Failure.inUnit (failure : Failure) (unit : UnitK) : Failure :=
   if unit.tables.isEmpty then failure else {failure with tableUnit := some unit}

@@ -246,7 +246,7 @@ def analyzeWith (prepareChecks : IO Checks) (old current : Frozen) (mutation : B
     | some b =>
       if sameSignature a.decl b.decl then
         functions := functions.push
-          (← attempt fun room =>
+          (← skipLimited b.decl <| attempt fun room =>
             compareFunction checkRecord checkEvidence a b old.unit current.unit mutation room)
       else functions := functions.push (structural a.decl (some b.decl))
     | none => functions := functions.push (structural a.decl none)

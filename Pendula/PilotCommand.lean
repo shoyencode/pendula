@@ -8,10 +8,11 @@ namespace Pendula.PilotCommand
 
 open Pendula.Proof Pendula.Proof.Pilot
 
-/-- The checks of `diff` and `mutations`, with one budget for both. -/
+/-- The checks of `diff` and `mutations`, each with its own budget, out of one for the run. -/
 def pilotChecks (unit : Pendula.Front.UnitK) : IO Comparison.Checks := do
-  let remaining ← IO.mkRef ({} : Budget)
-  return (pilotCheck unit remaining, fun w q e => pilotEvidence unit remaining "comparison" q w e)
+  let run ← IO.mkRef pilotRunBudget
+  return (fun o r => budgeted run fun remaining => pilotCheck unit remaining o r,
+    fun w q e => budgeted run fun remaining => pilotEvidence unit remaining "comparison" q w e)
 
 def run (command : String) (args : List String) : IO UInt32 :=
   let display := if ["verify", "diff", "mutations"].contains command then command else "verify"

@@ -76,10 +76,15 @@ theorem compileFormula_eq (f : Formula) (depth : Nat) (atoms : Array Row) :
 def checkWitness' (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
     Work Bool := do
   unless witnessShape width values do throw "WITNESS_SHAPE"
-  let (code, atoms) ← compileFormula' 4096 #[] f
-  runCircuit unit code fun i => do
-    let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
+  let atom := fun (row : Row) => do
     le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
+  if (circuitRoom 4096 maxVectorItems f).isNone then
+    walkFormula atom f
+  else
+    let (code, atoms) ← compileFormula' 4096 #[] f
+    runCircuit unit code fun i => do
+      let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
+      atom row
 
 theorem checkWitness_eq (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
     checkWitness unit f width values = checkWitness' unit f width values := by
