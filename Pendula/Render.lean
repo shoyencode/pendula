@@ -1,4 +1,5 @@
 import Pendula.Diagnostics
+import Pendula.Proof.ComparisonCore
 
 set_option autoImplicit false
 
@@ -38,20 +39,8 @@ private def math (f : Formula) : StateM Terms String := do
   | .both a b => intern s!"{← math a} and {← math b}"
   | .either a b => intern s!"{← math a} or {← math b}"
 
--- `overBudget`, which stands for a formula that was not built.
-private def marker : Nat → Formula → Bool
-  | 0, .lit true => true
-  | n+1, .both f (.either (.lit true) (.lit true)) => marker n f
-  | _, _ => false
-
-private def notBuilt : Formula → Bool
-  | .lit _ | .test _ => false
-  | .neg a => notBuilt a
-  | .either a b => notBuilt a || notBuilt b
-  | .both a b => marker 9 (.both a b) || notBuilt a || notBuilt b
-
-private def statement (d : Decl Ty) (g : Goal) : String :=
-  if notBuilt g.formula then "not built: over the size budget of one formula" else
+private def statement (d : Decl Ty) (built : Bool) (g : Goal) : String :=
+  if !built then "not built: over the size budget of one formula" else
   let vars := s!"v0..v{d.totalSlots - 1} : Nat"
   let (root, terms) := (math g.formula).run {}
   let conclusion := if g.existential then s!"exists {vars}, {root}" else s!"forall {vars}, not {root}"
@@ -105,15 +94,28 @@ private def budgets (o : Options) : List (String × Nat) :=
         ("pilotVectorItems", maxVectorItems)]
   common ++ engine ++ [("boundPairs", maxBoundPairs)]
 
-private def goalJson (o : Options) (d : Decl Ty) (g : Goal) : Json :=
+-- Whether the formula of a goal was built. A report does not keep the mark that the reader
+-- puts on a function over the budget, so the verbose output reads the snapshots again.
+private def builtGoals (o : Options) (r : Report) : FunctionReport → Goal → Bool :=
+  if !o.verbose then fun _ _ => true else
+  let read := fun (f : Snapshot.Frozen) => (obligations f).toOption.getD []
+  let now := read r.current
+  let old := (r.baseline.map read).getD []
+  fun f g =>
+    let named := fun (side : List Obligation) => side.find? (·.decl.name.text == f.decl.name.text)
+    !((named (if f.baseline then old else now)).any (·.notBuilt)) &&
+      !(g.id == "BEHAVIOR" && (named old).any fun a => (named now).any fun b =>
+        !Comparison.bodiesFit a.model b.model)
+
+private def goalJson (o : Options) (d : Decl Ty) (built : Bool) (g : Goal) : Json :=
   let base := [("id", toJson (obligationKey g.id)), ("status", toJson g.status),
     ("witness", toJson (g.witness.map witnessJson))]
   if !o.verbose then Json.mkObj base
-  else Json.mkObj (base ++ [("statement", toJson (statement d g)),
+  else Json.mkObj (base ++ [("statement", toJson (statement d built g)),
     ("quantifier", toJson (if g.existential then "exists" else "forall_not"))])
 
 private def functionJson (o : Options) (src : List Snapshot.Input) (f : FunctionReport)
-    (tables : Bool) : Json :=
+    (tables : Bool) (built : Goal → Bool) : Json :=
   let d := f.decl
   let clauses := d.clauses.map fun c => Json.mkObj [
     ("label", toJson c.label.text), ("kind", toJson (if c.pre then "requires" else "ensures")),
@@ -121,7 +123,7 @@ private def functionJson (o : Options) (src : List Snapshot.Input) (f : Function
   let fields := [("name", toJson d.name.text), ("status", toJson f.verdict.label),
     ("sourceVersion", .str (if f.baseline then "baseline" else "current")),
     ("location", locationJson src (functionToken d)), ("clauses", toJson clauses),
-    ("obligations", toJson (f.goals.map (goalJson o d))), ("changes", toJson f.changes),
+    ("obligations", toJson (f.goals.map fun g => goalJson o d (built g) g)), ("changes", toJson f.changes),
     ("classification", toJson f.classification)] ++
     (if tables then [("slots", toJson d.totalSlots)] else [])
   if !o.verbose then Json.mkObj fields
@@ -168,6 +170,7 @@ def reportJson (o : Options) (command : String) (r : Report) : Json := Id.run do
   let verdict := r.verdict
   let records := hasRecords r
   let tables := !current.unit.tables.isEmpty
+  let built := builtGoals o r
   let profile := if r.baseline.isNone then formatFor current
     else if records then "K/2:pure-total-comparison/2" else "K/2:pure-total-comparison/1"
   let mut fields := baseFields o command verdict.label verdict.code records tables ++ [
@@ -177,7 +180,7 @@ def reportJson (o : Options) (command : String) (r : Report) : Json := Id.run do
     ("subject", toJson r.subject), ("baseline", toJson (r.baseline.map (·.id))),
     ("compilation", .str "SUCCEEDED"), ("tests", .str "NOT_RUN"), ("changes", toJson r.changes),
     ("coverage", coverage r.functions),
-    ("functions", toJson (r.functions.map fun f => functionJson o (sources f.baseline) f tables)),
+    ("functions", toJson (r.functions.map fun f => functionJson o (sources f.baseline) f tables (built f))),
     ("diagnostics", toJson (r.findings.map fun f => findingJson o (sources f.baseline) f))]
   if records then
     fields := fields ++ [("records", toJson (current.unit.records.map recordJson)),
@@ -207,6 +210,7 @@ def reportText (o : Options) (r : Report) : String := Id.run do
     | _, .refuted => tr "Au moins une exigence n'est pas satisfaite." "At least one requirement failed."
     | _, .indeterminate => tr "Le contrôle reste incomplet." "The check is incomplete."
   let mut lines := #[summary]
+  let built := builtGoals o r
   for f in r.findings do
     let src := if f.baseline then r.baseline.getD r.current else r.current
     lines := lines.push (findingText o src.package.inputs f r.baseline.isSome)
@@ -237,7 +241,7 @@ def reportText (o : Options) (r : Report) : String := Id.run do
       lines := lines.push (d.render true)
       lines := lines.push ("  " ++ String.intercalate "; " (variables d))
       for g in f.goals do
-        lines := lines.push s!"  {obligationKey g.id} [{g.status}] : {statement d g}"
+        lines := lines.push s!"  {obligationKey g.id} [{g.status}] : {statement d (built f g) g}"
     else if r.baseline.isSome then lines := lines.push s!"{d.name.text} : {String.intercalate " " states}"
     if let some kind := f.classification then lines := lines.push s!"  {kind}"
     for change in f.changes do lines := lines.push (changeText change)
