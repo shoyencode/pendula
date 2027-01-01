@@ -129,13 +129,18 @@ private def functionJson (o : Options) (src : List Snapshot.Input) (f : Function
   if !o.verbose then Json.mkObj fields
   else Json.mkObj (fields ++ [("variables", toJson (variables d)), ("resolved", toJson (d.render true))])
 
-private def coverage (functions : List FunctionReport) : Json := Id.run do
+private def coverage (functions : List FunctionReport) (comparison : Bool) : Json := Id.run do
   let goals := functions.flatMap (·.goals)
-  let groups := (goals.map (·.id)).eraseDups.map fun id =>
-    let group := goals.filter (·.id == id)
-    let counts := (group.map (·.status)).eraseDups.map fun status =>
-      (status, toJson (group.filter (·.status == status)).length)
-    (obligationKey id, Json.mkObj [("total", toJson group.length), ("counts", Json.mkObj counts)])
+  -- A function that K/2 did not check has no goal: each property counts it as open.
+  let unchecked := (functions.filter fun f => f.goals.isEmpty && f.classification == some "LIMIT").length
+  let every := if unchecked == 0 || comparison then [] else ["domain", "execution", "defined", "unique"]
+  let groups := (goals.map (·.id) ++ every).eraseDups.map fun id =>
+    -- Only some functions have an alternative.
+    let statuses := (goals.filter (·.id == id)).map (·.status) ++
+      List.replicate (if id == "alternative" then 0 else unchecked) "INDETERMINATE"
+    let counts := statuses.eraseDups.map fun status =>
+      (status, toJson (statuses.filter (· == status)).length)
+    (obligationKey id, Json.mkObj [("total", toJson statuses.length), ("counts", Json.mkObj counts)])
   return Json.mkObj [
     ("functions", toJson functions.length),
     ("withPostconditions", toJson (functions.filter (fun f => f.decl.clauses.any (!·.pre))).length),
@@ -179,7 +184,7 @@ def reportJson (o : Options) (command : String) (r : Report) : Json := Id.run do
     ("snapshot", toJson current.id),
     ("subject", toJson r.subject), ("baseline", toJson (r.baseline.map (·.id))),
     ("compilation", .str "SUCCEEDED"), ("tests", .str "NOT_RUN"), ("changes", toJson r.changes),
-    ("coverage", coverage r.functions),
+    ("coverage", coverage r.functions r.baseline.isSome),
     ("functions", toJson (r.functions.map fun f => functionJson o (sources f.baseline) f tables (built f))),
     ("diagnostics", toJson (r.findings.map fun f => findingJson o (sources f.baseline) f))]
   if records then
@@ -260,14 +265,17 @@ def failureJson (o : Options) (command : String) (failure : Failure)
     else if command == "prove" && unit.isSome && failure.issue.tag == "SYMBOLIC_LIMIT" then
       some "SYMBOLIC_LIMIT"
     else none
-  let item := findingJson o [] {issue := failure.issue, reason} status
+  let item := fun (issue : Issue) => findingJson o [] {issue, reason} status
+  -- One diagnostic for each function that the failure names, or one without a name.
+  let diagnostics := if failure.limited.isEmpty then [item failure.issue] else
+    failure.limited.map fun (name, detail) => item {failure.issue with owner := some name, detail}
   let records := match failure.issue.observedResult with
     | some (.record ..) | some (.success (.record ..)) => true
     | _ => false
   let tables := unit.toList.flatMap fun u =>
     tableFields u Snapshot.tableProfile ++ [("records", toJson (u.records.map recordJson))]
   Json.mkObj (baseFields o command status failure.exitCode records unit.isSome ++ tables ++ [
-    ("diagnostics", .arr #[item]), ("classification", toJson failure.classification)] ++
+    ("diagnostics", toJson diagnostics), ("classification", toJson failure.classification)] ++
     (if o.verbose then [("budgets", limitsJson o)] else []))
 
 def outputJson (o : Options) (command result : String) : Json :=
