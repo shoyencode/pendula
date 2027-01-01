@@ -1,10 +1,16 @@
 import Pendula.Proof.Search
 import Pendula.Proof.Replay
+import Pendula.Proof.Comparison
 import Pendula.PilotCommand
+import Pendula.PilotSoundness
 
 -- Issue #66: both checkers accept a certificate that splits cases, and refuse a false or altered
 -- one. Nothing produces splits yet, so the test builds them itself.
-open System Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Pilot
+open System Lean Elab Term Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Pilot
+
+local elab "comparison_private% " n:ident : term => do
+  mkConstWithLevelParams
+    (mkPrivateNameCore `Pendula.Proof.ComparisonCore (`Pendula.Proof.Comparison ++ n.getId))
 
 private def check (ok : Bool) (what : String) : IO Unit :=
   unless ok do throw <| IO.userError s!"TestSplitCertificates: {what}"
@@ -157,7 +163,126 @@ private def testProgram (tmp : FilePath) : IO Unit := do
     [{record with violation := large, undefinedPost := large, ambiguous := large}])
     "BRANCH_LIMIT" "BRANCH_LIMIT"
 
+  -- The file: a split under the plain format, the split format without a split, a broken tree.
+  let plain := {honest with format := formatVersion}
+  both "a split under the plain format" good plain "SNAPSHOT_OR_PROFILE" "SNAPSHOT_OR_PROFILE"
+  check (!(Certificate.decode plain.encode (some formatVersion)).isOk) "plain format decoded"
+  let unsplit ← certificate good [{record with
+    violation := .unknown, undefinedPost := .unknown, ambiguous := .unknown}]
+  let claimed := {unsplit with format := formatVersion ++ ":splits"}
+  both "the split format without a split" good claimed "SNAPSHOT_OR_PROFILE" "SNAPSHOT_OR_PROFILE"
+  check (!(Certificate.decode claimed.encode (some formatVersion)).isOk) "split format decoded"
+  let code := String.ofList (tree.code [])
+  for broken in ["", "N", "NL", code ++ "L", code.replace "L" "X",
+      String.ofList ((comb 5000).code [])] do
+    let text := honest.encode.replace s!"\"{code}\"" s!"\"{broken}\""
+    check (text != honest.encode && !(Certificate.decode text (some formatVersion)).isOk)
+      s!"a broken tree of {broken.length} characters is read"
+
+  -- The proof of the true program says nothing about a false one.
+  let bad ← capture tmp "bad" (program "99")
+  -- The same tree, with weights of the right shape for the paths of the false program.
+  let b ← only bad
+  let some paths := Split.paths [] b.model.violation tree | throw <| IO.userError "no paths"
+  let fitted := paths.map fun p => (weightsOf b.slots p).getD (p.map fun _ => 1)
+  both "a split for a false program" bad
+    (← certificate bad [{record with violation := .split tree fitted}])
+    "KERNEL_TERM" "K2_PILOT_CLOSURE"
+
+  -- A function that was not built: none of its goals can be split.
+  let env ← Kernel.environment
+  let pilot ← preparePilot pilotUnit
+  let marked := {o with sites := #[Obligation.overBudgetSite]}
+  for (label, subject) in [("marked", marked), ("stand-in", {marked with model := .refused})] do
+    for checker in [Kernel.replay env, pilot] do
+      match ← (confirmWith checker good.unit subject record).run with
+      | .ok _ => throw <| IO.userError s!"{label}: a split of a function not built is accepted"
+      | .error failure => check (failure.issue.tag == "BRANCH_LIMIT") s!"{label}: {failure.issue.tag}"
+
+  -- `diff` and `mutations` submit a split, or refuse it: they never skip it.
+  let q := o.model.violation
+  let checks ← Pendula.PilotCommand.pilotChecks pilotUnit
+  for checker in [Kernel.compareEvidence env, checks.2] do
+    let answer := fun (e : Evidence) => do
+      match ← (checker o.slots q e).run with
+      | .ok () => return "accepted"
+      | .error failure =>
+        return if failure.issue.tag == "CERT_REJECTED" then "rejected" else failure.issue.tag
+    check ((← answer record.violation) == "accepted") "a true split in a comparison"
+    check ((← answer (.split tree (weights.map (·.map fun _ => 0)))) == "rejected")
+      "a false split in a comparison"
+    check ((← answer (.split (comb 5000) weights)) == "BRANCH_LIMIT") "budget in a comparison"
+  let verdict := comparison_private% prerequisiteVerdict
+  check (verdict record == .proved) "split prerequisites of a comparison"
+  check (verdict {record with domain := record.violation} == .refuted) "split of an empty domain"
+
+-- K/2 accepts no split over that work: proven, as walking one that large takes a while.
+example (unit : UnitK) (remaining : IO.Ref Budget) (label : String) (q : Formula) (width : Nat)
+    (tree : Split) (weights : Formula.Weights) (out : Unit)
+    (ran : Returns (pilotEvidence unit remaining label q width (.split tree weights)) out) :
+    (splitWork tree q maxSplitWork).isSome = true := by
+  unfold pilotEvidence at ran
+  dsimp only at ran
+  split at ran
+  · rename_i within
+    simp only [Bool.and_eq_true] at within
+    exact within.2
+  · obtain ⟨_, bad, _⟩ := Returns.of_bind ran
+    exact (Returns.of_throw bad).elim
+
+-- The work of a split is bounded apart from its nodes: each one walks the formula.
+private def testWork (tmp : FilePath) : IO Unit := do
+  -- A large formula behind two long "or"s, whose inequalities leave it whole, and a small
+  -- certificate. The official checker runs compiled here: interpreted, reaching the bound
+  -- takes seconds.
+  let either := fun (x : Nat) =>
+    " or ".intercalate ((List.range 20).map fun i => s!"x{x} <= {i}")
+  let chain := " ".intercalate ((List.range 38).map fun i => s!"if x0 <= {i} then true else")
+  let big ← capture tmp "big" s!"module M; record Wide \{ a:I32, b:I32, c:I32, d:I32 }
+    fn f(x0:I32, x1:I32, x2:I32) -> Wide requires one: {either 1}; requires two: {either 2};
+    ensures all: ({chain} true); \{ Wide \{ a:x0, b:x1, c:x2, d:x0 } }"
+  let o ← only big
+  -- The bounds of the 3 inputs, whose other side is empty, then the second "or" below each
+  -- inequality of the first.
+  let along := fun (yes : Split) => (List.range 20).foldl (fun no _ => Split.node yes no) .leaf
+  let tree := (List.range 3).foldl (fun s _ => Split.node s .leaf)
+    (along ((List.range 20).foldl (fun no _ => Split.node .leaf no) .leaf))
+  let c ← certificate big [{
+    name := o.decl.name.text, domain := .unknown, violation := .unknown, undefinedPost := .unknown
+    ambiguous := .split tree [], alternative := none }]
+  let cert := tmp / "big.pcert"
+  IO.FS.writeFile cert c.encode
+  let out ← IO.Process.output {
+    cmd := ".lake/build/bin/pendula"
+    args := #["verify", (tmp / "pds" / s!"{big.id}.pds").toString, cert.toString, (tmp / "big").toString] }
+  check (out.exitCode == 2 && (out.stdout ++ out.stderr).contains "(BRANCH_LIMIT)")
+    s!"work: exit {out.exitCode} {out.stdout}{out.stderr}"
+
+-- An empty domain, and an input for which no result is permitted.
+private def testRefutations (tmp : FilePath) : IO Unit := do
+  let empty ← capture tmp "empty"
+    "module M; fn f(x:I32) -> I32 requires r: x<0 and x>0; ensures same: result=x; {x}"
+  let o ← only empty
+  let c ← certificate empty [{
+    name := o.decl.name.text, domain := ← splitOf o.slots o.model.domain
+    violation := .unknown, undefinedPost := .unknown, ambiguous := .unknown, alternative := none }]
+  both "empty domain" empty c "REFUTED" "REFUTED"
+  let never ← capture tmp "never"
+    "module M; fn f(x:I32) -> I32 ensures a: result<x; ensures b: result>x; {x}"
+  let o ← only never
+  let record := Search.record o
+  let some goal := o.alternative record.violation | throw <| IO.userError "no counterexample"
+  let c ← certificate never [{record with alternative := some (← splitOf o.slots goal)}]
+  both "no permitted result" never c "REFUTED" "REFUTED"
+  let .ok report ← (replay never c).run | throw <| IO.userError "report"
+  check (report.functions.all fun f =>
+    f.goals.any (fun g => g.id == "alternative" && g.status == "IMPOSSIBLE") &&
+    f.diagnostics.any (fun d => d.issue.tag == "CONTRADICTORY_POST" || d.issue.tag == "NO_RESULT"))
+    "a split alternative is not reported as impossible"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testShape
   testProgram tmp
+  testRefutations tmp
+  testWork tmp
   IO.println "split certificates: OK"
