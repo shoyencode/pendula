@@ -79,6 +79,9 @@ private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b :
   | closed w =>
     obtain ⟨_, checked, _⟩ := Returns.of_bind h
     exact pilotComparisonEvidence _ _ _ _ _ _ checked
+  | split tree w =>
+    obtain ⟨_, checked, _⟩ := Returns.of_bind h
+    exact pilotComparisonEvidence _ _ _ _ _ _ checked
   | witness v =>
     obtain ⟨_, _, h⟩ := Returns.of_bind h
     dsimp only at h
@@ -118,6 +121,8 @@ private theorem checked_record {unit : UnitK} {o : Obligation} {r : Record}
     (h : Returns (confirmWith check unit o r) facts) : ∃ strict, Returns (check o r) strict := by
   unfold confirmWith at h
   split at h
+  · exact (Returns.of_throw h).elim
+  split at h
   all_goals first
     | (obtain ⟨_, _, h⟩ := Returns.of_bind h
        obtain ⟨strict, ran, _⟩ := Returns.of_bind h
@@ -136,13 +141,12 @@ private theorem prerequisites (remaining : IO.Ref Budget) (unit : UnitK) (o : Ob
   have known := pilotFacts o _ strict ⟨remaining, ran⟩
   generalize (Search.recordWithReasons o).1 = r at proved known
   rw [(comparison_unfold% prerequisiteVerdict)] at proved
-  split at proved
-  · cases proved
-  · cases proved
-  · cases proved
-  · rename_i domain violation post
-    exact ⟨known.1 _ domain, known.2.2.1 _ violation, known.2.2.2.2.1 _ post⟩
-  · cases proved
+  cases d : r.domain <;> cases v : r.violation <;> cases u : r.undefinedPost <;>
+    rw [d, v, u] at proved
+  all_goals first
+    | (cases proved; done)
+    | (simp [Evidence.isClosed] at proved; done)
+    | exact ⟨known.1 _ d, known.2.2.1 (by rw [v]; rfl), known.2.2.2.2.1 (by rw [u]; rfl)⟩
 
 private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
     (old current : UnitK) (mutation : Bool) (facts : FunctionReport)
