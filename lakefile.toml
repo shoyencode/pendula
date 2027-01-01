@@ -8,3 +8,9 @@ globs = ["Pendula.+"]
 [[lean_exe]]
 name = "pendula"
 root = "Main"
+
+# K/2's command compiled to a native program, not built by default. It gives the same answers as
+# `lake env lean --run VerifyPendula.lean`, about ten times faster.
+[[lean_exe]]
+name = "pendula-k2"
+root = "VerifyPendula"
