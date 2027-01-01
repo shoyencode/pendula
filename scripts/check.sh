@@ -22,6 +22,11 @@ release() {
 release >.lake/release.log 2>&1 &
 releasing=$!
 
+# The verdicts of realistic programs. It runs the compiled command in processes of its own, so it
+# goes beside the tests below too, and "wait" fails the check if it failed.
+lake env lean -DwarningAsError=true --run TestRealisticPrograms.lean >.lake/realistic.log 2>&1 &
+realistic=$!
+
 # The acceptance tests, each by name: a missing file fails the check.
 lake env lean -DwarningAsError=true --run TestProof.lean
 lake env lean -DwarningAsError=true --run TestTables.lean
@@ -42,6 +47,8 @@ lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 # Before the guards, which use both cores themselves.
 wait "$releasing" || { cat .lake/release.log; exit 1; }
 cat .lake/release.log
+wait "$realistic" || { cat .lake/realistic.log; exit 1; }
+cat .lake/realistic.log
 
 # The guards, then K/2. TestGuardCode.lean goes first: the files that import Pendula can only be
 # trusted once it has checked what Pendula adds to their syntax.
