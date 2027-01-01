@@ -83,6 +83,11 @@ private def testViews (tmp : System.FilePath) : IO Unit := do
   check (atX.getObjValD "rawByteStart" == toJson 6 &&
     atX.getObjValD "normalizedByteStart" == toJson 5) "coordonnées CRLF et UTF-8"
 
+-- "Twice `x` is one of the first `k` odd numbers": no integer satisfies it, but each disjunct has a
+-- rational solution, so a case split on one inequality at a time needs about 2k² nodes to refute it.
+private def twiceIsOdd (x : String) (k : Nat) : String :=
+  String.intercalate " or " ((List.range k).map fun i => s!"as_int({x})+as_int({x})=as_int({2*i+1})")
+
 private def testComparisons (tmp : System.FilePath) : IO Unit := do
   let root := tmp / "src"
   IO.FS.createDir root
@@ -133,7 +138,8 @@ private def testComparisons (tmp : System.FilePath) : IO Unit := do
   let undecided ← mutation (source.replace "x>=0 and x<Limit::N" "as_int(x)+as_int(x)=as_int(1)")
   check (undecided.verdict == .indeterminate &&
     undecided.functions.any (·.classification == some "PROOF_NOT_FOUND")) "absence de preuve confondue avec une différence"
-  let many := String.intercalate " and " (List.replicate 9 "(x=0 or x=1)")
+  -- Over the branch limits, and over 8,192 nodes of case split.
+  let many := twiceIsOdd "x" 70
   let limited ← mutation (source.replace "x>=0 and x<Limit::N" many)
   check (limited.verdict == .indeterminate && limited.functions.any (·.classification == some "LIMIT"))
     "limite confondue avec une équivalence"
@@ -204,8 +210,8 @@ private def testPrerequisites (tmp : System.FilePath) : IO Unit := do
   let version := fun (clauses body : String) => do
     IO.FS.writeFile (root / "M.pdl") ("module M;\nfn f(n:I32) -> I32\n" ++ clauses ++ "\n{" ++ body ++ "}")
     reopen (← capture root tmp)
-  let many := String.intercalate "\n" ((List.range 7).map fun i =>
-    s!"ensures p{i+1}: result = 0 or result = 1;")
+  -- True for every `n`, but its proof is over the branch limits, and over 8,192 nodes of case split.
+  let many := s!"ensures p: not ({twiceIsOdd "n" 66}) or result = 1;"
   let limited ← version many "0"
   let faulty ← version "ensures p: result = 0;" "1"
   for mutation in [false, true] do
