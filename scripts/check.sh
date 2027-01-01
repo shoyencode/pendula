@@ -66,4 +66,12 @@ verify() {
 verify 0 PROVED examples-precise
 verify 1 REFUTED examples
 
+# The release recipe of DISTRIBUTION.md: package the sources listed in tools/files.txt, install the package into a
+# new directory and run "produce" there.
+rm -rf .lake/release
+mkdir -p .lake/release
+sha=$(bash tools/bundle.sh pack .lake/release/pendula.tar.gz)
+PENDULA_LEAN_HOME=$home bash tools/bundle.sh install .lake/release/pendula.tar.gz "$sha" .lake/release/full
+(cd .lake/release/full && lake --no-cache env lean -DwarningAsError=true --run TestRelease.lean produce out)
+
 echo "Tests, proofs and checker done in ${SECONDS}s"
