@@ -1,0 +1,18 @@
+module Clauses;
+fn same(x: I32) -> I32
+  ensures base: result = x;
+  ensures c0: x = 0 implies result = x;
+  ensures c1: x = 1 implies result = x;
+  ensures c2: x = 2 implies result = x;
+  ensures c3: x = 3 implies result = x;
+  ensures c4: x = 4 implies result = x;
+  ensures c5: x = 5 implies result = x;
+  ensures c6: x = 6 implies result = x;
+  ensures c7: x = 7 implies result = x;
+  ensures c8: x = 8 implies result = x;
+  ensures c9: x = 9 implies result = x;
+  ensures c10: x = 10 implies result = x;
+  ensures c11: x = 11 implies result = x;
+{
+  x
+}
