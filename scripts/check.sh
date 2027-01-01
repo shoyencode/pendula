@@ -27,6 +27,7 @@ lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 lake env lean -DwarningAsError=true TestGuardCode.lean
 lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
+lake env lean -DwarningAsError=true TestAxiomsPilot.lean
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
