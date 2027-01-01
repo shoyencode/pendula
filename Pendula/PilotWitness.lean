@@ -80,7 +80,7 @@ def evalLin' (unit : UnitK) (term : Lin) (values : Assignment) : Work Nat := do
   unless pairs.length ≤ maxSlots && width * pairs.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
   let coefficients := coeffs.flatMap (paddedDigits' width)
   let valuation := pairs.flatMap fun (_, v) => bitsLE 32 v
-  natResult' (← called unit "NoyauTemoin::scalaire"
+  natResult' (← called unit "KernelWitness::scalar"
     [vectorValue (digits term.bias), vectorValue coefficients, vectorValue valuation,
       .num (Int.ofNat width), .num (Int.ofNat pairs.length)])
 
@@ -89,7 +89,7 @@ theorem evalLin_eq : evalLin = evalLin' := by
 
 /-- `le` of the pilot, restated in the same way. -/
 def le' (unit : UnitK) (a b : Nat) : Work Bool := do
-  match ← called unit "NoyauSomme::infOuEgal" [vectorValue (digits a), vectorValue (digits b)] with
+  match ← called unit "KernelSum::lessOrEqual" [vectorValue (digits a), vectorValue (digits b)] with
   | .success (.truth result) => return result
   | .failure reason => throw ("NAT_DIGIT_" ++ reason)
   | _ => throw "NAT_DIGIT_RESULT"
@@ -118,7 +118,7 @@ theorem le_exact {a b : Nat} {r : Bool} {budget left : Budget}
     · exact (run_throw_ok h).elim
   subst answered
   have call := called_fn (by rfl) ran
-  have exact_ := infOuEgal_spec call
+  have exact_ := lessOrEqual_spec call
   injection exact_ with exact_
   rw [exact_, value_nat, value_nat]
   simp
@@ -229,7 +229,7 @@ theorem evalLin_exact {term : Lin} {values : Assignment} {n : Nat} {budget left 
     exact (run_throw_ok bad).elim
   rename_i shaped
   obtain ⟨rfl, _⟩ := run_pure_ok h
-  obtain ⟨r, isVector, total⟩ := scalaire_spec call
+  obtain ⟨r, isVector, total⟩ := scalar_spec call
   cases isVector
   have inRange : ∀ x ∈ items.toList, 0 ≤ x ∧ x.toNat < radix := by
     intro x member
