@@ -1,0 +1,13 @@
+module KernelBlocks;
+
+fn blockEnd(start: I32, width: I32, length: I32) -> Result<I32, Invalid>
+  ensures range:
+    if start >= 0 and width > 0 and length <= 8192 and
+       as_int(start) + as_int(width) <= as_int(length)
+    then result = ok(start + width)
+    else result = error(Invalid);
+{
+  if length < 1 or length > 8192 or start < 0 or width < 1 then error(Invalid)
+  else if start > length - width then error(Invalid)
+  else ok(start + width)
+}
