@@ -312,18 +312,86 @@ private def testSearch (tmp : FilePath) : IO Unit := do
   let c ← Search.generate small
   check (!c.records.any Record.hasSplit && c.format == formatVersion) "a split within the limits"
 
--- A split too heavy for the official checker is not produced: the function keeps an open
--- goal, and the run goes on to report the other function.
-private def testHeavy (tmp : FilePath) : IO Unit := do
-  let f ← capture tmp "heavy" s!"module M; {excluded 35 "big" "x"} {excluded 1 "bad" "99"}"
-  let [big, _] ← IO.ofExcept (obligations f) | throw <| IO.userError "two functions expected"
-  let (record, reasons) := Search.recordWithReasons big
+-- The splits of all the goals of a function share the bounds of the search.
+private def testBounds (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "bounds" s!"module M; {excluded 35 "big" "x"}"
+  let (record, reasons) := Search.recordWithReasons (← only f)
   check (record.violation.isSplit && reasons == [("unique", "BRANCH_LIMIT")])
     "the splits of a function are not bounded together"
-  let .ok report ← (replay f (← Search.generate f)).run
-    | throw <| IO.userError "a heavy function ends the run"
-  check (report.functions.map (·.verdict.label) == ["INDETERMINATE", "REFUTED"])
-    "a heavy function hides the other one"
+  -- A large formula behind two inequalities: two nodes walk it twice.
+  let test := fun (a b : Nat) => Formula.test ⟨.const a, .add (.var 0) (.const b)⟩
+  let large := fun (depth : Nat) =>
+    (List.range depth).foldl (fun f _ => Formula.both f f) (test 0 0)
+  let goal := fun (depth : Nat) =>
+    Formula.both (.test ⟨.var 0, .const 0⟩) (.both (test 1 0) (large depth))
+  check (Search.search 1 (goal 18)).1.isSplit "a split within the work of the search"
+  check ((Search.search 1 (goal 20)).2 == some "BRANCH_LIMIT") "the work of a search is not bounded"
+
+-- A price ladder of `steps` on `y`, with `n` excluded values of `x`: its split is within the
+-- bounds of the search and over the kernel limit of the official checker (issue 67, review).
+private def ladder (n steps : Nat) : String :=
+  let chain := (List.range steps).foldr
+    (fun i rest => s!"if y<{10*i} then {i} else {rest}") (toString steps)
+  s!"fn f(x:I32,y:I32) -> I32 {many n} ensures same: result=({chain}); \{{chain}}"
+
+private def bad : String := "fn bad(x:I32) -> I32 ensures same: result=x; {99}"
+
+private def verdicts (action : Control Report) : IO (List String) := do
+  let .ok report ← action.run | return ["the run ended"]
+  return report.functions.map (·.verdict.label)
+
+-- What `prove` writes, as the official checker reads it.
+private def proved (f : Frozen) (bytes : Nat := maxCertificateBytes)
+    (allocations : Nat := maxRunAllocations) : IO (List String) := do
+  let .ok c ← (Pendula.Proof.generate f bytes allocations).run
+    | throw <| IO.userError "no certificate"
+  verdicts (replay f c)
+
+private def testHeavy (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "heavy" s!"module M; {ladder 16 6} {bad}"
+  let [big, _] ← IO.ofExcept (obligations f) | throw <| IO.userError "two functions expected"
+  check (Search.record big).hasSplit "the search no longer splits the heavy function"
+  check ((← proved f) == ["INDETERMINATE", "REFUTED"]) "a heavy function hides the other one"
+
+-- The file and the run have limits too: the splits that would pass them are left out.
+private def testRoom (tmp : FilePath) : IO Unit := do
+  let fn := fun (name : String) =>
+    s!"fn {name}(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let f ← capture tmp "room" s!"module M; {fn "a"} {fn "b"} {bad}"
+  check ((← proved f) == ["PROVED", "PROVED", "REFUTED"]) "splits within the limits"
+  let whole ← IO.ofExcept ((← (Pendula.Proof.generate f).run).mapError (·.issue.tag))
+  -- Room for the splits of one function only.
+  check ((← proved f (whole.encode.utf8ByteSize - 100)) ==
+    ["PROVED", "INDETERMINATE", "REFUTED"]) "splits past the size of a certificate"
+  check ((← proved f maxCertificateBytes 0) ==
+    ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
+
+-- `diff` and `mutations` compare again without splits what a kernel limit ended. The checks
+-- here stop where the test wants them to.
+private def testAgain (tmp : FilePath) : IO Unit := do
+  let split := fun (name : String) =>
+    s!"fn {name}(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let f ← capture tmp "again" s!"module M; {excluded 1 "a" "x"} {split "b"} {split "c"}"
+  let proves := fun (r : Record) =>
+    r.violation.isClosed && r.undefinedPost.isClosed && r.ambiguous.isClosed
+  -- `start` runs when the checks are made, once for each run.
+  let run := fun (start : IO Unit) (ends : Record → IO Bool) => do
+    let checks : IO Comparison.Checks := do
+      start
+      return (fun _ r => do
+        if ← ends r then block "KERNEL_STEPS"
+        return proves r, fun _ _ _ => pure ())
+    verdicts (Comparison.fitted fun attempt => Comparison.analyzeWith checks f f false attempt)
+  -- One function is too heavy with its splits: the others keep theirs.
+  check ((← run (pure ()) fun r => pure (r.name == "M::b" && r.hasSplit)) ==
+    ["PROVED", "INDETERMINATE", "PROVED"]) "a function over its limit takes from the others"
+  -- The run is too heavy once a split has been checked: only a run without any split passes.
+  let seen ← IO.mkRef false
+  check ((← run (seen.set false) fun r => do
+    if r.hasSplit then seen.set true
+    seen.get) == ["PROVED", "INDETERMINATE", "INDETERMINATE"]) "a run over its limit is not done again"
+  -- A limit that does not come from a split still ends the run.
+  check ((← run (pure ()) fun _ => pure true) == ["the run ended"]) "a limit is hidden"
 
 -- The comparisons of one function share that bound too. The checks accept everything here:
 -- only what the search leaves open is looked at.
@@ -344,6 +412,9 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testRefutations tmp
   testWork tmp
   testSearch tmp
+  testBounds tmp
   testHeavy tmp
+  testRoom tmp
+  testAgain tmp
   testShared tmp
   IO.println "split certificates: OK"

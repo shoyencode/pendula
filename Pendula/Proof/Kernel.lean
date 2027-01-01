@@ -29,6 +29,10 @@ private def isolated {α : Type} (check : Control α) : Control α := do
   if total > maxRunAllocations then block "KERNEL_STEPS"
   return value
 
+/-- The allocations counted against `maxRunAllocations` since the run started. Only the producer
+of certificates reads them (`fitted`, `Comparison.lean`). -/
+def runUsed : IO Nat := modelBase.atomically do return (← get).2
+
 def environment : IO Environment := do
   unless Lean.versionString == "4.37.1" &&
       Lean.githash == "6be762c4573d467cf3159beda61a8e74cc269a36" do
