@@ -1,7 +1,7 @@
 import Pendula.PilotWitnessArith
 
 /-!
-The linear evaluation of the pilot, `NoyauTemoin::scalaire`: the bias plus, block
+The linear evaluation of the pilot, `KernelWitness::scalar`: the bias plus, block
 by block, each coefficient times its input value.
 -/
 
@@ -11,10 +11,10 @@ namespace Pendula.Proof.Pilot.Witness
 
 open Pendula.Front Pendula.Proof.Pilot
 
-theorem fin_spec {d l n : Int} {v : Value}
-    (h : Fn prt "NoyauBlocs::fin" [.num d, .num l, .num n] (.success v)) :
+theorem blockEnd_spec {d l n : Int} {v : Value}
+    (h : Fn prt "KernelBlocks::blockEnd" [.num d, .num l, .num n] (.success v)) :
     v = .num (d + l) ∧ 0 ≤ d ∧ 1 ≤ l := by
-  open_fn h "NoyauBlocs::fin"
+  open_fn h "KernelBlocks::blockEnd"
   obtain ⟨⟨x, ⟨y, first, second⟩, rfl, width⟩, _, rfl⟩ := h
   have middle : y = .truth false ∧ 0 ≤ d := by
     rcases second with ⟨rfl, ⟨n, _⟩ | ⟨_, bad⟩⟩ | ⟨_, ⟨_, bad⟩ | ⟨_, bad⟩⟩
@@ -23,31 +23,31 @@ theorem fin_spec {d l n : Int} {v : Value}
   exact ⟨rfl, middle.2, width⟩
 
 def resultState (total : Array Int) (valid : Bool) : Value :=
-  .record "NoyauTemoin::Etat" [("total", .vector total), ("valid", .truth valid)]
+  .record "KernelWitness::State" [("total", .vector total), ("valid", .truth valid)]
 
 def cursor (total : Array Int) (valid : Bool) (coeffStart valueStart : Int) : Value :=
-  .record "NoyauTemoin::Cursor" [("state", resultState total valid),
+  .record "KernelWitness::Cursor" [("state", resultState total valid),
     ("coeffStart", .num coeffStart), ("valueStart", .num valueStart)]
 
-theorem avance_spec {c b t : Array Int} {ok : Bool} {v : Value}
-    (h : Fn prt "NoyauTemoin::avance" [.vector c, .vector b, resultState t ok] v) :
+theorem advance_spec {c b t : Array Int} {ok : Bool} {v : Value}
+    (h : Fn prt "KernelWitness::advance" [.vector c, .vector b, resultState t ok] v) :
     ∃ t' ok', v = resultState t' ok' ∧ (ok' = true → ok = true ∧
       value t'.toList = value t.toList + value c.toList * bits b.toList) := by
   unfold resultState at h
-  open_fn h "NoyauTemoin::avance"
+  open_fn h "KernelWitness::advance"
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨_, multiplied, ⟨_, added, rfl⟩ | ⟨_, _, _, rfl⟩⟩ |
     ⟨_, _, _, rfl⟩⟩
   · exact ⟨t, false, rfl, fun bad => by cases bad⟩
-  · obtain ⟨p, rfl, product⟩ := produit_spec multiplied
+  · obtain ⟨p, rfl, product⟩ := product_spec multiplied
     obtain ⟨r, rfl, sum⟩ := sumDigits_spec added
     exact ⟨r, true, rfl, fun _ => ⟨rfl, by rw [sum, product]⟩⟩
   · exact ⟨t, false, rfl, fun bad => by cases bad⟩
   · exact ⟨t, false, rfl, fun bad => by cases bad⟩
 
-theorem arret_spec {t : Array Int} {ok : Bool} {s u : Int} {v : Value}
-    (h : Fn prt "NoyauTemoin::arret" [cursor t ok s u] v) : v = cursor t false s u := by
+theorem stop_spec {t : Array Int} {ok : Bool} {s u : Int} {v : Value}
+    (h : Fn prt "KernelWitness::stop" [cursor t ok s u] v) : v = cursor t false s u := by
   unfold cursor resultState at h
-  open_fn h "NoyauTemoin::arret"
+  open_fn h "KernelWitness::stop"
   exact h
 
 /-- A block of `count` items from `start`. -/
@@ -67,26 +67,26 @@ private theorem bits_trimmed (xs : List Int) (last : Nat)
   rw [List.take_of_length_le (Nat.le_add_left _ _)] at whole
   exact whole.symm
 
-theorem avanceBloc_spec {c b t : Array Int} {w s u : Int} {ok : Bool} {v : Value}
-    (h : Fn prt "NoyauTemoin::avanceBloc" [.vector c, .vector b, .num w, cursor t ok s u] v) :
+theorem advanceBlock_spec {c b t : Array Int} {w s u : Int} {ok : Bool} {v : Value}
+    (h : Fn prt "KernelWitness::advanceBlock" [.vector c, .vector b, .num w, cursor t ok s u] v) :
     ∃ t' ok' s' u', v = cursor t' ok' s' u' ∧ (ok' = true → ok = true ∧ s' = s + w ∧ u' = u + 32 ∧
       (0 ≤ s → 0 ≤ u → value t'.toList = value t.toList +
         value (block c.toList s.toNat w.toNat) * bits (block b.toList u.toNat 32))) := by
   unfold cursor resultState at h
-  open_fn h "NoyauTemoin::avanceBloc"
-  have stops : ∀ {v : Value}, Fn prt "NoyauTemoin::arret" [cursor t ok s u] v →
+  open_fn h "KernelWitness::advanceBlock"
+  have stops : ∀ {v : Value}, Fn prt "KernelWitness::stop" [cursor t ok s u] v →
       ∃ t' ok' s' u', v = cursor t' ok' s' u' ∧ (ok' = true → ok = true ∧ s' = s + w ∧
         u' = u + 32 ∧ (0 ≤ s → 0 ≤ u → value t'.toList = value t.toList +
           value (block c.toList s.toNat w.toNat) * bits (block b.toList u.toNat 32))) := by
     intro v stopped
-    exact ⟨t, false, s, u, arret_spec stopped, fun bad => by cases bad⟩
+    exact ⟨t, false, s, u, stop_spec stopped, fun bad => by cases bad⟩
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨_, first, ⟨_, second, coeff, ⟨n, _, rfl, copyCoeff⟩,
     raw, ⟨m, _, rfl, copyRaw⟩, lastValue, ⟨m', _, rfl, findLast⟩, used, ⟨last, lastNonneg,
     isLast, copyUsed⟩, _, ⟨_, advanced, rfl⟩, _, ordered, rfl⟩ | ⟨_, _, _, stopped⟩⟩ |
     ⟨_, _, _, stopped⟩⟩
   · exact ⟨t, false, s, u, rfl, fun bad => by cases bad⟩
-  · obtain ⟨rfl, lowS, _⟩ := fin_spec first
-    obtain ⟨rfl, lowU, _⟩ := fin_spec second
+  · obtain ⟨rfl, lowS, _⟩ := blockEnd_spec first
+    obtain ⟨rfl, lowU, _⟩ := blockEnd_spec second
     obtain ⟨coeffItems, rfl, coeffIs, _⟩ := copied_block lowS copyCoeff
       (fun i acc after one => by
         obtain ⟨_, same, _, x, found, rfl⟩ := one
@@ -127,7 +127,7 @@ theorem avanceBloc_spec {c b t : Array Int} {w s u : Int} {ok : Bool} {v : Value
       · exact zeros j low inside
       · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [rawSize]; omega)]
         rfl
-    obtain ⟨t', ok', rfl, grows⟩ := avance_spec advanced
+    obtain ⟨t', ok', rfl, grows⟩ := advance_spec advanced
     simp [List.lookup] at ordered
     subst ordered
     refine ⟨t', ok', _, _, rfl, fun good => ?_⟩
@@ -144,12 +144,12 @@ def blocksSum (coefficients values : List Int) (width : Nat) : Nat → Int
   | k + 1 => blocksSum coefficients values width k +
       value (block coefficients (k * width) width) * bits (block values (k * 32) 32)
 
-theorem scalaire_spec {c b d : Array Int} {w n : Int} {v : Value}
-    (h : Fn prt "NoyauTemoin::scalaire" [.vector d, .vector c, .vector b, .num w, .num n]
+theorem scalar_spec {c b d : Array Int} {w n : Int} {v : Value}
+    (h : Fn prt "KernelWitness::scalar" [.vector d, .vector c, .vector b, .num w, .num n]
       (.success v)) :
     ∃ r : Array Int, v = .vector r ∧
       value r.toList = value d.toList + blocksSum c.toList b.toList w.toNat n.toNat := by
-  open_fn h "NoyauTemoin::scalaire"
+  open_fn h "KernelWitness::scalar"
   obtain ⟨⟨_, ⟨_, _, atLeast⟩, rfl, _⟩, _, _, _, _, _, _, _, final, ⟨_, _, rfl, loop⟩,
     ⟨_, _, ⟨_, _, rfl, stateLook⟩, isValid⟩, _, fields, ⟨_, _, shape, stateLook'⟩, totalLook⟩ := h
   have nonnegative : 0 ≤ w := by
@@ -161,7 +161,7 @@ theorem scalaire_spec {c b d : Array Int} {w n : Int} {v : Value}
         value d.toList + blocksSum c.toList b.toList w.toNat i)) loop
       ⟨d, true, 0, 0, rfl, fun _ => by simp [blocksSum]⟩ (fun i st after _ holds turn => by
     obtain ⟨t, ok, s, u, rfl, holds⟩ := holds
-    obtain ⟨t', ok', s', u', rfl, grows⟩ := avanceBloc_spec turn
+    obtain ⟨t', ok', s', u', rfl, grows⟩ := advanceBlock_spec turn
     refine ⟨t', ok', s', u', rfl, fun good => ?_⟩
     obtain ⟨before, rfl, rfl, total⟩ := grows good
     obtain ⟨sAt, uAt, sofar⟩ := holds before
