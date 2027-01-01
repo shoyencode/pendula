@@ -80,6 +80,7 @@ verify() {
   echo "$out"
   [[ $code == "$expected" ]]
   grep -qF "K/2 strict=$verdict" <<<"$out"
+  lake env lean -DwarningAsError=true --run examples-noyau/TestNoyauBranches.lean "$snapshot" "$certificate" "$sources"
 }
 verify 0 PROVED examples-precise
 verify 1 REFUTED examples
