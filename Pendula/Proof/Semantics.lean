@@ -12,6 +12,9 @@ structure Obligation where
   model : Model
   sites : Array Issue
   tableProfile : Bool := false
+  /-- The formulas of the function are over the budget: `model` is `Model.refused` and
+  not the program. Nothing is searched or shown for it. -/
+  notBuilt : Bool := false
 
 def maxSymbolicSteps := 4096
 def maxFormulaSize := 5000000 -- nodes of one formula to prove
@@ -345,16 +348,19 @@ def Model.fits (m : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSome
   discard <| chargeQuery (fun a => chargeQuery (fun b => chargeNodes (formulaSize (a.different b)))
     m.right) m.left room
 
-/-- Stands for a formula that is not built. It is small, true, and over the branch
-limits (512 branches): the search does not look at it and no checker closes it. -/
+/-- Stands for a formula that is not built. It is small, true for every input, and over
+the branch limits (512 branches). -/
 def overBudget : Formula :=
   (List.range 9).foldl (fun f _ => .both f (.either (.lit true) (.lit true))) (.lit true)
 
 /-- The model of a function whose formulas are over the budget: each of its goals stays
-open, with `BRANCH_LIMIT`, and the other functions are still checked. -/
+open, with `BRANCH_LIMIT`, and the other functions are still checked. No proof closes its
+four formulas, as each holds for some input. A witness of its domain is still accepted:
+the evaluator runs the real precondition on it. -/
 def Model.refused : Model :=
-  ⟨.branch overBudget (.stop (.returned (.flag (.lit true)))) (.stop .outside),
-    .stop .outside, .stop .outside, .stop .outside⟩
+  let returns := fun b => Flow.stop (.returned (.flag (.lit b)))
+  ⟨.branch overBudget (returns true) (.stop .outside), .stop .outside,
+    .branch (.test ⟨.var 0, .const 0⟩) (.stop (.fault 0)) (returns true), returns false⟩
 
 def Model.budgeted (m : Model) (cap : Nat := maxFormulaSize) : Model :=
   if m.fits cap then m else .refused
@@ -398,7 +404,8 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       constants := (d.name.text, value) :: constants
     else
       let (model, work) ← named ((describe ctx).run {})
-      goals := goals.push {decl := d, model := model.budgeted, sites := work.sites, tableProfile}
+      goals := goals.push
+        ⟨d, model.budgeted, work.sites, tableProfile, !model.fits⟩
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
 

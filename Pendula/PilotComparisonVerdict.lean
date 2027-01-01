@@ -70,7 +70,8 @@ private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b :
       (fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e)
       id a b before after q) (goal, finding, .proved)) : q.Empty := by
   rw [(comparison_unfold% evidence)] at h
-  generalize Search.search a.slots q = found at h
+  dsimp only at h
+  generalize Search.searchBuilt _ a.slots q = found at h
   obtain ⟨answer, reason⟩ := found
   dsimp only at h
   cases answer with

@@ -95,10 +95,14 @@ def search (width : Nat) (goal : Formula) : Evidence × Option String := Id.run 
 
 def solve (width : Nat) (goal : Formula) : Evidence := (search width goal).1
 
+-- A goal that stands for a formula over the budget is not looked at.
+def searchBuilt (built : Bool) (width : Nat) (goal : Formula) : Evidence × Option String :=
+  if built then search width goal else (.unknown, some "BRANCH_LIMIT")
+
 -- Search limits explain an open goal in a live comparison. They are not
 -- evidence and must not be taken from a producer's certificate.
 def recordWithReasons (o : Obligation) : Record × List (String × String) :=
-  let decideGoal := search o.slots
+  let decideGoal := searchBuilt (!o.notBuilt) o.slots
   let (domain, d) := decideGoal o.model.domain
   let (violation, v) := decideGoal o.model.violation
   let (undefinedPost, p) := decideGoal o.model.undefinedPost

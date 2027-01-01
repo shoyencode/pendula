@@ -110,7 +110,8 @@ private def comparedBody (a b : Model) : Formula :=
 
 private def evidence (check : Nat → Formula → Evidence → Control Unit) (id : String) (a b : Obligation)
     (before after : UnitK) (q : Formula) : Control (Goal × Option Finding × Verdict) := do
-  let (answer, reason) := Search.search a.slots q
+  let built := id != "BEHAVIOR" || bodiesFit a.model b.model
+  let (answer, reason) := Search.searchBuilt built a.slots q
   let reverse := id.startsWith "REVERSE"
   let isDomain := id == "COMP-1" || id == "REVERSE-1"
   if let .unknown := answer then
