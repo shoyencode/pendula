@@ -7,21 +7,21 @@ open Pendula.Front
 private def radix : Nat := 1073741824
 
 private def arg (high low : Int) : String :=
-  "NoyauNat::Nat60{low:" ++ toString low ++ ",high:" ++ toString high ++ "}"
+  "KernelNat::Nat60{low:" ++ toString low ++ ",high:" ++ toString high ++ "}"
 
 private def packed (n : Nat) : Value :=
-  .record "NoyauNat::Nat60" [("low", .num (Int.ofNat (n % radix))),
+  .record "KernelNat::Nat60" [("low", .num (Int.ofNat (n % radix))),
     ("high", .num (Int.ofNat (n / radix)))]
 
 private def check (u : UnitK) (entry : String) (xs : List String) (expected : Value) : IO Unit := do
-  match u.run ("NoyauNat::" ++ entry) xs with
+  match u.run ("KernelNat::" ++ entry) xs with
   | .ok actual =>
     unless actual == expected do
-      throw <| IO.userError s!"{entry} {xs}: {actual.render}; attendu {expected.render}"
+      throw <| IO.userError s!"{entry} {xs}: {actual.render}; expected {expected.render}"
   | .error issue => throw <| IO.userError (toString issue)
 
 def main : IO Unit := do
-  let path := "examples-noyau/Naturels.pdl"
+  let path := "examples-noyau/Naturals.pdl"
   let source ← match parseSource path (← IO.FS.readFile path) with
     | .ok source => pure source
     | .error issue => throw <| IO.userError (toString issue)

@@ -242,7 +242,7 @@ def called (unit : UnitK) (entry : String) (args : List Value) : Work Value :=
   evaluatedWith fun fuel => do (← prepareValues unit entry []) args fuel
 
 def decision (unit : UnitK) (entry : String) (args : List Bool) : Work Bool := do
-  match ← called unit ("NoyauDecision::" ++ entry) (args.map .truth) with
+  match ← called unit ("KernelDecision::" ++ entry) (args.map .truth) with
   | .truth b => return b
   | _ => throw "DECISION_SHAPE"
 
@@ -269,10 +269,10 @@ private def calledNat (unit : UnitK) (entry : String) (args : List Value) : Work
   natResult (← called unit entry args)
 
 private def sum (unit : UnitK) (a b : Nat) : Work Nat :=
-  calledNat unit "NoyauSomme::sumDigits" (natValues [a, b])
+  calledNat unit "KernelSum::sumDigits" (natValues [a, b])
 
 def le (unit : UnitK) (a b : Nat) : Work Bool := do
-  match ← called unit "NoyauSomme::infOuEgal" (natValues [a, b]) with
+  match ← called unit "KernelSum::lessOrEqual" (natValues [a, b]) with
   | .success (.truth result) => return result
   | .failure reason => throw ("NAT_DIGIT_" ++ reason)
   | _ => throw "NAT_DIGIT_RESULT"
@@ -284,7 +284,7 @@ def evalLin (unit : UnitK) (term : Lin) (values : Assignment) : Work Nat := do
   unless pairs.length ≤ maxSlots && width * pairs.length ≤ maxVectorItems do throw "VECTOR_LIMIT"
   let coefficients := coeffs.flatMap (paddedDigits width)
   let valuation := pairs.flatMap fun (_, v) => bitsLE 32 v
-  calledNat unit "NoyauTemoin::scalaire"
+  calledNat unit "KernelWitness::scalar"
     [vectorValue (digits term.bias), vectorValue coefficients, vectorValue valuation,
       .num (Int.ofNat width), .num (Int.ofNat pairs.length)]
 
@@ -418,7 +418,7 @@ private def circuitBatches (code : List Int) : Array Nat :=
 
 def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
     Work Bool := do
-  let run ← match prepareValues unit "NoyauCircuit::avancer" [.vector code.toArray] with
+  let run ← match prepareValues unit "KernelCircuit::proceed" [.vector code.toArray] with
     | .ok run => pure run
     | .error issue => throw issue.tag
   let batches := circuitBatches code
@@ -428,8 +428,8 @@ def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
   for _ in [:code.length + 1] do
     let some batch := batches[pc.toNat]? | throw "CIRCUIT_SHAPE"
     let result ← evaluatedWith (run [.num pc, .num head, .num (Int.ofNat batch)])
-    let .success (.record "NoyauOpcodes::Etat"
-        [("pc", .num next), ("valeur", .num value), ("demande", .num atom)]) := result
+    let .success (.record "KernelOpcodes::State"
+        [("pc", .num next), ("value", .num value), ("request", .num atom)]) := result
       | throw "CIRCUIT_SHAPE"
     unless pc ≤ next && next ≤ length && (-1 : Int) ≤ value && value ≤ 1 &&
         (-1 : Int) ≤ atom do throw "CIRCUIT_SHAPE"
@@ -466,7 +466,7 @@ private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List
 def compareColumn (unit : UnitK) (lhs rhs weights : List Nat) (strict : Bool) :
     Work Bool := do
   let args ← columnArgs lhs rhs weights strict
-  match ← called unit "NoyauColonnes::comparer" args with
+  match ← called unit "KernelColumns::compare" args with
   | .success (.truth result) => return result
   | .failure _ => throw "WEIGHTS_SHAPE"
   | _ => throw "NAT_DIGIT_RESULT"
