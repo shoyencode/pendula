@@ -84,9 +84,34 @@ private def differentPaths (a b : Flow) : Formula :=
 private def differentBody (a b : Model) : Formula :=
   .both a.domain (.both b.domain (differentPaths a.checkedBody b.checkedBody))
 
+-- The count of `differentBody`, which pairs the paths of two bodies.
+private def chargePaths : Flow → Flow → Nat → Option Nat
+  | .stop x, b, room =>
+    if x.accepted then chargeQuery (fun y => chargeNodes (formulaSize (x.different y))) b room
+    else chargeNodes 1 room
+  | .restrict g y, b, room => do chargePaths y b (← chargeNodes (1 + formulaSize g) room)
+  | .branch g y n, b, room => do
+    let room ← chargeNodes (4 + 2 * formulaSize g) room
+    let (yes, no) := match b with
+      | .branch h t f => if g == h then (t,f) else (b,b)
+      | _ => (b,b)
+    chargePaths n no (← chargePaths y yes room)
+
+/-- Whether the formula that compares the two bodies has at most `cap` nodes. -/
+def bodiesFit (a b : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSome do
+  let one := fun (_ : Exit) room => chargeNodes 1 room
+  let x := cap - (← chargeQuery one a.entry cap)
+  let y := cap - (← chargeQuery one b.entry cap)
+  chargePaths a.checkedBody b.checkedBody (← chargeNodes (2 + x + y) cap)
+
+-- Over the budget, only this comparison stays open, with `BRANCH_LIMIT`.
+private def comparedBody (a b : Model) : Formula :=
+  if bodiesFit a b then differentBody a b else overBudget
+
 private def evidence (check : Nat → Formula → Evidence → Control Unit) (id : String) (a b : Obligation)
     (before after : UnitK) (q : Formula) : Control (Goal × Option Finding × Verdict) := do
-  let (answer, reason) := Search.search a.slots q
+  let built := id != "BEHAVIOR" || bodiesFit a.model b.model
+  let (answer, reason) := Search.searchBuilt built a.slots q
   let reverse := id.startsWith "REVERSE"
   let isDomain := id == "COMP-1" || id == "REVERSE-1"
   if let .unknown := answer then
@@ -160,7 +185,7 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   let mut requests := [("COMP-1", lostDomain a.model b.model), ("COMP-2", lostGuarantee a.model b.model)]
   if mutation then
     requests := requests ++ [("REVERSE-1", lostDomain b.model a.model),
-      ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", differentBody a.model b.model)]
+      ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", comparedBody a.model b.model)]
   for (id, q) in requests do
     let (goal, finding, status) ← if id.startsWith "REVERSE" then
       evidence checkEvidence id b a current old q
