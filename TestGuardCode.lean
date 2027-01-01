@@ -97,7 +97,10 @@ private def opaques : List String := [
   "_private.Pendula.Proof.Semantics.0.Pendula.Proof.arguments",
   "Pendula.Diagnostics.valueJson",
   "_private.Pendula.Render.0.Pendula.Diagnostics.variableNames",
-  "_private.Pendula.Proof.Kernel.0.Pendula.Proof.Kernel.modelBase"]
+  "_private.Pendula.Proof.Kernel.0.Pendula.Proof.Kernel.modelBase",
+  "Pendula.Proof.Pilot.instToExprTy.toExpr",
+  "Pendula.Proof.Pilot.instToExprValue.toExpr",
+  "Pendula.Proof.Pilot.instToExprTree.toExpr"]
 
 /-- Is `T.ctorIdx` the one that Lean writes for a type with many constructors? Through
 `implemented_by`, it runs an `unsafe` function that reads the tag of the value in memory:
