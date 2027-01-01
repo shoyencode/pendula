@@ -14,6 +14,7 @@ structure Obligation where
   tableProfile : Bool := false
 
 def maxSymbolicSteps := 4096
+def maxFormulaSize := 5000000 -- nodes of one formula to prove
 
 private structure Work where
   fuel : Nat := maxSymbolicSteps
@@ -311,6 +312,38 @@ private partial def implementation (ctx : Context) : Build Flow := do
       (some ctx.decl.name) (pure (ret result))
 end
 
+-- The size of a formula is counted on the flows, before it is built: "unique" is the
+-- contract times itself. `room` is what is left of the budget; the count stops when it
+-- runs out, so it never costs more than the budget.
+def chargeNodes (n room : Nat) : Option Nat := if n ≤ room then some (room - n) else none
+
+def formulaSize : Formula → Nat
+  | .lit _ | .test _ => 1
+  | .neg a => 1 + formulaSize a
+  | .both a b | .either a b => 1 + formulaSize a + formulaSize b
+
+/-- What is left of `room` after `t.query`, whose exits `q` charges. An upper bound:
+a restriction that ignores excluded inputs builds a little less than what is charged. -/
+def chargeQuery (q : Exit → Nat → Option Nat) : Flow → Nat → Option Nat
+  | .stop out, room => q out room
+  | .branch g y n, room => do
+    let room ← chargeNodes (4 + 2 * formulaSize g) room
+    chargeQuery q n (← chargeQuery q y room)
+  | .restrict g y, room => do
+    let room ← chargeNodes (4 + 2 * formulaSize g) room
+    q .outside (← chargeQuery q y room)
+
+/-- Whether each of the four formulas of `m` has at most `cap` nodes. -/
+def Model.fits (m : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSome do
+  let one := fun (_ : Exit) room => chargeNodes 1 room
+  let domain := cap - (← chargeQuery one m.entry cap)
+  -- violation: two queries of the entry, the domain and the body
+  discard <| chargeQuery one m.checkedBody (← chargeNodes (2 + 2 * domain) cap)
+  let room ← chargeNodes (1 + domain) cap
+  discard <| chargeQuery one m.left room
+  discard <| chargeQuery (fun a => chargeQuery (fun b => chargeNodes (formulaSize (a.different b)))
+    m.right) m.left room
+
 private def describe (ctx : Context) : Build Model := do
   let params ← liftExcept (inputBindings ctx.decl symbolic)
   let (inputs, locals) := boundedBindings params
@@ -350,6 +383,7 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       constants := (d.name.text, value) :: constants
     else
       let (model, work) ← named ((describe ctx).run {})
+      unless model.fits do throw (d.name.message "BRANCH_LIMIT" d.name.text)
       goals := goals.push {decl := d, model, sites := work.sites, tableProfile}
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
