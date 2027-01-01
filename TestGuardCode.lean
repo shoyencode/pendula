@@ -66,13 +66,32 @@ private def checkedExtensions : List String := [
   "Lean.Compiler.implementedByAttr", "Lean.regularInitAttr", "Lean.Parser.parserExtension",
   "Lean.Elab.macroAttribute", "Lean.Elab.Term.termElabAttribute"]
 
-/-- The syntax that Pendula's proofs add for each other. -/
-private def syntaxKinds : List String := [
-  "Pendula.Proof.Pilot.«termCompiled_pilot%»",
-  "Pendula.Front.«termReduced%_»",
-  "Pendula.Proof.Pilot.Witness.tacticOpen_fn__",
-  "Pendula.Proof.Pilot.Witness.«termPilot_private%_»",
-  "Pendula.Proof.Pilot.Witness.«termPilot_unfold%_»"]
+/-- The syntax that Pendula's proofs add for each other: its name, where it may be
+written and the word it starts with. With another word, such as `example` or `rfl`, it
+could change what a later guard reads. -/
+private def syntaxes : List (String × Name × String) := [
+  ("Pendula.Proof.Pilot.«termCompiled_pilot%»", `term, "compiled_pilot%"),
+  ("Pendula.Front.«termReduced%_»", `term, "reduced%"),
+  ("Pendula.Proof.Pilot.Witness.tacticOpen_fn__", `tactic, "open_fn"),
+  ("Pendula.Proof.Pilot.Witness.«termPilot_private%_»", `term, "pilot_private%"),
+  ("Pendula.Proof.Pilot.Witness.«termPilot_unfold%_»", `term, "pilot_unfold%")]
+
+private def syntaxKinds : List String := syntaxes.map (·.1)
+
+/-- The word that a syntax starts with, if it cannot be left out. -/
+private partial def firstWord : Expr → Option String
+  | .app (.const ``ParserDescr.symbol _) (.lit (.strVal word)) => some word
+  | .app (.app (.const ``ParserDescr.nonReservedSymbol _) (.lit (.strVal word))) _ => some word
+  | .app (.app (.app (.const ``ParserDescr.node _) _) _) body => firstWord body
+  | .app (.app (.app (.const ``ParserDescr.binary _) operator) left) _ =>
+    if operator == toExpr `andthen then firstWord left else none
+  | _ => none
+
+private def listedSyntax (env : Environment) (category name : Name) : Bool :=
+  let word := (env.find? name).bind (·.value?) |>.bind firstWord
+  syntaxes.any fun (kind, expected, start) =>
+    kind == name.toString && category == expected &&
+      word.map (·.trimAscii.toString) == some start
 
 /-- The one initializer: the official checker's cache of its base environment. -/
 private def initializers : List String :=
@@ -208,8 +227,8 @@ private def codeFailures (env : Environment) : Array String := Id.run do
     bad := bad ++ keyed module (Elab.Term.termElabAttribute.ext.ext.getModuleEntries env i)
     for entry in Parser.parserExtension.ext.getModuleEntries env i do
       match entry with
-      | .global (.parser _ name ..) | .scoped _ (.parser _ name ..) =>
-        unless syntaxKinds.contains name.toString do
+      | .global (.parser category name ..) | .scoped _ (.parser category name ..) =>
+        unless listedSyntax env category name do
           bad := bad.push s!"{module} adds the syntax {name}"
       | .global (.category name ..) | .scoped _ (.category name ..) =>
         bad := bad.push s!"{module} adds the syntax category {name}"
@@ -334,7 +353,8 @@ run_cmd do
     searchPathRef.modify (dir :: ·)
     let path := System.SearchPath.toString (← searchPathRef.get)
     let mut ofEntries : Array String := #[]
-    for file in entryFiles do
+    -- K/2's command starts a checker too.
+    for file in entryFiles ++ modules.toList.filter (· == `VerifyPendula) do
       ofEntries := ofEntries ++ (← entryFailures guard path dir file)
     let env ← load modules
     let (found, names) := inspect env

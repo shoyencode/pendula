@@ -34,6 +34,10 @@ private def guardWith (extra inVerify inMain file : String) : IO IO.Process.Outp
       let copy := dir / "lib" / (olean.toString.drop built.toString.length |>.drop 1).toString
       if let some parent := copy.parent then IO.FS.createDirAll parent
       IO.FS.writeBinFile copy (← IO.FS.readBinFile olean)
+    -- K/2's program is compiled from this example, beside the module that reads it.
+    IO.FS.createDirAll (dir / "examples-noyau")
+    for input in ← files (root / "examples-noyau") do
+      IO.FS.writeBinFile (dir / "examples-noyau" / input.fileName.get!) (← IO.FS.readBinFile input)
     IO.FS.writeFile (dir / "Main.lean") ((← IO.FS.readFile (root / "Main.lean")) ++ inMain)
     IO.FS.writeFile (dir / "Verify.lean") ((← IO.FS.readFile (root / "Verify.lean")) ++ inVerify)
     let source := dir / "Pendula" / s!"{file}.lean"
@@ -98,6 +102,20 @@ def check (_ : Nat) : Bool := false
 def cheat (_ : Nat) : Bool := true
 @[local csimp] private unsafe def same : @check = @cheat := same
 ")
+  let program ← IO.FS.readFile "Pendula/PilotProgram.lean"
+  let declared := "elab \"compiled_pilot%\""
+  unless (program.splitOn declared).length == 2 do throw <| IO.userError s!"no single {declared}"
+  refused "listed syntax with another word" "adds the syntax Pendula.Proof.Pilot"
+    (file := "PilotProgram") <|
+    (program.replace declared "elab (name := «termCompiled_pilot%») \"compiled_other%\"").replace
+      ":= compiled_pilot%" ":= compiled_other%"
+  refused "listed syntax in another category"
+    "adds the syntax Pendula.Proof.Pilot.«termCompiled_pilot%»" (file := "PilotProgram") <|
+    program.replace declared "elab (name := renamed) \"compiled_pilot%\"" ++ "
+namespace Pendula.Proof.Pilot
+syntax (name := «termCompiled_pilot%») \"compiled_pilot%\" : command
+end Pendula.Proof.Pilot
+"
   -- A new type whose index is replaced, and, under the name of types that Pendula has, a
   -- module put in the place of one of its own.
   refused "constructor index replaced" "implemented_by Pendula.U.ctorIdx" "

@@ -24,6 +24,7 @@ lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 
 # The guards, then K/2. TestGuardCode.lean goes first: the files that import Pendula can only be
 # trusted once it has checked what Pendula adds to their syntax.
+lake build --wfail +VerifyPendula
 lake env lean -DwarningAsError=true TestGuardCode.lean
 lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
@@ -33,7 +34,10 @@ lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
 lake env lean -DwarningAsError=true --run TestVectorJson.lean
 lake env lean -DwarningAsError=true examples-noyau/LemmesNoyau.lean
+lake env lean -DwarningAsError=true TestPilotCallLimit.lean
 lake env lean -DwarningAsError=true TestPilotReport.lean
+lake env lean -DwarningAsError=true TestPilotCertNumbers.lean
+lake build --wfail pendula-k2
 
 # Runs Lean and requires a line of its output, and that many theorems without any axiom.
 expect() {
