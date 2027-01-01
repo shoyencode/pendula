@@ -265,7 +265,7 @@ private def compare (unit : UnitK) (args : List String) : IO Unit := do
     throw <| IO.userError "REPORT_DISAGREEMENT"
   unless (← readRegular cert) == certText do throw <| IO.userError "CERT_CHANGED"
   requireUnchanged snapshot pkg sources
-  IO.println s!"{subject}: {closures} exclusions, {branches} branches, {witnesses} temoins, {unknown} ouverts, {strict}/{tasks.length} stricts; rapport {reference.verdict.label} concordant, {spent} visites, OFFLINE_TEST_ONLY"
+  IO.println s!"{subject}: {closures} exclusions, {branches} branches, {witnesses} witnesses, {unknown} open, {strict}/{tasks.length} strict; report {reference.verdict.label} matches, {spent} visits, OFFLINE_TEST_ONLY"
 
 def main (args : List String) : IO UInt32 := do
   match args with
