@@ -12,7 +12,6 @@ private def cli (args : List String) (code : UInt32) : IO String := do
   return out.stdout ++ out.stderr
 
 -- One small function before the large one: the message must name the large one only.
--- `large` has enough clauses to stay over the reading limit at 65 536 steps too (issues 61 and 68).
 private def source : String := "module Big;
 fn small(x:I32) -> I32 ensures same: result=x; {x}
 fn large(x:I32) -> I32
