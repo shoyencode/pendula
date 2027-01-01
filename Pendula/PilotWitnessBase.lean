@@ -16,16 +16,16 @@ open Pendula.Front Pendula.Proof.Pilot
 /-- The runtime in which the pilot calls its functions. -/
 abbrev prt : Runtime := ⟨pilotUnit.program, pilotUnit.constants, !pilotUnit.tables.isEmpty⟩
 
-theorem const_base : List.lookup "NoyauNat::Base" pilotUnit.constants = some (.num 1073741824) := by
+theorem const_base : List.lookup "KernelNat::Base" pilotUnit.constants = some (.num 1073741824) := by
   rfl
 theorem const_atomMin :
-    List.lookup "NoyauOpcodes::AtomMin" pilotUnit.constants = some (.num (-8192)) := by rfl
+    List.lookup "KernelOpcodes::AtomMin" pilotUnit.constants = some (.num (-8192)) := by rfl
 theorem const_jumpAnd :
-    List.lookup "NoyauOpcodes::JumpAnd" pilotUnit.constants = some (.num 3) := by rfl
+    List.lookup "KernelOpcodes::JumpAnd" pilotUnit.constants = some (.num 3) := by rfl
 theorem const_jumpOr :
-    List.lookup "NoyauOpcodes::JumpOr" pilotUnit.constants = some (.num 8196) := by rfl
+    List.lookup "KernelOpcodes::JumpOr" pilotUnit.constants = some (.num 8196) := by rfl
 theorem const_jumpMax :
-    List.lookup "NoyauOpcodes::JumpMax" pilotUnit.constants = some (.num 16388) := by rfl
+    List.lookup "KernelOpcodes::JumpMax" pilotUnit.constants = some (.num 16388) := by rfl
 
 /-- Replace `h : Fn prt name args v` by what the body of that function says. -/
 macro "open_fn " h:ident name:str : tactic =>

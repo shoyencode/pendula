@@ -7,7 +7,7 @@ set_option autoImplicit false
 
 namespace Pendula.Proof.Pilot.Closure
 
-/-- The base of the digits, `NoyauNat::Base`. -/
+/-- The base of the digits, `KernelNat::Base`. -/
 def base : Int := 1073741824
 
 def val : List Int → Int
