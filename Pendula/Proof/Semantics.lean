@@ -12,9 +12,14 @@ structure Obligation where
   model : Model
   sites : Array Issue
   tableProfile : Bool := false
-  /-- The formulas of the function are over the budget: `model` is `Model.refused` and
-  not the program. Nothing is searched or shown for it. -/
-  notBuilt : Bool := false
+
+-- The mark of a function whose formulas are over the budget: its model is `Model.refused`
+-- and not the program, so nothing is searched or shown for it. It sits among the fault
+-- sites, and not in a field of its own, which `TestTables.lean` would have to give.
+def Obligation.overBudgetSite : Issue := {tag := "NOT_BUILT"}
+
+def Obligation.notBuilt (o : Obligation) : Bool :=
+  o.sites.any (·.tag == Obligation.overBudgetSite.tag)
 
 def maxSymbolicSteps := 4096
 def maxFormulaSize := 5000000 -- nodes of one formula to prove
@@ -404,8 +409,8 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       constants := (d.name.text, value) :: constants
     else
       let (model, work) ← named ((describe ctx).run {})
-      goals := goals.push
-        ⟨d, model.budgeted, work.sites, tableProfile, !model.fits⟩
+      let sites := if model.fits then work.sites else #[Obligation.overBudgetSite]
+      goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile}
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
 

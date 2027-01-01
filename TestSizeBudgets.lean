@@ -184,7 +184,8 @@ private def testOversized (tmp : FilePath) : IO Unit := do
   check (!big.model.fits cap && bad.model.fits cap) "the cap must split the two functions"
   let env ← Kernel.environment
   let confirmed := fun (o : Obligation) => do
-    let small := {o with model := o.model.budgeted cap, notBuilt := !o.model.fits cap}
+    let sites := if o.model.fits cap then o.sites else #[Obligation.overBudgetSite]
+    let small := {o with model := o.model.budgeted cap, sites}
     match ← (confirm env two.unit small (Search.record small)).run with
     | .ok facts => pure facts
     | .error failure => throw <| IO.userError s!"refused the run: {failure.issue.tag}"
@@ -199,7 +200,7 @@ private def testOversized (tmp : FilePath) : IO Unit := do
   let report : Report := {current := two, subject := "", functions := [first, second]}
   check (report.verdict == .refuted) "the run passes"
   -- The mark alone stops the search, whatever the model says.
-  let (_, reasons) := Search.recordWithReasons {bad with notBuilt := true}
+  let (_, reasons) := Search.recordWithReasons {bad with sites := #[Obligation.overBudgetSite]}
   check (reasons == ["domain", "execution", "defined", "unique"].map (·, "BRANCH_LIMIT"))
     "a marked function is searched"
   -- The real reader marks nothing here: the report shows every formula.
