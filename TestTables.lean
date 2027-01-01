@@ -252,6 +252,14 @@ private def testProofLimit (tmp : System.FilePath) : IO Unit := do
   let root ← caseSource tmp "Limite" (tableHeader "Limite" ++ "
     fn ordre_egal() -> Bool
       ensures vrai: result = true;
+      ensures w0: result implies result;
+      ensures w1: result implies result;
+      ensures w2: result implies result;
+      ensures w3: result implies result;
+      ensures w4: result implies result;
+      ensures w5: result implies result;
+      ensures w6: result implies result;
+      ensures w7: result implies result;
     {
       case table_insert[table_empty[T], 1, 2, 3] {
         ok(bind a) => case table_insert[a, -1, 0, 0] {
