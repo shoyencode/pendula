@@ -1,7 +1,7 @@
 module KernelCircuit;
 import KernelOpcodes;
 
-fn invalide() -> KernelOpcodes::State {
+fn invalid() -> KernelOpcodes::State {
   KernelOpcodes::State { pc: -1, value: -1, request: -1 }
 }
 
@@ -11,14 +11,14 @@ fn step(code: Vec[I32], acc: KernelOpcodes::State) -> KernelOpcodes::State {
   else
     bind op = vec_get[code, acc.pc];
     if op < 0 then
-      if acc.value != -1 or op < KernelOpcodes::AtomMin then invalide()
+      if acc.value != -1 or op < KernelOpcodes::AtomMin then invalid()
       else KernelOpcodes::request(acc.pc, op)
     else if op < 2 then
-      if acc.value != -1 then invalide()
+      if acc.value != -1 then invalid()
       else KernelOpcodes::stack(acc.pc, op, acc.value)
-    else if acc.value = -1 then invalide()
+    else if acc.value = -1 then invalid()
     else if op = 2 then KernelOpcodes::stack(acc.pc, op, acc.value)
-    else if op > KernelOpcodes::JumpMax then invalide()
+    else if op > KernelOpcodes::JumpMax then invalid()
     else
       KernelOpcodes::branch(acc.pc, KernelOpcodes::target(acc.pc, op), acc.value, n,
         KernelOpcodes::jumps(op, acc.value))
