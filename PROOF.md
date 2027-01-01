@@ -179,8 +179,10 @@ keep their format. `prove` does not produce splits yet.
 
 The trees of one function, all questions together, have at most 8,192 nodes
 (in `diff` and `mutations`, each compared question counts by itself). Listing
-the paths of one question may walk at most 10,000,000 formula nodes. Past
-either limit the check ends with `BRANCH_LIMIT`. The limits of 8,192 formula
+the paths of one question may walk at most 10,000,000 formula nodes. A file
+in which a single tree has more than 8,192 nodes is refused when it is read, with
+`CERT_REJECTED`. When the trees pass that limit only together, or when the walk
+passes its own limit, the check ends with `BRANCH_LIMIT`. The limits of 8,192 formula
 nodes, 256 branches and 96 inequalities per branch below bear on expansion,
 not on splits. The limit of 256 on the sum of the weights holds for each path.
 
