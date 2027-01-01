@@ -1,0 +1,20 @@
+module Limiter;
+record State { window: I32, used: I32 }
+const Quota: I32 = 100;
+fn request(state: State, window: I32) -> Result<State, Exhausted, Stale>
+  requires sane: state.used >= 0 and state.used <= Quota;
+  ensures past: window < state.window implies result = error(Stale);
+  ensures fresh: window > state.window implies result = ok(State { window: window, used: 1 });
+  ensures same: (window = state.window and state.used < Quota) implies
+    (case result {
+      ok(bind next) => next.window = window and as_int(next.used) = as_int(state.used) + as_int(1);
+      error(Exhausted) => false;
+      error(Stale) => false;
+    });
+  ensures full: (window = state.window and state.used = Quota) implies result = error(Exhausted);
+{
+  if window < state.window then error(Stale)
+  else if window > state.window then ok(State { window: window, used: 1 })
+  else if state.used < Quota then ok(State { window: state.window, used: state.used + 1 })
+  else error(Exhausted)
+}

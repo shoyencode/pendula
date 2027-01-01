@@ -21,7 +21,7 @@ def Obligation.overBudgetSite : Issue := {tag := "NOT_BUILT"}
 def Obligation.notBuilt (o : Obligation) : Bool :=
   o.sites.any (·.tag == Obligation.overBudgetSite.tag)
 
-def maxSymbolicSteps := 4096
+def maxSymbolicSteps := 65536
 def maxFormulaSize := 5000000 -- nodes of one formula to prove
 
 private structure Work where
