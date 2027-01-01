@@ -172,6 +172,7 @@ servers themselves are outside the batch.
 | P1501–P1506 | Typing, declarations, resolution, error reasons, missing source or module. |
 | P1601–P1607 | Unknown type, empty record, duplicate, absent or unknown field, invalid projection or schema too large. |
 | P1701–P1705 | Table capacity other than 2, wrong table payload, table or primitive not allowed here, invalid table argument, or refused comparison of libraries with tables. |
+| P1801–P1804 | Index outside a vector, negative iteration count, vector too large, or vector operation or `iterate` where it is not allowed. |
 | P1900 | Technical error without a more specific diagnostic. |
 | P2001–P2006 | Reduced domain, weakened guarantee, interface change, incomplete prerequisites, reverse difference or behavior change. |
 

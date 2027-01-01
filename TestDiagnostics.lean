@@ -212,7 +212,22 @@ private def testPrerequisites (tmp : System.FilePath) : IO Unit := do
   check (pending.verdict == .indeterminate && pending.functions.any (·.classification == some "LIMIT"))
     "l'unicité n'est pas un prérequis de comparaison"
 
+/-- A mistake in a program that uses vectors or `iterate` is not a failure of the tools. -/
+private def testVectorMessages : IO Unit := do
+  for (tag, code, detail) in [("VECTOR_INDEX", "P1801", "indice hors vecteur"),
+      ("ITERATE_COUNT", "P1802", "nombre d'itérations négatif"), ("VECTOR_LIMIT", "P1803", "Vec[I32]"),
+      ("VECTOR_SCOPE", "P1804", "égalité vectorielle non prise en charge"),
+      ("ITERATE_SCOPE", "P1804", "iterate réservé au corps d'une fonction")] do
+    for language in [Language.fr, Language.en] do
+      let m := message {language} tag
+      check (m.code == code && m.category != "infrastructure") s!"{tag} sans entrée au catalogue"
+    let json := failureJson {language := .en} "run" {issue := {tag, detail}, exitCode := 2}
+    let ds ← IO.ofExcept (json.getObjValAs? (Array Json) "diagnostics")
+    let some item := ds[0]? | throw <| IO.userError "diagnostic JSON manquant"
+    check (item.getObjValD "detail" != toJson detail || detail == "Vec[I32]") s!"{tag} : détail resté en français"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
+  testVectorMessages
   testOptions
   testViews tmp
   testComparisons tmp
