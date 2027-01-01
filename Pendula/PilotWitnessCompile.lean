@@ -72,23 +72,27 @@ theorem compileFormula_eq (f : Formula) (depth : Nat) (atoms : Array Row) :
     · rfl
     · intro _ _ same; cases same
 
-/-- `checkWitness` of the pilot, restated with the helpers that are visible here. -/
-def checkWitness' (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
-    Work Bool := do
-  unless witnessShape width values do throw "WITNESS_SHAPE"
+/-- `checkShaped` of the pilot, restated with the helpers that are visible here. -/
+def checkShaped' (unit : UnitK) (f : Formula) (values : Assignment) : Work Bool :=
   let atom := fun (row : Row) => do
     le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
   if (circuitRoom 4096 maxVectorItems f).isNone then
     walkFormula atom f
-  else
+  else do
     let (code, atoms) ← compileFormula' 4096 #[] f
     runCircuit unit code fun i => do
       let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
       atom row
 
+/-- `checkWitness` of the pilot, restated in the same way. -/
+def checkWitness' (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
+    Work Bool := do
+  unless witnessShape width values do throw "WITNESS_SHAPE"
+  checkShaped' unit f values
+
 theorem checkWitness_eq (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
     checkWitness unit f width values = checkWitness' unit f width values := by
-  unfold checkWitness checkWitness'
+  unfold checkWitness checkWitness' checkShaped checkShaped'
   simp only [compileFormula_eq]
   rfl
 

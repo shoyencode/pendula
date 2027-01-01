@@ -64,12 +64,12 @@ private theorem combine_eq_proved {a b : Verdict} (h : a.combine b = .proved) :
     a = .proved ∧ b = .proved := by
   cases a <;> cases b <;> first | exact ⟨rfl, rfl⟩ | cases h
 
-private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b : Obligation)
+private theorem proved_evidence {check : Nat → Formula → Evidence → Control Unit}
+    (sound : ∀ w q e out, Returns (check w q e) out → Established q e)
+    (id : String) (a b : Obligation)
     (before after : UnitK) (q : Formula) (found : Evidence × Option String) (goal : Goal)
     (finding : Option Finding)
-    (h : Returns ((comparison_private% evidence)
-      (fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e)
-      id a b before after q found) (goal, finding, .proved)) : q.Empty := by
+    (h : Returns ((comparison_private% evidence) check id a b before after q found) (goal, finding, .proved)) : q.Empty := by
   rw [(comparison_unfold% evidence)] at h
   dsimp only at h
   obtain ⟨answer, reason⟩ := found
@@ -78,10 +78,10 @@ private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b :
   | unknown => cases Returns.of_pure h
   | closed w =>
     obtain ⟨_, checked, _⟩ := Returns.of_bind h
-    exact pilotComparisonEvidence _ _ _ _ _ _ checked
+    exact sound _ _ _ _ checked
   | split tree w =>
     obtain ⟨_, checked, _⟩ := Returns.of_bind h
-    exact pilotComparisonEvidence _ _ _ _ _ _ checked
+    exact sound _ _ _ _ checked
   | witness v =>
     obtain ⟨_, _, h⟩ := Returns.of_bind h
     dsimp only at h
@@ -131,14 +131,16 @@ private theorem checked_record {unit : UnitK} {o : Obligation} {r : Record}
        exact ⟨strict, ran⟩)
 
 /-- The three facts that the two versions must have before they are compared. -/
-private theorem prerequisites (remaining : IO.Ref Budget) (unit : UnitK) (o : Obligation)
-    (facts : FunctionReport)
-    (h : Returns (confirmWith (pilotCheck pilotUnit remaining) unit o
+private theorem prerequisites {check : Obligation → Record → Control Bool}
+    (sound : ∀ o r strict, Returns (check o r) strict →
+      ∃ remaining, Returns (pilotCheck pilotUnit remaining o r) strict)
+    (unit : UnitK) (o : Obligation) (facts : FunctionReport)
+    (h : Returns (confirmWith check unit o
       (Search.recordWithReasons o).1) facts)
     (proved : (comparison_private% prerequisiteVerdict) (Search.recordWithReasons o).1 = .proved) :
     o.model.InhabitedDomain ∧ o.model.Correct ∧ o.model.Defined := by
   obtain ⟨strict, ran⟩ := checked_record h
-  have known := pilotFacts o _ strict ⟨remaining, ran⟩
+  have known := pilotFacts o _ strict (sound _ _ _ ran)
   generalize (Search.recordWithReasons o).1 = r at proved known
   rw [(comparison_unfold% prerequisiteVerdict)] at proved
   cases d : r.domain <;> cases v : r.violation <;> cases u : r.undefinedPost <;>
@@ -148,10 +150,13 @@ private theorem prerequisites (remaining : IO.Ref Budget) (unit : UnitK) (o : Ob
     | (simp [Evidence.isClosed] at proved; done)
     | exact ⟨known.1 _ d, known.2.2.1 (by rw [v]; rfl), known.2.2.2.2.1 (by rw [u]; rfl)⟩
 
-private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
-    (old current : UnitK) (mutation : Bool) (facts : FunctionReport)
-    (h : Returns ((comparison_private% compareFunction) (pilotCheck pilotUnit remaining)
-      (fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e)
+private theorem proved_function {checkRecord : Obligation → Record → Control Bool}
+    {checkEvidence : Nat → Formula → Evidence → Control Unit}
+    (records : ∀ o r strict, Returns (checkRecord o r) strict →
+      ∃ remaining, Returns (pilotCheck pilotUnit remaining o r) strict)
+    (evidences : ∀ w q e out, Returns (checkEvidence w q e) out → Established q e)
+    (a b : Obligation) (old current : UnitK) (mutation : Bool) (facts : FunctionReport)
+    (h : Returns ((comparison_private% compareFunction) checkRecord checkEvidence
       a b old current mutation) facts) (proved : facts.verdict = .proved) :
     Preserved mutation a b := by
   rw [(comparison_unfold% compareFunction)] at h
@@ -182,8 +187,8 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
     · rfl
     all_goals exact (both rfl).elim
   obtain ⟨oldOk, newOk⟩ := combine_eq_proved status
-  have first := prerequisites remaining old a oldFacts oldRan oldOk
-  have second := prerequisites remaining current b newFacts newRan newOk
+  have first := prerequisites records old a oldFacts oldRan oldOk
+  have second := prerequisites records current b newFacts newRan newOk
   refine ⟨fun o which => which.elim (fun same => same ▸ first) (fun same => same ▸ second), ?_⟩
   split at h
   all_goals
@@ -204,7 +209,7 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
               s.2.2.1 = .proved ∧ x.2.Empty := fun low => by
             obtain ⟨start, here⟩ := combine_eq_proved low
             subst here
-            exact ⟨start, proved_evidence _ _ _ _ _ _ _ _ _ _ asked⟩
+            exact ⟨start, proved_evidence evidences _ _ _ _ _ _ _ _ _ asked⟩
           split at ran
           all_goals
             split at ran
@@ -292,11 +297,14 @@ private theorem of_lift_map {α β : Type} {action : IO α} {f : α → β} {v :
 
 private theorem of_pilotChecks {checks : Checks}
     (h : Returns (liftM (pilotChecks pilotUnit) : Control Checks) checks) :
-    ∃ remaining, checks = (pilotCheck pilotUnit remaining,
-      fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e) := by
+    (∀ o r strict, Returns (checks.1 o r) strict →
+      ∃ remaining, Returns (pilotCheck pilotUnit remaining o r) strict) ∧
+    (∀ w q e out, Returns (checks.2 w q e) out → Established q e) := by
   unfold pilotChecks at h
-  obtain ⟨remaining, eq⟩ := of_lift_map (action := (IO.mkRef ({} : Budget) : IO _)) h
-  exact ⟨remaining, eq⟩
+  obtain ⟨run, rfl⟩ := of_lift_map (action := (IO.mkRef pilotRunBudget : IO _)) h
+  refine ⟨fun o r strict ran => returns_budgeted ran, fun w q e out ran => ?_⟩
+  obtain ⟨remaining, ran⟩ := returns_budgeted ran
+  exact pilotComparisonEvidence _ _ _ _ _ _ ran
 
 /-- What a `proved` report of `diff` or `mutations` means. -/
 def PilotComparisonVerdict : Prop :=
@@ -321,7 +329,8 @@ theorem pilotComparisonVerdict : PilotComparisonVerdict := by
       | exact .inr (of_lift_except read)
       | exact .inl (Returns.of_pure read).symm
   obtain ⟨checks, made, h⟩ := Returns.of_bind h
-  obtain ⟨remaining, rfl⟩ := of_pilotChecks made
+  obtain ⟨records, evidences⟩ := of_pilotChecks made
+  obtain ⟨checkRecord, checkEvidence⟩ := checks
   dsimp only at h
   obtain ⟨functions, loop, h⟩ := Returns.of_bind h
   obtain ⟨_, _, h⟩ := Returns.of_bind h
@@ -340,7 +349,7 @@ theorem pilotComparisonVerdict : PilotComparisonVerdict := by
           refine ⟨facts, rfl, fun low => ?_⟩
           have named := List.find?_some found
           exact ⟨b, List.mem_of_find?_eq_some found, (eq_of_beq named).symm, same,
-            proved_function _ _ _ _ _ _ _ compared low⟩
+            proved_function records evidences _ _ _ _ _ _ (checked_of_skip compared low) low⟩
         · intro step ran
           cases Returns.of_pure ran
           refine ⟨_, rfl, fun low => ?_⟩
