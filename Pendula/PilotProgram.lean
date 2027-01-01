@@ -24,7 +24,7 @@ def pilotModules : List (String × String) := [
   ("Scaling.pdl", "6abb9b0f68d4eafb8b7d383c68a6f568cd21bfb9c4a203787af05a613a92e46d"),
   ("Sum.pdl", "c1290b920a6fb7dc54f80fa5a5ec28dadea0855e078d654880d47dc39b0ce331"),
   ("Opcodes.pdl", "95d7b3ea84d10efb34a6f286c631193d68eb8920909648e262f2944406f75d0f"),
-  ("Circuit.pdl", "a6793640e97a6f46e609ef6134451432155873ed27ad6bb2fffb5b95b429179e"),
+  ("Circuit.pdl", "fda3c2680720d33b52fe71bb1931c2bee2a354e88d2f56715724b64b383d0f35"),
   ("Blocks.pdl", "3832681452af876d1b69968898726ff17982c3966eaa00ebf4fffa911df1c571"),
   ("Columns.pdl", "540757237fab3795cfaa1c658296cf72276c820c0aa8c24e8277a450b936b7d7"),
   ("Witness.pdl", "d5cd966a8cdf3fe751c45680c0fc1d3c0ba2caad056802ad6b84eee622d11e9d")]
