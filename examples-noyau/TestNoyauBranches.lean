@@ -18,8 +18,8 @@ private def scale (unit : UnitK) (n weight : Nat) : Work Nat := do
   let mut carry := 0
   let mut result := #[]
   for x in digits n do
-    let .record "NoyauNat::Nat60" [("low", .num lo), ("high", .num hi)] ←
-      invoke unit "NoyauPoids::scaleDigit" [x, weight, carry] | throw "NAT_DIGIT_SHAPE"
+    let .record "KernelNat::Nat60" [("low", .num lo), ("high", .num hi)] ←
+      invoke unit "KernelScaling::scaleDigit" [x, weight, carry] | throw "NAT_DIGIT_SHAPE"
     unless 0 ≤ lo && lo.toNat < radix && 0 ≤ hi && hi.toNat ≤ 256 do throw "NAT_DIGIT_SHAPE"
     result := result.push lo.toNat
     carry := hi.toNat
@@ -29,7 +29,7 @@ private def scale (unit : UnitK) (n weight : Nat) : Work Nat := do
 private def mul (unit : UnitK) (a b : Nat) : Work Nat := do
   if b == 0 then return 0
   let bits := bitsLE (b.log2 + 1) b
-  computeNat unit "NoyauSomme::produit" [vectorArg (digits a), vectorArg bits]
+  computeNat unit "KernelSum::product" [vectorArg (digits a), vectorArg bits]
 
 private def check (unit : UnitK) (f : Formula) (weights : Formula.Weights) :
     Work Nat := do
@@ -47,7 +47,7 @@ private def limits (unit : UnitK) : IO Unit := do
     (["8191", "1", "8192"], Value.success (.num 8192)),
     (["8191", "2", "8192"], .failure "Invalid"),
     (["2147483647", "2147483647", "8192"], .failure "Invalid")] do
-    unless (← IO.ofExcept (unit.run "NoyauBlocs::fin" args)) == expected do
+    unless (← IO.ofExcept (unit.run "KernelBlocks::blockEnd" args)) == expected do
       throw <| IO.userError s!"BLOCK_RANGE: {args}"
   let n := radix - 1
   for (lhs, rhs, weights, strict, expected) in [
@@ -62,17 +62,17 @@ private def limits (unit : UnitK) : IO Unit := do
     ["vec[1]", "vec[0]", "vec[2,3]", "1", "true"],
     ["vec[1,1]", "vec[0,0]", "vec[256,1]", "1", "true"],
     ["vec[-1]", "vec[0]", "vec[1]", "1", "true"]] do
-    unless (← IO.ofExcept (unit.run "NoyauColonnes::comparer" args)) == .failure "Invalid" do
+    unless (← IO.ofExcept (unit.run "KernelColumns::compare" args)) == .failure "Invalid" do
       throw <| IO.userError "COLUMN_INVALID"
   for n in [0, 1, radix - 1, radix, radix + 1, 2^60 - 1, 2^130 + 1] do
     for weight in [0, 1, 2, 255, 256] do
       unless (← IO.ofExcept (trial (scale unit n weight))) == n * weight do
         throw <| IO.userError s!"SCALE_CONTROL: {n} {weight}"
-  match trial (invoke unit "NoyauPoids::scaleDigit" [radix - 1, 256, 256]) with
-  | .ok (.record "NoyauNat::Nat60" [("low", .num 0), ("high", .num 256)]) => pure ()
+  match trial (invoke unit "KernelScaling::scaleDigit" [radix - 1, 256, 256]) with
+  | .ok (.record "KernelNat::Nat60" [("low", .num 0), ("high", .num 256)]) => pure ()
   | _ => throw <| IO.userError "SCALE_CARRY_CONTROL"
   for args in [[radix,1,0], [1,257,0], [1,1,257]] do
-    match trial (invoke unit "NoyauPoids::scaleDigit" args) with
+    match trial (invoke unit "KernelScaling::scaleDigit" args) with
     | .error "NAT_DIGIT_Invalid" => pure ()
     | _ => throw <| IO.userError "SCALE_INVALID"
   let row : Row := ⟨Lin.const (radix * radix - 1), Lin.const 0⟩
@@ -125,7 +125,7 @@ private def witnessControls (unit : UnitK) : IO Unit := do
     (["vec[-1]", "vec[0,1]"], .failure "Invalid"),
     (["vec[1,0,1073741824]", "vec[0]"], .failure "Invalid"),
     (["vec[1]", "vec[0,1073741824]"], .failure "Invalid")] do
-    unless (← IO.ofExcept (unit.run "NoyauSomme::infOuEgal" args)) == expected do
+    unless (← IO.ofExcept (unit.run "KernelSum::lessOrEqual" args)) == expected do
       throw <| IO.userError s!"VECTOR_ORDER_INPUT: {args}"
   let large := radix * radix - 1
   let checkMul := fun a b expected =>
@@ -137,7 +137,7 @@ private def witnessControls (unit : UnitK) : IO Unit := do
   checkMul large 0 0
   checkMul (2^100) (2^30 + 1) (2^130 + 2^100)
   checkMul 1 (2^130) (2^130)
-  match trial (computeNat unit "NoyauSomme::produit" ["vec[2]", "vec[1,2]"]) with
+  match trial (computeNat unit "KernelSum::product" ["vec[2]", "vec[1,2]"]) with
   | .error "NAT_DIGIT_Invalid" => pure ()
   | _ => throw <| IO.userError "PRODUCT_INVALID_BIT"
   let wide := Formula.test ⟨⟨0, [large]⟩, Lin.const 0⟩
@@ -168,11 +168,11 @@ private def admitted (unit : UnitK) (states : List Int) : IO Bool :=
 
 private def strictControls (unit : UnitK) : IO Unit := do
   for x in [false, true] do
-    unless (← IO.ofExcept (trial (decision unit "nie" [x]))) == !x do
+    unless (← IO.ofExcept (trial (decision unit "negated" [x]))) == !x do
       throw <| IO.userError "NEGATION_CONTROL"
     for y in [false, true] do
-      unless (← IO.ofExcept (trial (decision unit "droite" [x, y]))) == (x == y) &&
-          (← IO.ofExcept (trial (decision unit "branche" [x, y]))) == (x && y) do
+      unless (← IO.ofExcept (trial (decision unit "right" [x, y]))) == (x == y) &&
+          (← IO.ofExcept (trial (decision unit "branch" [x, y]))) == (x && y) do
         throw <| IO.userError "TRANSITION_CONTROL"
   let tokens : List Int := [0, 1, 2]
   let mut accepted := 0
