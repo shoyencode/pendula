@@ -1,0 +1,23 @@
+module KernelDecision;
+
+fn strict(domain: Bool, execution: Bool, definition: Bool, uniqueness: Bool) -> Bool
+  ensures exact: result = (domain and execution and definition and uniqueness);
+{
+  domain and execution and definition and uniqueness
+}
+
+fn right(requiredFor: Bool, left: Bool) -> Bool
+  ensures exact: result = (left = requiredFor);
+{
+  left = requiredFor
+}
+
+fn negated(value: Bool) -> Bool
+  ensures exact: result = (not value);
+{ not value }
+
+fn branch(strictBias: Bool, dominantCoefficients: Bool) -> Bool
+  ensures exact: result = (strictBias and dominantCoefficients);
+{
+  strictBias and dominantCoefficients
+}

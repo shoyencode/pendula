@@ -1,0 +1,35 @@
+module KernelCircuit;
+import KernelOpcodes;
+
+fn invalid() -> KernelOpcodes::State {
+  KernelOpcodes::State { pc: -1, value: -1, request: -1 }
+}
+
+fn step(code: Vec[I32], acc: KernelOpcodes::State) -> KernelOpcodes::State {
+  bind n = vec_length[code];
+  if acc.pc < 0 or acc.pc = n or acc.request >= 0 then acc
+  else
+    bind op = vec_get[code, acc.pc];
+    if op < 0 then
+      if acc.value != -1 or op < KernelOpcodes::AtomMin then invalid()
+      else KernelOpcodes::request(acc.pc, op)
+    else if op < 2 then
+      if acc.value != -1 then invalid()
+      else KernelOpcodes::stack(acc.pc, op, acc.value)
+    else if acc.value = -1 then invalid()
+    else if op = 2 then KernelOpcodes::stack(acc.pc, op, acc.value)
+    else if op > KernelOpcodes::JumpMax then invalid()
+    else
+      KernelOpcodes::branch(acc.pc, KernelOpcodes::target(acc.pc, op), acc.value, n,
+        KernelOpcodes::jumps(op, acc.value))
+}
+
+fn proceed(code: Vec[I32], pc: I32, value: I32, size: I32) -> Result<KernelOpcodes::State, Invalid> {
+  bind n = vec_length[code];
+  if pc < 0 or pc > n or value < -1 or value > 1 then error(Invalid)
+  else if size < 0 or size > 32 or size > n - pc or (size = 0 and pc < n) then error(Invalid)
+  else
+    bind final = iterate[size, KernelOpcodes::State { pc: pc, value: value, request: -1 },
+      i, acc, step(code, acc)];
+    if final.pc < 0 then error(Invalid) else ok(final)
+}
