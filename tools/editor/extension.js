@@ -36,6 +36,8 @@ class Client {
   }
 
   send(method, params, response = false) {
+    // Nothing answers a stopped server: a request fails now, a notification is dropped.
+    if (this.dead) return response ? Promise.reject(new Error("Serveur arrêté")) : undefined;
     const message = { jsonrpc: "2.0", method, params };
     let promise;
     if (response) {
@@ -172,7 +174,7 @@ function activate(context) {
   }));
   context.subscriptions.push(vscode.languages.registerHoverProvider({ language: "pendula", scheme: "file" }, {
     async provideHover(document, position) {
-      if (!client) return null;
+      if (!client || client.dead) return null;
       try {
         const result = await client.send("textDocument/hover", {
           textDocument: { uri: document.uri.toString() },
