@@ -383,6 +383,32 @@ private def testKept (tmp : FilePath) : IO Unit := do
     Comparison.analyzeWith checks g g false attempt)) == ["REFUTED"])
     "a counterexample is lost in a comparison"
 
+-- The two steps in between: `prove` adds a counterexample where the splits do not fit, and a
+-- run over its limit is done again without splits before the search is given up.
+private def testBetween (tmp : FilePath) : IO Unit := do
+  let wrong := s!"fn a(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let f ← capture tmp "between" s!"module M; {wrong}"
+  let o ← only f
+  let lighter := (Search.recordWithReasons o Search.noSplits).1
+  check ((lighter.violation matches .witness _) && (Search.record o).hasSplit)
+    "the function no longer has both a counterexample and a split"
+  -- Room for the counterexample, not for the splits beside it.
+  let room := (← certificate f [lighter]).encode.utf8ByteSize + ":splits".length
+  check ((← proved f room) == ["REFUTED"]) "a counterexample waits for the splits"
+  let split := s!"fn b(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let g ← capture tmp "again-run" s!"module M; {wrong} {split}"
+  -- Once a split has been checked, the run is over its limit.
+  let seen ← IO.mkRef false
+  let checks : IO Comparison.Checks := do
+    seen.set false
+    return (fun _ r => do
+      if r.hasSplit then seen.set true
+      if ← seen.get then block "KERNEL_STEPS"
+      return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.fitted fun attempt =>
+    Comparison.analyzeWith checks g g false attempt)) == ["REFUTED", "INDETERMINATE"])
+    "a counterexample is lost when the run is done again"
+
 -- `diff` and `mutations` compare again without splits what a kernel limit ended. The checks
 -- here stop where the test wants them to.
 private def testAgain (tmp : FilePath) : IO Unit := do
@@ -433,6 +459,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testHeavy tmp
   testRoom tmp
   testKept tmp
+  testBetween tmp
   testAgain tmp
   testShared tmp
   IO.println "split certificates: OK"
