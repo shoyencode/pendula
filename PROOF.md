@@ -1,44 +1,44 @@
-# Pendula Proof — preuve locale du modèle K/2
+# Pendula Proof — local proof of the K/2 model
 
-`prove` construit des justifications à partir d'un instantané `.pds`, les
-enregistre comme **données** dans un nouveau `.pcert`, puis les fait contrôler.
-`verify` reprend le contrôle sans relancer la recherche. `Verify.lean` est
-l'entrée indépendante : elle n'importe ni `Main.lean` ni le moteur `Search`.
-La portée est la bibliothèque entière, imports compris.
+`prove` builds justifications from a `.pds` snapshot, records
+them as **data** in a new `.pcert`, then has them checked.
+`verify` redoes the check without running the search again. `Verify.lean` is
+the independent entry point: it imports neither `Main.lean` nor the `Search` engine.
+The scope is the whole library, imports included.
 
-Depuis le lot 1F, les [diagnostics et options de présentation](DIAGNOSTICS.md)
-sont communs au frontal et au contrôleur indépendant. Les certificats 1E
-restent utilisables. Le mode court `verify` exige une sélection explicite
-dans `pendula.verify.json` ; il ne devine jamais le dernier paquet.
+Since batch 1F, the [diagnostics and presentation options](DIAGNOSTICS.md)
+are common to the front end and to the independent checker. The 1E certificates
+remain usable. The short mode `verify` requires an explicit selection
+in `pendula.verify.json`; it never guesses the latest package.
 
-## Une même implémentation, deux garanties différentes
+## One same implementation, two different guarantees
 
-Dans [Demo](examples/Demo.pdl), `incrementOrKeep` exige seulement que la
-sortie ne soit pas inférieure à l'entrée. Pour 0, le contrat permet 0 **et** 1.
-Le corps renvoie bien 1. Le diagnostic `NON_UNIQUE` porte sur ce que le
-contrat autorise, pas sur deux exécutions différentes de ce corps.
+In [Demo](examples/Demo.pdl), `incrementOrKeep` only requires that the
+output be not lower than the input. For 0, the contract allows 0 **and** 1.
+The body does return 1. The diagnostic `NON_UNIQUE` bears on what the
+contract authorizes, not on two different executions of this body.
 
-Dans [Precise](examples-precise/Precise.pdl), le corps est le même. Deux
-clauses exigent en plus de conserver la borne haute et de rendre le successeur
-dans tous les autres cas. L'implication ne calcule pas le successeur à la
-borne haute. La variante se trouve dans un dossier distinct pour que le
-profil strict puisse être établi sans exclure une fonction de la candidature.
+In [Precise](examples-precise/Precise.pdl), the body is the same. Two
+clauses additionally require keeping the upper bound and returning the successor
+in all other cases. The implication does not compute the successor at the
+upper bound. The variant is in a separate folder so that the
+strict profile can be established without excluding a function from the candidate.
 
-| Dossier | Respect des clauses par le corps | Unicité | Décision stricte locale |
+| Folder | Body respects the clauses | Uniqueness | Local strict decision |
 |---|---|---|---|
-| `examples` | Prouvé pour les quatre fonctions | Réfutée pour `Demo::incrementOrKeep` | `REFUTED` |
-| `examples-precise` | Prouvé pour les deux fonctions | Prouvée | `PROVED` |
+| `examples` | Proved for the four functions | Refuted for `Demo::incrementOrKeep` | `REFUTED` |
+| `examples-precise` | Proved for the two functions | Proved | `PROVED` |
 
-## Produire et rejouer
+## Produce and replay
 
-Partir d'une installation de confiance de Lean 4.37.1 et de Pendula.
-Les [instructions de construction](README.md) indiquent les chemins pour
-Windows x64 et Ubuntu x64 sous WSL 2. Utiliser **la racine de cette installation**
-comme répertoire courant, pas un projet fourni par l'auteur du certificat.
-Les sources à contrôler forment un dossier plat de fichiers `.pdl`. Garder
-le paquet et le certificat en dehors de ce dossier.
+Start from a trusted installation of Lean 4.37.1 and of Pendula.
+The [build instructions](README.md) give the paths for
+Windows x64 and Ubuntu x64 under WSL 2. Use **the root of this installation**
+as the current directory, not a project supplied by the author of the certificate.
+The sources to check form a flat folder of `.pdl` files. Keep
+the package and the certificate outside this folder.
 
-### Windows, exemple volontairement trop faible
+### Windows, deliberately too weak example
 
 ```powershell
 $pkg = lake env lean --run Main.lean snapshot examples .
@@ -49,13 +49,13 @@ lake env lean --run Verify.lean $pkg original.pcert examples
 $LASTEXITCODE
 ```
 
-Les deux dernières opérations doivent chacune rendre **1** avec
-`NON_UNIQUE` et `strict=REFUTED`. Le fichier conserve le témoin et les
-preuves valides des autres obligations. Son existence n'est pas un succès.
-Pour essayer la variante stricte, remplacer `examples` par `examples-precise`
-et choisir un autre nom de certificat. La sortie n'est jamais écrasée.
+The last two operations must each return **1** with
+`NON_UNIQUE` and `strict=REFUTED`. The file keeps the witness and the
+valid proofs of the other obligations. Its existence is not a success.
+To try the strict variant, replace `examples` with `examples-precise`
+and choose another certificate name. The output is never overwritten.
 
-### Ubuntu, variante précise
+### Ubuntu, precise variant
 
 ```sh
 p=.lake/build/bin/pendula
@@ -64,175 +64,175 @@ pkg=$("$p" snapshot examples-precise .) &&
 "$p" verify "$pkg" precise.pcert examples-precise
 ```
 
-### Rejeu indépendant, y compris d'un hôte vers l'autre
+### Independent replay, including from one host to the other
 
-Transférer le `.pds` **sans le renommer**, le `.pcert` et une copie exacte
-des sources attendues, sans conversion LF/CRLF. Ne jamais prendre les objets
-Lean du producteur pour environnement de confiance. Le contrôleur a besoin
-des modules du frontal, de l'instantané, de la preuve et des diagnostics.
-Ni `Search.lean` ni `Comparison.lean` ne sont nécessaires.
-Depuis sa propre racine de confiance, il suffit de construire le sous-ensemble
-correspondant puis de lancer, avec les chemins réels :
+Transfer the `.pds` **without renaming it**, the `.pcert` and an exact copy
+of the expected sources, without LF/CRLF conversion. Never take the producer's
+Lean objects as the trusted environment. The checker needs
+the modules of the front end, the snapshot, the proof and the diagnostics.
+Neither `Search.lean` nor `Comparison.lean` is necessary.
+From its own trusted root, it is enough to build the corresponding
+subset then to run, with the real paths:
 
 ```text
 lake --rehash build +Pendula.Command
 lake env lean -DwarningAsError=true --run Verify.lean SNAPSHOT.pds DOSSIER.pcert SOURCE_DIR --verbose
 ```
 
-Le lecteur vérifie la fraîcheur des sources avant et après le rejeu. Seuls
-un statut 0 et une conclusion `K/2 strict=PROVED` avec les identités attendues
-établissent le profil strict local. En mode détaillé ou JSON, les empreintes `snapshot` et `subject`
-doivent concorder entre les hôtes ; le champ `host` identifie le contrôleur.
-Le `.pcert` du [démonstrateur K/1](PROFILE.md) n'est pas interchangeable.
+The reader checks the freshness of the sources before and after the replay. Only
+a status 0 and a conclusion `K/2 strict=PROVED` with the expected identities
+establish the local strict profile. In detailed or JSON mode, the `snapshot` and `subject`
+hashes must agree between hosts; the `host` field identifies the checker.
+The `.pcert` of the [K/1 demonstrator](PROFILE.md) is not interchangeable.
 
-## Lecture des résultats
+## Reading the results
 
-| Statut du processus | Signification |
+| Process status | Meaning |
 |---|---|
-| 0 — `PROVED` | Pour chaque fonction, le noyau a accepté les quatre obligations et leur composition. |
-| 1 — `REFUTED` | Une exigence stricte est contredite : domaine vide, faute ou non-unicité, par exemple. Consulter la ligne de la fonction. |
-| 2 — `INDETERMINATE` | Justification manquante, limite, outil absent, entrées périmées ou désaccord des évaluateurs. Aucun succès strict. |
-| 3 — `CERT_REJECTED` | Dossier de preuve invalide, mauvais sujet, inventaire incomplet ou terme rejeté. Cela ne réfute pas le programme. |
+| 0 — `PROVED` | For each function, the kernel accepted the four obligations and their composition. |
+| 1 — `REFUTED` | A strict requirement is contradicted: empty domain, fault or non-uniqueness, for example. Consult the line of the function. |
+| 2 — `INDETERMINATE` | Missing justification, limit, absent tool, stale inputs or disagreement of the evaluators. No strict success. |
+| 3 — `CERT_REJECTED` | Invalid proof file, wrong subject, incomplete inventory or rejected term. This does not refute the program. |
 
-Une interruption ou une sortie manquante ne vaut jamais succès. Une
-réfutation contrôlée d'une exigence suffit à refuser le profil, même si une
-autre question reste ouverte. Un certificat invalide interrompt le contrôle :
-aucun rapport favorable partiel n'est publié.
+An interruption or a missing output never counts as success. One checked
+refutation of a requirement is enough to refuse the profile, even if another
+question remains open. An invalid certificate interrupts the check:
+no partial favorable report is published.
 
-| Champ ou diagnostic | Question et interprétation |
+| Field or diagnostic | Question and interpretation |
 |---|---|
-| `domain` | Une entrée typée admissible existe-t-elle ? `EMPTY_DOMAIN` bloque une preuve par vacuité. `UNDEFINED_PRE` indique une faute dans l'évaluation des préconditions. |
-| `execution` | Les préconditions sont-elles définies et le corps retourne-t-il, sur toute entrée admise, une valeur ou erreur déclarée respectant les postconditions ? Cela inclut les appels et les bornes des calculs intermédiaires. |
-| `defined` | Les postconditions sont-elles évaluables sur les issues typées candidates dans l'ordre des clauses ? `UNDEFINED_POST` indique une faute de calcul dans une clause. |
-| `unique` | Le contrat seul exclut-il deux issues distinctes pour une même entrée ? `AT_MOST_ONE` ne prouve pas l'existence d'une issue. |
-| `VACUOUS`, `CONDITIONAL` | La propriété universelle ne suffit pas : le domaine est vide ou son habitabilité n'est pas établie. |
-| `counterexample.allowedResults` | Pour l'entrée qui met en défaut le corps, une autre réponse peut être autorisée. Elle est contrôlée sans appeler le corps. Pour une non-unicité, deux réponses sont fournies. |
-| `CONTRADICTORY_POST` | Pour l'entrée admissible affichée, aucune issue typée ne satisfait le contrat et les clauses sont définies. Ce diagnostic est plus fort qu'un échec du corps. |
-| `OPEN` | Obligation sans terme : nombre de paramètres, expansion en branches ou recherche non concluante. |
+| `domain` | Does an admissible typed input exist? `EMPTY_DOMAIN` blocks a proof by vacuity. `UNDEFINED_PRE` indicates a fault in the evaluation of the preconditions. |
+| `execution` | Are the preconditions defined and does the body return, on every admitted input, a declared value or error respecting the postconditions? This includes the calls and the bounds of intermediate computations. |
+| `defined` | Can the postconditions be evaluated on the candidate typed outcomes in the order of the clauses? `UNDEFINED_POST` indicates a computation fault in a clause. |
+| `unique` | Does the contract alone exclude two distinct outcomes for a same input? `AT_MOST_ONE` does not prove the existence of an outcome. |
+| `VACUOUS`, `CONDITIONAL` | The universal property is not enough: the domain is empty or its inhabitedness is not established. |
+| `counterexample.allowedResults` | For the input on which the body fails, another answer may be allowed. It is checked without calling the body. For a non-uniqueness, two answers are supplied. |
+| `CONTRADICTORY_POST` | For the admissible input displayed, no typed outcome satisfies the contract and the clauses are defined. This diagnostic is stronger than a failure of the body. |
+| `OPEN` | Obligation without a term: number of parameters, expansion into branches or inconclusive search. |
 
-## Frontière de confiance et fonctionnement
+## Trust boundary and operation
 
-1. **Lecture.** À partir du paquet fermé, le frontal reconstruit K/2. Le
-   [second lecteur](Pendula/Proof/Reader.lean) vérifie chaque déclaration, nom
-   résolu, type, appel, branche et clause contre l'arbre syntaxique. Les
-   constantes sont réévaluées. La liste des fonctions à contrôler ne vient
-   jamais du certificat.
-2. **Sens.** La [sémantique de référence](Pendula/Proof/Semantics.lean)
-   développe les appels acycliques, y compris les obligations de l'appelé.
-   Elle représente les chemins par des choix, exclusions, fautes et retours.
-   Les contrôles des postconditions précèdent le retour du corps. Les deux
-   issues utilisées pour l'unicité sont indépendantes et ne consultent pas
-   le corps. Les entiers I32 sont décalés de 2³¹ vers les naturels ; un
-   calcul signé est représenté par la différence de deux sommes linéaires.
-   Les opérations I32 contrôlent leur plage ; `as_int` lève cette contrainte
-   uniquement pour les opérations logiques explicitement élargies.
-3. **Recherche non fiable.** [Search](Pendula/Proof/Search.lean) cherche
-   une affectation ou élimine des variables par combinaisons positives de
-   bornes. Ne pas trouver d'affectation entière ne justifie pas à lui seul
-   l'impossibilité. Sur un échec d'exécution, l'assistant fixe les entrées
-   témoins et cherche séparément une réponse autorisée.
-4. **Certificat inerte.** JSON canonique versionné, identités du paquet et
-   du sujet, puis un enregistrement par fonction. Chaque réponse contient
-   des naturels décrivant une affectation ou des poids par branche, ou un
-   marqueur d'inconnu. Aucun script, greffon, chemin de module, axiome ou
-   terme Lean libre n'est accepté. Les étiquettes de clauses et les diagnostics
-   sont reconstruits, pas recopiés d'une réponse du producteur.
-5. **Contrôle.** Pour exclure une branche, les poids produisent une inégalité
-   impossible : le terme constant de gauche est strictement supérieur à
-   celui de droite et chacun de ses coefficients est au moins aussi grand.
-   Les variables sont naturelles. [Logic](Pendula/Proof/Logic.lean) démontre
-   que couvrir toutes les branches ainsi exclut tout témoin. Le
-   [noyau Lean](Pendula/Proof/Kernel.lean) doit réduire les conditions des
-   termes reconstruits et accepter les conclusions du [modèle](Pendula/Proof/Model.lean)
-   jusqu'à `Model.Strict`. Les dépendances axiomatiques de chaque déclaration
-   sont contrôlées ; la liste doit être vide. Les témoins sont aussi rejoués
-   dans l'évaluateur concret K/2.
+1. **Reading.** From the closed package, the front end rebuilds K/2. The
+   [second reader](Pendula/Proof/Reader.lean) checks each declaration, resolved
+   name, type, call, branch and clause against the syntax tree. The
+   constants are reevaluated. The list of functions to check never comes
+   from the certificate.
+2. **Meaning.** The [reference semantics](Pendula/Proof/Semantics.lean)
+   expands the acyclic calls, including the obligations of the callee.
+   It represents the paths by choices, exclusions, faults and returns.
+   The checks of the postconditions precede the return of the body. The two
+   outcomes used for uniqueness are independent and do not consult
+   the body. I32 integers are shifted by 2³¹ into the naturals; a
+   signed computation is represented by the difference of two linear sums.
+   I32 operations check their range; `as_int` lifts this constraint
+   only for the explicitly widened logical operations.
+3. **Untrusted search.** [Search](Pendula/Proof/Search.lean) looks for
+   an assignment or eliminates variables by positive combinations of
+   bounds. Not finding an integer assignment does not by itself justify
+   impossibility. On a failure of execution, the assistant fixes the witness
+   inputs and searches separately for an allowed answer.
+4. **Inert certificate.** Versioned canonical JSON, identities of the package and
+   of the subject, then one record per function. Each answer contains
+   naturals describing an assignment or weights per branch, or an
+   unknown marker. No script, plugin, module path, axiom or
+   free Lean term is accepted. The clause labels and the diagnostics
+   are rebuilt, not copied from an answer of the producer.
+5. **Check.** To exclude a branch, the weights produce an impossible
+   inequality: the constant term on the left is strictly greater than
+   that on the right and each of its coefficients is at least as large.
+   The variables are natural. [Logic](Pendula/Proof/Logic.lean) proves
+   that covering all the branches in this way excludes any witness. The
+   [Lean kernel](Pendula/Proof/Kernel.lean) must reduce the conditions of the
+   rebuilt terms and accept the conclusions of the [model](Pendula/Proof/Model.lean)
+   up to `Model.Strict`. The axiom dependencies of each declaration
+   are checked; the list must be empty. The witnesses are also replayed
+   in the concrete K/2 evaluator.
 
-Lors de contrôles successifs dans un même processus, le noyau ne charge
-qu'une fois les modules du modèle de confiance. Chaque preuve repart de
-cette base immuable, sans réutiliser les déclarations d'une autre preuve,
-les sources, les témoins ni les verdicts. Un changement de chemins d'import
-interrompt le contrôle. Relancer le processus après mise à jour du contrôleur.
+During successive checks in a same process, the kernel loads
+the modules of the trusted model only once. Each proof starts again from
+this immutable base, without reusing the declarations of another proof,
+the sources, the witnesses or the verdicts. A change of import paths
+interrupts the check. Restart the process after updating the checker.
 
-**Ce qui reste supposé.** `Model.Strict` porte sur la représentation
-symbolique reconstruite. L'analyse syntaxique commune, le lecteur, la
-traduction vers ce modèle, la correspondance des valeurs, la réification des
-données, les modules Lean installés, le noyau et l'environnement hôte restent
-de confiance. Il n'existe pas de preuve générale de la fidélité du frontal,
-de l'évaluateur concret ou d'un binaire. Une liste vide d'axiomes ne les
-rend pas infaillibles. Le même noyau est utilisé sur les deux hôtes.
+**What remains assumed.** `Model.Strict` bears on the rebuilt
+symbolic representation. The common parsing, the reader, the
+translation into this model, the correspondence of values, the reification of the
+data, the installed Lean modules, the kernel and the host environment remain
+trusted. There is no general proof of the fidelity of the front end,
+of the concrete evaluator or of a binary. An empty list of axioms does not
+make them infallible. The same kernel is used on both hosts.
 
-## Enregistrements et versions des preuves
+## Records and proof versions
 
-Les bibliothèques qui déclarent un `record` utilisent le profil 2.2
-`pendula-proof/2.2:library:strict:records:axioms=none`. Les unités historiques
-sans enregistrement gardent le profil 2.1. Le contrôleur impose la version de
-la bibliothèque : remplacer la version dans le certificat ne suffit pas.
+Libraries that declare a `record` use profile 2.2
+`pendula-proof/2.2:library:strict:records:axioms=none`. Historical units
+without a record keep profile 2.1. The checker imposes the version of
+the library: replacing the version in the certificate is not enough.
 
-Le second lecteur reconstruit les types nominaux et les champs à partir des
-déclarations, y compris ceux des modules importés. Il contrôle le nom et le
-type de chaque champ construit ou sélectionné. La preuve de l'unicité compare
-deux résultats indépendants, **tous les champs compris**. Une garantie qui
-fixe la quantité mais oublie un booléen peut laisser passer deux valeurs.
-Pour un `Result`, deux erreurs du même motif sont égales indépendamment des
-emplacements inutilisés de leur charge.
+The second reader rebuilds the nominal types and the fields from the
+declarations, including those of imported modules. It checks the name and the
+type of each field built or selected. The uniqueness proof compares
+two independent results, **all fields included**. A guarantee that
+fixes the quantity but forgets a boolean may let two values through.
+For a `Result`, two errors of the same reason are equal independently of the
+unused slots of their payload.
 
-**Limites communes.** La recherche est incomplète. Par opération :
-4 096 étapes de développement et de comptage symboliques, 32 emplacements
-au total. Chaque feuille I32 ou Bool occupe un emplacement dans l'ordre
-des champs déclarés, en profondeur. Une issue `Result` ajoute une étiquette
-après la charge. Réserver deux blocs de sortie distincts, chacun d'au moins
-deux emplacements. Par question : 8 192 nœuds de
-formule pour l'expansion, 256 branches et 96 inégalités par branche.
-L'élimination limite les produits de bornes à 1 024 par variable et le
-contrôleur limite la somme des poids à 256 par branche. Taille maximale du
-certificat : 1 Mio. Chaque déclaration contrôlée a un budget de 20 000 000
-de battements internes et une profondeur de 4 096. Ces bornes ne sont ni
-une garantie de durée ni un plafond de mémoire de tout le processus.
+**Common limits.** The search is incomplete. Per operation:
+4,096 steps of symbolic expansion and counting, 32 slots
+in total. Each I32 or Bool leaf occupies one slot in the order
+of the declared fields, depth first. A `Result` outcome adds a tag
+after the payload. Reserve two distinct output blocks, each of at least
+two slots. Per question: 8,192 formula
+nodes for the expansion, 256 branches and 96 inequalities per branch.
+Elimination limits the products of bounds to 1,024 per variable and the
+checker limits the sum of the weights to 256 per branch. Maximum size of the
+certificate: 1 MiB. Each checked declaration has a budget of 20,000,000
+internal heartbeats and a depth of 4,096. These bounds are neither
+a guarantee of duration nor a memory ceiling for the whole process.
 
-## Tables bornées et profil 2.3
+## Bounded tables and profile 2.3
 
-Une déclaration de table, même inutilisée ou importée, sélectionne
-`pendula-proof/2.3:library:strict:tables:axioms=none` pour toute la bibliothèque
-(capture `2E.1`). Le lecteur reconstruit lui-même le nom qualifié, la capacité
-2, la charge nominale et ses champs `quantite: I32, titulaire: I32` dans cet
-ordre, ainsi que les types et arités des quatre primitives. Une table ne peut
-pas être un champ ou une constante. Il n'y a pas de repli sur 2.1 ou 2.2.
+A table declaration, even unused or imported, selects
+`pendula-proof/2.3:library:strict:tables:axioms=none` for the whole library
+(capture `2E.1`). The reader itself rebuilds the qualified name, the capacity
+2, the nominal payload and its fields `quantite: I32, titulaire: I32` in this
+order, as well as the types and arities of the four primitives. A table cannot
+be a field or a constant. There is no fallback to 2.1 or 2.2.
 
-Le bloc de sept emplacements contient la longueur naturelle, suivie de deux
-triplets `(clé, quantité, titulaire)` d'I32 biaisés. La longueur sélectionne
-le préfixe présent : les clés y sont strictement croissantes en ordre signé.
-Chaque I32 inutilisé encode zéro (`2147483648`), sans servir de sentinelle.
-Une paire nulle associée à la clé zéro est donc présente quand la longueur
-vaut 1. La validité du bloc précède les préconditions de l'entrée ; chaque
-candidat est lui aussi contraint par son propre type. Dans un `Result`, le
-tag suit la charge ; `0` signifie succès. Une erreur n'interprète pas les
-emplacements inutilisés d'une charge table.
+The block of seven slots contains the natural length, followed by two
+triples `(key, quantite, titulaire)` of biased I32. The length selects
+the present prefix: the keys there are strictly increasing in signed order.
+Each unused I32 encodes zero (`2147483648`), without serving as a sentinel.
+A zero pair associated with key zero is therefore present when the length
+is 1. The validity of the block precedes the preconditions of the input; each
+candidate is also constrained by its own type. In a `Result`, the
+tag follows the payload; `0` means success. An error does not interpret the
+unused slots of a table payload.
 
-La lecture distingue présence et absence ; l'insertion teste le doublon
-avant la saturation, sans écrasement ; le retrait compacte et remet à zéro
-le suffixe. L'égalité d'une même table nominale compare la longueur et les
-associations présentes, y compris les titulaires. Les clauses des wrappers
-spécifient leur résultat par rapport à ces primitives ; leur preuve ne
-démontre pas indépendamment la fidélité des primitives au besoin.
+A read distinguishes presence and absence; insertion tests the duplicate
+before saturation, without overwriting; removal compacts and resets to zero
+the suffix. Equality of a same nominal table compares the length and the
+present associations, including the holders. The clauses of the wrappers
+specify their result relative to these primitives; their proof does not
+prove independently that the primitives are faithful to the need.
 
-`TestTables.lean` produit puis rejoue séparément une preuve stricte qui
-distingue `Doublon` de `Pleine`, et une réfutation dont le témoin de lecture
-est revérifié par l'évaluateur concret. Ces sondes vérifient des comportements
-ciblés ; elles ne ferment aucune des six unicités du témoin
-[`examples-tables`](examples-tables/Temoin.pdl), qui reste indéterminé.
+`TestTables.lean` produces then separately replays a strict proof that
+distinguishes `Doublon` from `Pleine`, and a refutation whose read witness
+is checked again by the concrete evaluator. These probes check targeted
+behaviors; they close none of the six uniquenesses of the witness
+[`examples-tables`](examples-tables/Temoin.pdl), which remains indeterminate.
 
-Les signatures minimales de lecture, insertion et retrait utilisent
-respectivement 14, 26 et 24 emplacements. À 32 emplacements la largeur est
-admise, sans garantie de fermeture. Au-delà, les obligations restent
-ouvertes (`INPUT_LIMIT`, code 2) : le rejeu refuse aussi les justifications
-`.closed`, pas seulement les témoins. Un bloc table interprété hors invariant
-est un `CERT_REJECTED` de raison `TABLE_WITNESS` (code 3), distinct d'une
-forme de vecteur invalide (`WITNESS_SHAPE`) et d'un désaccord avec l'évaluateur
-après décodage. `diff` et `mutations` refusent une bibliothèque à tables
+The minimal signatures of read, insertion and removal use
+14, 26 and 24 slots respectively. At 32 slots the width is
+admitted, without a guarantee of closure. Beyond, the obligations remain
+open (`INPUT_LIMIT`, code 2): replay also refuses the `.closed`
+justifications, not only the witnesses. A table block interpreted outside the invariant
+is a `CERT_REJECTED` with reason `TABLE_WITNESS` (code 3), distinct from an
+invalid vector shape (`WITNESS_SHAPE`) and from a disagreement with the evaluator
+after decoding. `diff` and `mutations` refuse a library with tables
 (`TABLE_COMPARISON_UNSUPPORTED`, code 2).
 
-**Pas de publication.** Les commandes de preuve annoncent
-`approval=unchecked publication=NO`. La [référence OpenSSH](INTEGRITY.md)
-reste une décision distincte. Ni le certificat ni l'approbation ne remplacent
-l'autre ; aucun des deux n'établit la conformité au besoin métier non écrit.
+**No publication.** The proof commands announce
+`approval=unchecked publication=NO`. The [OpenSSH reference](INTEGRITY.md)
+remains a distinct decision. Neither the certificate nor the approval replaces
+the other; neither of the two establishes conformity to the unwritten business need.
