@@ -19,15 +19,15 @@ namespace Pendula.Proof.Pilot
 open Lean Elab Term Pendula.Front
 
 def pilotModules : List (String × String) := [
-  ("Naturels.pdl", "87a30f914e2dbc582360ecff756028cf95cd32569c699f6f3c0d1270f6ea088c"),
-  ("Decision.pdl", "c2a12a604656a870af92158e17487da41bc4bcfc8aa48e0d88dc7ba7ed341ee4"),
-  ("Ponderation.pdl", "5660d2e379257d6ef905b3c3e7b208cfa080e52d73c7a52265b0011449e3f105"),
-  ("Somme.pdl", "3be709fc46d41a33076ec4128849e3fd079fe743412a25d5eb7349642187199a"),
-  ("Opcodes.pdl", "180970d23cda8497dca9d6b26b5c8df628d5187621dba823b9280352f1d87300"),
-  ("Circuit.pdl", "dcb15faf2f99ed36490f7623242f65bfec660ef13dab6505fcfa68203ff7390b"),
-  ("Blocs.pdl", "7a4f457d56d835352acdfbb20dd77f250d90d4567d508f4429264614686360fc"),
-  ("Colonnes.pdl", "cfa15ff6dc1543a49735478c067e66733a552a16f8e3d101b0c969373a8bf1ee"),
-  ("Temoin.pdl", "a967724d1bc97a315c7907c5ce8c7baafc14db3d50f761ff1a3a68199c87f7bd")]
+  ("Naturals.pdl", "f6273be21081db16a7544c5ace136a03e9156d249ce9a781fc11ea215f1582eb"),
+  ("Decision.pdl", "412ce18e9a9a951d5aa75a632822371b663ca647a475bde0df9732ff03b33906"),
+  ("Scaling.pdl", "6abb9b0f68d4eafb8b7d383c68a6f568cd21bfb9c4a203787af05a613a92e46d"),
+  ("Sum.pdl", "c1290b920a6fb7dc54f80fa5a5ec28dadea0855e078d654880d47dc39b0ce331"),
+  ("Opcodes.pdl", "95d7b3ea84d10efb34a6f286c631193d68eb8920909648e262f2944406f75d0f"),
+  ("Circuit.pdl", "a6793640e97a6f46e609ef6134451432155873ed27ad6bb2fffb5b95b429179e"),
+  ("Blocks.pdl", "3832681452af876d1b69968898726ff17982c3966eaa00ebf4fffa911df1c571"),
+  ("Columns.pdl", "540757237fab3795cfaa1c658296cf72276c820c0aa8c24e8277a450b936b7d7"),
+  ("Witness.pdl", "d5cd966a8cdf3fe751c45680c0fc1d3c0ba2caad056802ad6b84eee622d11e9d")]
 
 deriving instance ToExpr for Token
 deriving instance ToExpr for TableEntry
