@@ -16,7 +16,7 @@ private def source : String := "module Big;
 fn small(x:I32) -> I32 ensures same: result=x; {x}
 fn large(x:I32) -> I32
   ensures base: result=x;
-" ++ String.join ((List.range 6).map fun i => s!"  ensures c{i}: x={i} implies result=x;\n") ++ "{x}\n"
+" ++ String.join ((List.range 12).map fun i => s!"  ensures c{i}: x={i} implies result=x;\n") ++ "{x}\n"
 
 def main : IO Unit := do
   IO.FS.withTempDir fun tmp => do
