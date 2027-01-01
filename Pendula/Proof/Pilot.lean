@@ -473,18 +473,22 @@ def walkFormula (atom : Row → Work Bool) : Formula → Work Bool
     charge
     if ← walkFormula atom a then return true else walkFormula atom b
 
-def checkWitness (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
-    Work Bool := do
-  unless witnessShape width values do throw "WITNESS_SHAPE"
+/-- The value of `f` on values of the right shape: by the circuit if it can hold `f`. -/
+def checkShaped (unit : UnitK) (f : Formula) (values : Assignment) : Work Bool :=
   let atom := fun (row : Row) => do
     le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
   if (circuitRoom maxPilotFormulaDepth maxVectorItems f).isNone then
     walkFormula atom f
-  else
+  else do
     let (code, atoms) ← compileFormula maxPilotFormulaDepth #[] f
     runCircuit unit code fun i => do
       let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
       atom row
+
+def checkWitness (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
+    Work Bool := do
+  unless witnessShape width values do throw "WITNESS_SHAPE"
+  checkShaped unit f values
 
 private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List Value) := do
   let left := lhs.map digits

@@ -276,7 +276,7 @@ private theorem walk_exact {v : Assignment} {atom : Row → Work Bool}
   | lit l =>
     unfold walkFormula at h
     obtain ⟨_, _, _, h⟩ := run_bind_ok h
-    exact (run_pure_ok h).1
+    exact (run_pure_ok h).1.symm
   | test r =>
     unfold walkFormula at h
     obtain ⟨_, _, _, h⟩ := run_bind_ok h
@@ -285,8 +285,9 @@ private theorem walk_exact {v : Assignment} {atom : Row → Work Bool}
     unfold walkFormula at h
     obtain ⟨_, _, _, h⟩ := run_bind_ok h
     obtain ⟨x, _, first, h⟩ := run_bind_ok h
-    rw [(run_pure_ok h).1, ih _ _ _ first]
-    rfl
+    show b = !a.eval v
+    rw [← ih _ _ _ first]
+    exact (run_pure_ok h).1.symm
   | both l r ihl ihr =>
     unfold walkFormula at h
     obtain ⟨_, _, _, h⟩ := run_bind_ok h
@@ -295,7 +296,7 @@ private theorem walk_exact {v : Assignment} {atom : Row → Work Bool}
     show b = (l.eval v && r.eval v)
     rw [← left]
     cases x
-    · exact (run_pure_ok h).1
+    · exact (run_pure_ok h).1.symm
     · exact ihr _ _ _ h
   | either l r ihl ihr =>
     unfold walkFormula at h
@@ -306,7 +307,7 @@ private theorem walk_exact {v : Assignment} {atom : Row → Work Bool}
     rw [← left]
     cases x
     · exact ihr _ _ _ h
-    · exact (run_pure_ok h).1
+    · exact (run_pure_ok h).1.symm
 
 /-! ### The link -/
 
@@ -324,6 +325,7 @@ theorem witnessLink : WitnessLink pilotUnit := by
     intro x member
     simp [witnessShape, List.all_eq_true] at shaped
     exact Nat.lt_of_le_of_lt (shaped.2 x member) (by decide)
+  unfold checkShaped' at h
   split at h
   · refine (walk_exact (v := values) (fun row b before after tested => ?_) f _ _ _ h).symm
     obtain ⟨x, _, first, tested⟩ := run_bind_ok tested
