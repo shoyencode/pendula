@@ -283,7 +283,7 @@ private def replayAll (path : String) (modules : Array Name) : IO Unit := do
   unless out.exitCode == 0 do
     throw <| IO.userError s!"leanchecker: {(out.stdout ++ out.stderr).take 2000}"
 
-private def secondKernel (modules : Array Name) (names : Array String) : IO Unit := do
+private def secondKernel (modules : Array Name) (names : Array String) : IO String := do
   let bin := (← findSysroot) / "bin"
   IO.FS.withTempDir fun dir => do
     let exported := dir / "export.ndjson"
@@ -302,7 +302,7 @@ private def secondKernel (modules : Array Name) (names : Array String) : IO Unit
       cmd := (bin / "nanoda_bin").toString, args := #[config.toString] }
     unless checked.exitCode == 0 do
       throw <| IO.userError s!"nanoda: {(checked.stdout ++ checked.stderr).take 2000}"
-    IO.println s!"Second kernel: {checked.stdout.trimAscii}"
+    return s!"Second kernel: {checked.stdout.trimAscii}"
 
 /- A loaded library takes more than a gigabyte and is not given back while the process
 runs. So the guard loads Pendula once, and reads each entry file in a run of its own,
@@ -366,7 +366,13 @@ run_cmd do
       unless (env.find? name matches some (.thmInfo _)) && axioms.isEmpty do
         failures := failures.push s!"{name} is missing or uses an axiom: {axioms.toList}"
     unless failures.isEmpty do throwError "Code guard:\n{"\n".intercalate failures.toList}"
+    -- `nanoda` runs beside `leanchecker`: it takes little memory, and the gate's machine has
+    -- two cores.
+    let second ← IO.asTask (secondKernel modules names) Task.Priority.dedicated
     -- One module a run: given several, `leanchecker` holds them all at once.
-    for module in modules ++ entryFiles.toArray do replayAll path #[module]
-    secondKernel modules names
+    let replayed ← (modules ++ entryFiles.toArray).forM (fun module => replayAll path #[module])
+      |>.toBaseIO
+    let checked := second.get
+    IO.ofExcept replayed
+    IO.println (← IO.ofExcept checked)
     logInfo m!"Code guard: {modules.size} modules, nothing replaced."
