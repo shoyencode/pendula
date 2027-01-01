@@ -49,3 +49,5 @@ F TestIntegrity.lean
 F TestProof.lean
 F TestDiagnostics.lean
 F TestRecords.lean
+F TestCertificateNumbers.lean
+F TestClearMessages.lean
