@@ -3,7 +3,8 @@
 python3 -I variant.py module ROOT        writes ROOT/Study/Reading.lean, the new reading in the
                                          namespace Pendula.Study, beside the untouched old one
 python3 -I variant.py copy ROOT MODE     rewrites a throwaway copy of the repository;
-                                         MODE is join (Booleans only) or named (numbers too)
+                                         MODE is join (Booleans only), named (numbers too, large merged Booleans named)
+                                         or nums (numbers named, Booleans never)
 """
 import pathlib, sys
 
@@ -19,10 +20,13 @@ def sub(text, old, new):
 JOIN = r'''
 deriving instance BEq for Formula
 
-private def nodes : Formula → Nat
-  | .lit _ | .test _ => 1
-  | .neg a => 1 + nodes a
-  | .both a b | .either a b => 1 + nodes a + nodes b
+-- Whether a formula has at most `room` nodes. Formulas are shared in memory: walking one in
+-- full, or comparing two, can take exponential time.
+private def within : Formula → Nat → Option Nat
+  | _, 0 => none
+  | .lit _, r + 1 | .test _, r + 1 => some r
+  | .neg a, r + 1 => within a r
+  | .both a b, r + 1 | .either a b, r + 1 => (within a r).bind (within b)
 
 private def and' (a b : Formula) : Formula :=
   match a, b with
@@ -84,14 +88,14 @@ private def nameNumber (g : Formula) (a b : Number) : Build Number := do
 
 private def nameFlag (f : Formula) : Build Formula := do
   let w ← get
-  if !w.names || nodes f ≤ 7 then return f
+  if !w.names || (within f 7).isSome then return f
   let slot := w.base + w.uppers.size
   set {w with uppers := w.uppers.push 1, defs := w.defs.push (.flag slot f)}
   return .test ⟨.const 1, .var slot⟩
 
 private partial def choose (g : Formula) : Sym → Sym → Build Sym
   | .flag a, .flag b => do
-    if a == b then return .flag a
+    if (within a 64).isSome && a == b then return .flag a
     return .flag (← nameFlag (or' (and' g a) (and' (.neg g) b)))
   | .num a, .num b => do return .num (← nameNumber g a b)
   | .record n xs, .record _ ys => do
@@ -208,8 +212,10 @@ end Pendula.Study
     (root / "Study/Reading.lean").write_text(out)
 else:
     mode = sys.argv[3]
-    assert mode in ("join", "named")
-    names = "true" if mode == "named" else "false"
+    assert mode in ("join", "named", "nums", "fallback")
+    names = "true" if mode in ("named", "nums") else "false"
+    if mode == "nums":
+        text = sub(text, "if !w.names || (within f 7).isSome then return f", "if true then return f")
     # Room to read the old way too, so that only the kernel limit is compared.
     text = sub(text, "  tableProfile : Bool := false\n\n-- The mark", "  tableProfile : Bool := false\n  extra : Nat := 0\n\n-- The mark")
     text = sub(text, "      let (model, work) ← named ((describe ctx).run {})\n",
@@ -218,6 +224,14 @@ else:
     text = sub(text, "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile}",
                "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile, extra := work.uppers.size}")
     text = sub(text, "import Pendula.Proof.Reader\n", "import Pendula.Proof.Reader\nimport Pendula.Proof.Split\n")
+    if mode == "fallback":
+        # The current reading first: the new one only where the current one stops.
+        old = text[text.index("      let (model, work) ← named ((describe ctx).run {joins"):]
+        old = old[:old.index("\n") + 1]
+        text = sub(text, old, """      let (model, work) ← named (match (describe ctx).run {} with
+        | .error e => if e == "SYMBOLIC_LIMIT" then (describe ctx).run {joins := true, base := d.totalSlots} else .error e
+        | x => x)
+""")
     (root / "Pendula/Proof/Semantics.lean").write_text(text)
 
     def patch(file, old, new):

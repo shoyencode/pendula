@@ -41,7 +41,7 @@ difftest() {
 }
 
 measure() {
-  for mode in base join named; do
+  for mode in ${MODES:-base join named nums}; do
     copy="$work/$mode"; rm -rf "$copy"; mkdir -p "$copy"
     (cd "$root" && tar cf - --exclude=.git --exclude=node_modules .) | (cd "$copy" && tar xf -)
     if [ "$mode" != base ]; then python3 -I "$here/variant.py" copy "$copy" "$mode" || exit 1; fi
