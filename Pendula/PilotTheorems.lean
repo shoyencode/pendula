@@ -110,6 +110,28 @@ private theorem accepted_of_confirm {check : Obligation → Record → Control B
   · obtain ⟨strict, checked, h⟩ := Returns.of_bind h
     exact rest strict checked h
 
+/-- A function left unchecked is not `proved`: a `proved` report comes from its check. -/
+theorem checked_of_skip {d : Decl Ty} {check : Control FunctionReport} {facts : FunctionReport}
+    (h : Returns (skipLimited d check) facts) (proved : facts.verdict = .proved) :
+    Returns check facts := by
+  obtain ⟨before, after, h⟩ := h
+  refine ⟨before, ?_⟩
+  change EST.bind check.run _ before = _ at h
+  unfold EST.bind at h
+  split at h
+  · rename_i result middle first
+    cases result with
+    | ok value =>
+      cases h
+      exact ⟨_, first⟩
+    | error failure =>
+      dsimp only at h
+      split at h
+      · cases h
+        cases proved
+      · cases h
+  · cases h
+
 /-- The loop of `replayWith` confirms every obligation and keeps every report. -/
 private theorem confirmed {check : Obligation → Record → Control Bool} {unit : UnitK}
     (tasks : List Obligation) (records : List Record) (done : Array FunctionReport)
@@ -118,10 +140,11 @@ private theorem confirmed {check : Obligation → Record → Control Bool} {unit
       match Std.Stream.next? state.2 with
       | none => pure (ForInStep.done (state.1, state.2))
       | some (r, rest) => do
-        let facts ← confirmWith check unit o r
+        let facts ← skipLimited o.decl (confirmWith check unit o r)
         pure (ForInStep.yield (state.1.push facts, rest))) out) :
     (∀ facts ∈ done, facts ∈ out.1) ∧
-      ∀ o ∈ tasks, ∃ r facts, Returns (confirmWith check unit o r) facts ∧ facts ∈ out.1 := by
+      ∀ o ∈ tasks, ∃ r facts,
+        Returns (skipLimited o.decl (confirmWith check unit o r)) facts ∧ facts ∈ out.1 := by
   induction tasks generalizing records done with
   | nil =>
     rw [List.forIn_nil] at h
@@ -133,7 +156,7 @@ private theorem confirmed {check : Obligation → Record → Control Bool} {unit
     | cons r rest =>
       rw [List.forIn_cons] at h
       obtain ⟨step, first, h⟩ := Returns.of_bind h
-      change Returns (confirmWith check unit o r >>= fun facts =>
+      change Returns (skipLimited o.decl (confirmWith check unit o r) >>= fun facts =>
         pure (ForInStep.yield (done.push facts, rest))) step at first
       obtain ⟨facts, ran, first⟩ := Returns.of_bind first
       cases Returns.of_pure first
@@ -166,6 +189,30 @@ private theorem of_lift_map {α β : Type} {action : IO α} {f : α → β} {v :
     rw [first] at h
     cases h
 
+/-- What a budgeted check returns, the check returned with some budget. -/
+theorem returns_budgeted {α : Type} {run : IO.Ref Budget} {check : IO.Ref Budget → Control α}
+    {value : α} (h : Returns (budgeted run check) value) :
+    ∃ remaining, Returns (check remaining) value := by
+  unfold budgeted at h
+  obtain ⟨left, _, h⟩ := Returns.of_bind h
+  obtain ⟨remaining, _, h⟩ := Returns.of_bind h
+  obtain ⟨result, ran, h⟩ := Returns.of_bind h
+  obtain ⟨_, _, h⟩ := Returns.of_bind h
+  obtain ⟨_, _, h⟩ := Returns.of_bind h
+  refine ⟨remaining, ?_⟩
+  cases result with
+  | error failure => exact (Returns.of_throw h).elim
+  | ok x =>
+    cases Returns.of_pure h
+    obtain ⟨before, after, ran⟩ := ran
+    change EST.bind (check remaining).run _ before = _ at ran
+    unfold EST.bind at ran
+    split at ran
+    · rename_i inner middle first
+      cases ran
+      exact ⟨_, _, first⟩
+    · cases ran
+
 /-- A `proved` report means that every obligation is strict. -/
 theorem pilotVerdict : PilotVerdict := by
   intro f cert report before after ran proved
@@ -190,7 +237,7 @@ theorem pilotVerdict : PilotVerdict := by
   obtain ⟨check, prepared, h⟩ := Returns.of_bind h
   obtain ⟨state, loop, h⟩ := Returns.of_bind h
   cases Returns.of_pure h
-  obtain ⟨ref, prepared⟩ := of_lift_map prepared
+  obtain ⟨run, prepared⟩ := of_lift_map (action := (IO.mkRef pilotRunBudget : IO _)) prepared
   subst prepared
   have enough : tasks.length ≤ cert.records.length := by
     have same := congrArg List.length (eq_of_beq names)
@@ -204,6 +251,8 @@ theorem pilotVerdict : PilotVerdict := by
     split at proved
     · cases proved
     · exact all_proved _ _ proved facts (by simpa using kept)
-  exact pilotSound o r ⟨ref, accepted_of_confirm ran strict⟩
+  have accepted := accepted_of_confirm (checked_of_skip ran strict) strict
+  obtain ⟨own, checked⟩ := returns_budgeted accepted
+  exact pilotSound o r ⟨own, checked⟩
 
 end Pendula.Proof.Pilot

@@ -265,6 +265,49 @@ theorem evalLin_exact {term : Lin} {values : Assignment} {n : Nat} {budget left 
   rw [eval_products]
   omega
 
+/-! ### A formula too large for the circuit -/
+
+private theorem walk_exact {v : Assignment} {atom : Row → Work Bool}
+    (exact_ : ∀ row b before after, (atom row).run before = .ok (b, after) →
+      b = decide (row.lhs.eval v ≤ row.rhs.eval v))
+    (f : Formula) (b : Bool) (before after : Budget)
+    (h : (walkFormula atom f).run before = .ok (b, after)) : b = f.eval v := by
+  induction f generalizing b before after with
+  | lit l =>
+    unfold walkFormula at h
+    obtain ⟨_, _, _, h⟩ := run_bind_ok h
+    exact (run_pure_ok h).1
+  | test r =>
+    unfold walkFormula at h
+    obtain ⟨_, _, _, h⟩ := run_bind_ok h
+    exact exact_ _ _ _ _ h
+  | neg a ih =>
+    unfold walkFormula at h
+    obtain ⟨_, _, _, h⟩ := run_bind_ok h
+    obtain ⟨x, _, first, h⟩ := run_bind_ok h
+    rw [(run_pure_ok h).1, ih _ _ _ first]
+    rfl
+  | both l r ihl ihr =>
+    unfold walkFormula at h
+    obtain ⟨_, _, _, h⟩ := run_bind_ok h
+    obtain ⟨x, _, first, h⟩ := run_bind_ok h
+    have left := ihl _ _ _ first
+    show b = (l.eval v && r.eval v)
+    rw [← left]
+    cases x
+    · exact (run_pure_ok h).1
+    · exact ihr _ _ _ h
+  | either l r ihl ihr =>
+    unfold walkFormula at h
+    obtain ⟨_, _, _, h⟩ := run_bind_ok h
+    obtain ⟨x, _, first, h⟩ := run_bind_ok h
+    have left := ihl _ _ _ first
+    show b = (l.eval v || r.eval v)
+    rw [← left]
+    cases x
+    · exact ihr _ _ _ h
+    · exact (run_pure_ok h).1
+
 /-! ### The link -/
 
 /-- **`WitnessLink`**: a witness that the pilot accepts satisfies the formula. -/
@@ -277,12 +320,18 @@ theorem witnessLink : WitnessLink pilotUnit := by
   · obtain ⟨_, _, bad, _⟩ := run_bind_ok h
     exact (run_throw_ok bad).elim
   rename_i shaped
-  obtain ⟨⟨code, atoms⟩, _, translated, h⟩ := run_bind_ok h
-  dsimp only at h
   have small : ∀ x ∈ values, x < 2 ^ 32 := by
     intro x member
     simp [witnessShape, List.all_eq_true] at shaped
     exact Nat.lt_of_le_of_lt (shaped.2 x member) (by decide)
+  split at h
+  · refine (walk_exact (v := values) (fun row b before after tested => ?_) f _ _ _ h).symm
+    obtain ⟨x, _, first, tested⟩ := run_bind_ok tested
+    obtain ⟨y, _, second, tested⟩ := run_bind_ok tested
+    rw [evalLin_exact small first, evalLin_exact small second] at tested
+    exact le_exact tested
+  obtain ⟨⟨code, atoms⟩, _, translated, h⟩ := run_bind_ok h
+  dsimp only at h
   obtain ⟨_, _, _, computes⟩ :=
     compiled values f _ _ _ _ _ _ translated (by simp)
   let ans : Nat → Bool := fun i => match atoms[i]? with
