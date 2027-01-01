@@ -34,6 +34,7 @@ lake env lean -DwarningAsError=true --run TestTableScaffold.lean
 lake env lean -DwarningAsError=true --run TestTransitions.lean
 lake env lean -DwarningAsError=true --run TestCertificateNumbers.lean
 lake env lean -DwarningAsError=true --run TestClearMessages.lean
+lake env lean -DwarningAsError=true --run TestKernelBudget.lean
 lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 
 # Before the guards, which use both cores themselves.
