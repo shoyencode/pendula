@@ -74,13 +74,23 @@ private def assumptions (o : Options) (r : Report) := [
   else if hasRecords r then "K/2 pure-records-v1" else "K/2 pure-i32-v1",
   "I32: v = value + 2147483648, 0 <= v <= 4294967295",
   "Bool: false = 0, true = 1", "as_int: Int", "Result: tag 0 = ok",
-  o.localize "Supposés corrects : analyseur, lecteur K/2, traduction symbolique, réification, noyau Lean et hôte."
-    "Trusted: parser, K/2 reader, symbolic translation, reification, Lean kernel and host."]
+  if o.pilot.isSome then
+    o.localize "Pilote expérimental : supposés corrects, frontal, lecteur K/2, traduction symbolique, encodages hôte, contrôleur Pendula et son évaluateur en Lean."
+      "Experimental pilot: trusted front end, K/2 reader, symbolic translation, host encodings, Pendula checker and its Lean evaluator."
+  else
+    o.localize "Supposés corrects : analyseur, lecteur K/2, traduction symbolique, réification, noyau Lean et hôte."
+      "Trusted: parser, K/2 reader, symbolic translation, reification, Lean kernel and host."]
 
-private def budgets := [("slots", maxSlots), ("copiesPerBranch", maxCopies),
-  ("certificateBytes", maxCertificateBytes), ("branches", maxBranches), ("rowsPerBranch", maxRows),
-  ("formulaNodes", maxFormulaNodes), ("symbolicSteps", maxSymbolicSteps), ("kernelSteps", maxKernelSteps),
-  ("kernelDepth", maxKernelDepth), ("boundPairs", maxBoundPairs)]
+private def budgets (o : Options) : List (String × Nat) :=
+  let common := [("slots", maxSlots), ("copiesPerBranch", maxCopies),
+    ("certificateBytes", maxCertificateBytes), ("branches", maxBranches), ("rowsPerBranch", maxRows),
+    ("formulaNodes", maxFormulaNodes), ("symbolicSteps", maxSymbolicSteps)]
+  let engine := match o.pilot with
+    | none => [("kernelSteps", maxKernelSteps), ("kernelDepth", maxKernelDepth)]
+    | some limits => [("pilotVisits", limits.visits), ("pilotVisitsPerCall", limits.visitsPerCall),
+        ("pilotWorkItems", limits.workItems), ("pilotFormulaDepth", limits.formulaDepth),
+        ("pilotVectorItems", maxVectorItems)]
+  common ++ engine ++ [("boundPairs", maxBoundPairs)]
 
 private def goalJson (o : Options) (d : Decl Ty) (g : Goal) : Json :=
   let base := [("id", toJson (obligationKey g.id)), ("status", toJson g.status),
@@ -128,7 +138,7 @@ private def baseFields (o : Options) (command status : String) (exitCode : UInt3
 private def scope (r : Report) :=
   if r.baseline.isSome then "baseline-functions" else "library"
 
-private def limitsJson := Json.mkObj (budgets.map fun (k,v) => (k, toJson v))
+private def limitsJson (o : Options) := Json.mkObj ((budgets o).map fun (k,v) => (k, toJson v))
 
 private def recordJson (d : RecordDecl) : Json :=
   let fields := d.fields.map fun (t, ty) => Json.mkObj [("name", .str t.text), ("type", .str ty.render)]
@@ -163,7 +173,7 @@ def reportJson (o : Options) (command : String) (r : Report) : Json := Id.run do
     fields := fields ++ tableFields current.unit current.package.profile
   if o.verbose then
     fields := fields ++ [("assumptions", toJson (assumptions o r)), ("axioms", .arr #[]),
-      ("budgets", limitsJson),
+      ("budgets", limitsJson o),
       ("toolchain", toJson Lean.versionString),
       ("constants", toJson current.unit.renderConstants),
       ("baselineK", toJson (r.baseline.map (·.unit.render))),
@@ -195,7 +205,7 @@ def reportText (o : Options) (r : Report) : String := Id.run do
   for change in r.changes do lines := lines.push (changeText change)
   if o.verbose then
     lines := lines.push s!"{tr "Hypothèses" "Assumptions"}: {String.intercalate "; " (assumptions o r)}"
-    lines := lines.push s!"{tr "Limites" "Limits"}: {String.intercalate ", " (budgets.map fun (k,v) => s!"{k}={v}")}"
+    lines := lines.push s!"{tr "Limites" "Limits"}: {String.intercalate ", " ((budgets o).map fun (k,v) => s!"{k}={v}")}"
     lines := lines.push (tr "Profil de capture : " "Snapshot profile: " ++ r.current.package.profile)
     if let some old := r.baseline then
       lines := lines.push s!"baseline={old.id}"
@@ -241,7 +251,7 @@ def failureJson (o : Options) (command : String) (failure : Failure)
     tableFields u Snapshot.tableProfile ++ [("records", toJson (u.records.map recordJson))]
   Json.mkObj (baseFields o command status failure.exitCode records unit.isSome ++ tables ++ [
     ("diagnostics", .arr #[item]), ("classification", toJson failure.classification)] ++
-    (if o.verbose then [("budgets", limitsJson)] else []))
+    (if o.verbose then [("budgets", limitsJson o)] else []))
 
 def outputJson (o : Options) (command result : String) : Json :=
   Json.mkObj (baseFields o command "OK" 0 ++ [("result", toJson result),

@@ -10,10 +10,17 @@ inductive Language where
   | fr | en
   deriving BEq, Inhabited
 
+structure PilotLimits where
+  visits : Nat
+  visitsPerCall : Nat
+  workItems : Nat
+  formulaDepth : Nat
+
 structure Options where
   language : Language := .fr
   verbose : Bool := false
   json : Bool := false
+  pilot : Option PilotLimits := none
   deriving Inhabited
 
 def Options.localize (o : Options) (fr en : String) := if o.language == .fr then fr else en
@@ -71,7 +78,7 @@ def message (o : Options) (tag : String) : Message :=
     tr "Simplifiez la fonction nommée ou son contrat : moins de branches, de clauses ou d'appels. Cette limite ne réfute pas le programme."
        "Simplify the named function or its contract: fewer branches, clauses or calls. This limit does not refute the program."⟩
   | "OPEN" | "EVAL_LIMIT" | "KERNEL_STEPS" | "KERNEL_MEMORY" | "KERNEL_DEPTH"
-  | "KERNEL_INTERRUPTED" | "BRANCH_LIMIT" | "INPUT_LIMIT"
+  | "KERNEL_INTERRUPTED" | "BRANCH_LIMIT" | "INPUT_LIMIT" | "K2_PILOT_LIMIT"
   | "TABLE_UNSUPPORTED" | "INDETERMINATE" => ⟨"P1201", "proof",
     tr "Le contrôle n'a pas permis de conclure." "The check was inconclusive.",
     tr "Examinez l'obligation et la limite indiquée. Une recherche inachevée ne réfute pas la règle."

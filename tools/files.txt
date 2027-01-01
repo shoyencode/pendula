@@ -8,6 +8,7 @@ R Pendula/Compiler.lean
 R Pendula/Eval.lean
 R Pendula/Snapshot.lean
 R Pendula/Command.lean
+R Pendula/CommandCore.lean
 R Pendula/Diagnostics.lean
 R Pendula/Render.lean
 R Pendula/Proof/Logic.lean

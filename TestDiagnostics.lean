@@ -58,6 +58,26 @@ private def testViews (tmp : System.FilePath) : IO Unit := do
         check (json.getObjValD "toolchain" == toJson Lean.versionString &&
           json.getObjValD "snapshotProfile" == toJson f.package.profile)
           "version de Lean confondue avec le profil de capture"
+  let pilot : Options := {verbose := true, pilot := some ⟨12345, 5000, 1000, 100⟩}
+  let official := reportJson {verbose := true} "verify" report
+  let experimental := reportJson pilot "verify" report
+  let proofKeys := ["status", "exitCode", "snapshot", "subject", "coverage", "functions", "diagnostics"]
+  check (proofKeys.all (fun k => official.getObjValD k == experimental.getObjValD k))
+    "engine assumptions mixed with proof facts"
+  let assumptions := (experimental.getObjValD "assumptions").compress
+  check (assumptions.contains "Pilote expérimental" && !(assumptions.contains "noyau Lean"))
+    "the pilot report credits Lean with its verdict"
+  let limits := experimental.getObjValD "budgets"
+  let leanLimits := official.getObjValD "budgets"
+  check (limits.getObjValD "pilotVisits" == toJson (12345 : Nat) &&
+    !(limits.getObjVal? "kernelSteps").isOk &&
+    (leanLimits.getObjVal? "kernelSteps").isOk && !(leanLimits.getObjVal? "pilotVisits").isOk)
+    "pilot limits mixed with the Lean kernel steps"
+  let issue : Issue := {tag := "K2_PILOT_LIMIT", detail := "PILOT_STEPS"}
+  let failure := failureJson pilot "verify" {issue, exitCode := 2}
+  check (failure.getObjValD "status" == .str "INDETERMINATE" &&
+    failure.getObjValD "budgets" == limits && !(failure.getObjVal? "functions").isOk)
+    "exhaustion shown as a verdict, or with the limits of the wrong engine"
   let src : List Input := [⟨"é.pdl", "é\r\n  x"⟩]
   let atX := locationJson src ⟨"é.pdl", 2, 3, "x"⟩
   check (atX.getObjValD "rawByteStart" == toJson 6 &&
