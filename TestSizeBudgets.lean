@@ -77,6 +77,19 @@ theorem budgeted (f : Frozen) (tasks : List Obligation) (h : obligations f = .ok
   cases h
   exact all
 
+/-! ### The stand-in for a function over the budget -/
+
+-- It is never correct, so never strict, and each of its formulas holds for some input.
+theorem refusedNotCorrect : ¬ Model.refused.Correct := by
+  intro correct
+  obtain ⟨_, ran⟩ := (correct []).2 rfl
+  cases ran
+
+example : Model.refused.domain.eval [] = true := rfl
+example : Model.refused.violation.eval [] = true := rfl
+example : Model.refused.undefinedPost.eval [0] = true := rfl
+example : Model.refused.ambiguous.eval [1] = true := rfl
+
 /-! ### The counts -/
 
 private def check (ok : Bool) (what : String) : IO Unit :=
@@ -171,7 +184,7 @@ private def testOversized (tmp : FilePath) : IO Unit := do
   check (!big.model.fits cap && bad.model.fits cap) "the cap must split the two functions"
   let env ← Kernel.environment
   let confirmed := fun (o : Obligation) => do
-    let small := {o with model := o.model.budgeted cap}
+    let small := {o with model := o.model.budgeted cap, notBuilt := !o.model.fits cap}
     match ← (confirm env two.unit small (Search.record small)).run with
     | .ok facts => pure facts
     | .error failure => throw <| IO.userError s!"refused the run: {failure.issue.tag}"
@@ -185,9 +198,13 @@ private def testOversized (tmp : FilePath) : IO Unit := do
     "the other function's failure is hidden"
   let report : Report := {current := two, subject := "", functions := [first, second]}
   check (report.verdict == .refuted) "the run passes"
-  let text := Pendula.Diagnostics.reportText {verbose := true} report
-  check (text.contains "not built: over the size budget" && text.contains "BRANCH_LIMIT" &&
-    text.contains "M::bad") s!"report of the two functions\n{text}"
+  -- The mark alone stops the search, whatever the model says.
+  let (_, reasons) := Search.recordWithReasons {bad with notBuilt := true}
+  check (reasons == ["domain", "execution", "defined", "unique"].map (·, "BRANCH_LIMIT"))
+    "a marked function is searched"
+  -- The real reader marks nothing here: the report shows every formula.
+  check (!(Pendula.Diagnostics.reportText {verbose := true} report).contains "not built")
+    "a formula that was built is shown as not built"
 
 /-! ### What was refused as false stays refused -/
 
