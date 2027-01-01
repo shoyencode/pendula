@@ -27,6 +27,7 @@ lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 lake build --wfail +VerifyPendula
 lake env lean -DwarningAsError=true TestGuardCode.lean
 lake env lean -DwarningAsError=true --run TestGuardPrivate.lean
+lake env lean -DwarningAsError=true TestGuardStatements.lean
 lake env lean -DwarningAsError=true TestAxioms.lean
 lake env lean -DwarningAsError=true TestAxiomsPilot.lean
 lake env lean -DwarningAsError=true --run TestNoyauNaturels.lean
@@ -36,6 +37,7 @@ lake env lean -DwarningAsError=true --run TestVectorJson.lean
 lake env lean -DwarningAsError=true examples-noyau/KernelLemmas.lean
 lake env lean -DwarningAsError=true TestPilotCallLimit.lean
 lake env lean -DwarningAsError=true TestPilotReport.lean
+lake env lean -DwarningAsError=true TestPilotComparisonVerdict.lean
 lake env lean -DwarningAsError=true TestPilotCertNumbers.lean
 lake build --wfail pendula-k2
 
