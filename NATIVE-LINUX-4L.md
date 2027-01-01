@@ -1,28 +1,28 @@
-# 4L — Frontière du maximum dans l'ELF lié
+# 4L — Boundary of the maximum in the linked ELF
 
-**Résultat pour contre-revue.** Dans l'ELF J3 de `Demo::maximum`, la
-fonction locale `run` compare les deux I32 en ordre signé, sélectionne
-une entrée et ne l'écrit en sortie qu'après `upper` puis `member`.
-C'est une lecture des octets et du C conservé, pas un transfert de la
-[preuve 4T](NATIVE-LINUX-4T.md). Le premier raccord sémantique de 4T,
-de l'évaluateur K/2 au bloc source du modèle, reste non établi.
+**Result for counter-review.** In the J3 ELF of `Demo::maximum`, the
+local function `run` compares the two I32 in signed order, selects
+an input and writes it to the output only after `upper` then `member`.
+This is a reading of the bytes and of the preserved C, not a transfer of the
+[4T proof](NATIVE-LINUX-4T.md). The first semantic link of 4T,
+from the K/2 evaluator to the source block of the model, remains unestablished.
 
-## Pièces et provenance
+## Evidence and provenance
 
-Étude interne du 24 décembre 2026, après l'intégration de 4T.
-Inspection sous **Ubuntu x86-64 under WSL 2**, with GCC, binutils,
+Internal study of 24 December 2026, after the integration of 4T.
+Inspection under **Ubuntu x86-64 under WSL 2**, with GCC, binutils,
 glibc and Python 3.
-La campagne J3 déclare le même environnement selon ses journaux Git.
-La note est le seul fichier ajouté,
-avec assistance GitHub Copilot ; aucun changement de code, de dépendance,
-de licence ni de base de confiance.
+The J3 campaign declares the same environment according to its Git logs.
+The note is the only file added,
+with GitHub Copilot assistance; no change of code, of dependency,
+of license or of trusted base.
 
-`J3` désigne le dossier de campagne non inclus dans la copie de transfert.
-Les chemins courts sont relatifs à `J3/evidence/build-pilot-linux/maximum`.
+`J3` refers to the campaign folder not included in the transfer copy.
+Short paths are relative to `J3/evidence/build-pilot-linux/maximum`.
 
-| Pièce | SHA-256 recalculé |
+| Item | Recomputed SHA-256 |
 |---|---|
-| `pilot.elf` (21 496 octets) | `b52dfeceee0635deb769557aaf5fd0730758d4e9700b61faa39a2018f041f529` |
+| `pilot.elf` (21,496 bytes) | `b52dfeceee0635deb769557aaf5fd0730758d4e9700b61faa39a2018f041f529` |
 | `pilot.c` | `afdfb61b1bd30d29c620b72cc100582ae0e5230182437134997e7abacd3b8c64` |
 | `pilot.o` | `61b8abb4311803ecc1f1426a50db05f7c157ce8265b0d9bc8270a5e0665c778f` |
 | `build.json` | `03910dbcd33b31e1978b847c1262cad20318b5aed01475cf00b00cac9d12ba18` |
@@ -31,160 +31,160 @@ Les chemins courts sont relatifs à `J3/evidence/build-pilot-linux/maximum`.
 | `J3/checkout/examples/Demo.pdl` | `ad901c14334076dde07977914e8e8fa9cff4a28ac121543dd73ec36db394398f` |
 | `J3/SHA256SUMS` | `e6b59b7e62725965673696727990b9cc881b86c8097de7adef9a3d6af90aef84` |
 
-`build.json`, `git-revision.stdout` et `campaign.json` concordent sur
-la révision J3. Le fichier source conservé correspond aux mêmes octets
-dans J3 et dans 4T intégré.
-Le journal de construction local enregistre trois statuts 0 : émission
-via `tools/PilotMaximum.lean` (Lean 4.37.1, entrée par défaut
-`Demo::maximum`), compilation C11 avec GCC (`-O0 -g`), puis
-liaison GCC avec `ld.bfd`. `pilot-emit.stdout` et `pilot.c` sont
-identiques octet pour octet. La contre-revue a revérifié 43 entrées
-de `SHA256SUMS` : les 35 fichiers de `maximum/`, les trois journaux
-`commands.jsonl`, `expectations.jsonl` et `images.jsonl` du dossier
-parent, les quatre flux `signed-*.stdout`/`signed-*.stderr` et
-`evidence/campaign.json`. Ce n'est pas l'intégralité de la campagne.
+`build.json`, `git-revision.stdout` and `campaign.json` agree on
+the J3 revision. The preserved source file corresponds to the same bytes
+in J3 and in the integrated 4T.
+The local build log records three statuses 0: emission
+via `tools/PilotMaximum.lean` (Lean 4.37.1, default entry
+`Demo::maximum`), C11 compilation with GCC (`-O0 -g`), then
+GCC linking with `ld.bfd`. `pilot-emit.stdout` and `pilot.c` are
+identical byte for byte. The counter-review rechecked 43 entries
+of `SHA256SUMS`: the 35 files of `maximum/`, the three logs
+`commands.jsonl`, `expectations.jsonl` and `images.jsonl` of the parent
+folder, the four streams `signed-*.stdout`/`signed-*.stderr` and
+`evidence/campaign.json`. It is not the whole of the campaign.
 
-Dans le dossier parent du maximum, `images.jsonl` épingle cette image ;
-le journal `commands.jsonl` enregistre pour `signed-elf` cette même
-empreinte attendue et relue avant lancement. Pour `(-1, 256)`,
-`signed-k2` et `signed-elf` rapportent chacun 0, stdout
-`{"value":256}` suivi de LF, stderr vide, en accord avec
-`expectations.jsonl`. C'est une observation historique J3 sur Ubuntu/WSL 2,
-pas un essai 4L ni une mesure de l'image chargée. Les empreintes et
-journaux locaux ne remplacent ni une référence externe ni une décision
-du commanditaire.
+In the parent folder of the maximum, `images.jsonl` pins this image;
+the log `commands.jsonl` records for `signed-elf` this same
+expected hash, read back before launch. For `(-1, 256)`,
+`signed-k2` and `signed-elf` each report 0, stdout
+`{"value":256}` followed by LF, empty stderr, in agreement with
+`expectations.jsonl`. It is a historical J3 observation on Ubuntu/WSL 2,
+not a 4L trial or a measurement of the loaded image. The hashes and
+local logs replace neither an external reference nor a decision
+of the sponsor.
 
-## Identifier les octets liés et l'appel privé
+## Identify the linked bytes and the private call
 
-`readelf` identifie un ELF64 x86-64 little-endian `ET_DYN` avec le
-drapeau `PIE` et l'interpréteur déclaré `/lib64/ld-linux-x86-64.so.2`.
-Dans `.symtab`, `run` est `FUNC LOCAL`, section 14 (`.text`), valeur
-`0x124b`, taille `0x537` (1 335 octets). Le nom `run` est commun aux
-racines du pilote ; l'attribution à `Demo::maximum` repose sur
-`build.json`, l'émission conservée et les littéraux. La section a l'adresse de
-liaison et le début fichier `0x1140` ; le segment `PT_LOAD` `R E`
-commence à `0x1000` dans les deux espaces. Le calcul du décalage donne
-donc la plage fichier **`[0x124b, 0x1782)`**. Son SHA-256 est
+`readelf` identifies an ELF64 x86-64 little-endian `ET_DYN` with the
+`PIE` flag and the declared interpreter `/lib64/ld-linux-x86-64.so.2`.
+In `.symtab`, `run` is `FUNC LOCAL`, section 14 (`.text`), value
+`0x124b`, size `0x537` (1,335 bytes). The name `run` is common to the
+roots of the pilot; the attribution to `Demo::maximum` rests on
+`build.json`, the preserved emission and the literals. The section has the link
+address and the file start `0x1140`; the `PT_LOAD` `R E` segment
+starts at `0x1000` in both spaces. The computation of the offset therefore
+gives the file range **`[0x124b, 0x1782)`**. Its SHA-256 is
 `1b0bfd0ceb0722bd642fcb9b0d7bca2d6df0df82ce929f08e42c0364f38e3b8f`.
-L'égalité numérique des décalages et adresses de liaison n'identifie
-pas une adresse chargée : pour ce PIE, il faudrait y ajouter le biais
-de chargement effectif, non observé ici.
+The numerical equality of the offsets and link addresses does not identify
+a loaded address: for this PIE, one would have to add to it the actual
+load bias, not observed here.
 
-L'objet `REL` conservé place `run` à `0x22` dans sa `.text` (section 1,
-début fichier `0x40`), de même taille. Sur la plage de `run`, les 22
-entrées de `.rela.text` sont des `R_X86_64_PC32` vers `.rodata`.
-Avec la contribution de `.rodata` de l'objet à `0x2008` dans l'ELF
-(section liée à `0x2000`), le calcul `S + A - P`, où `P` est l'adresse
-liée du champ de quatre octets, restitue exactement ces champs. Les
-1 335 octets de l'objet, après remplacement de ces seuls champs en
-mémoire, coïncident avec la tranche de l'ELF ; les 22 chaînes JSON
-ciblées coïncident aussi dans l'objet, l'image et le C. Aucun
-déplacement de `run` n'est laissé à une relocalisation dynamique dans
-le fichier inspecté. Les appels directs relatifs de `run` visent tous
-le symbole local `fail` à `0x1229` ; ils ne passent pas par la PLT.
-Ce rapprochement est binaire et local, pas une preuve de l'éditeur de liens.
+The preserved `REL` object places `run` at `0x22` in its `.text` (section 1,
+file start `0x40`), with the same size. Over the range of `run`, the 22
+entries of `.rela.text` are `R_X86_64_PC32` to `.rodata`.
+With the contribution of the object's `.rodata` at `0x2008` in the ELF
+(section linked at `0x2000`), the computation `S + A - P`, where `P` is the linked
+address of the four-byte field, restores these fields exactly. The
+1,335 bytes of the object, after replacing these fields alone in
+memory, coincide with the slice of the ELF; the 22 targeted JSON
+strings also coincide in the object, the image and the C. No
+displacement of `run` is left to a dynamic relocation in
+the inspected file. The relative direct calls of `run` all target
+the local symbol `fail` at `0x1229`; they do not go through the PLT.
+This matching is binary and local, not a proof of the linker.
 
-Le [contrat interne](NATIVE-LINUX.md#frontière-lowered-et-convention-dappel-c)
-et le C (`pilot.c:15`, appel à la ligne 118) donnent la signature ; les
-sauvegardes aux adresses `0x1257` à `0x1265` confirment l'ordre et les
-largeurs de l'appel **SysV AMD64** dans `run` :
+The [internal contract](NATIVE-LINUX.md#lowered-boundary-and-c-calling-convention)
+and the C (`pilot.c:15`, call at line 118) give the signature; the
+saves at addresses `0x1257` to `0x1265` confirm the order and the
+widths of the **SysV AMD64** call in `run`:
 
-| Paramètre | Registre à l'entrée | Emplacement dans `run` |
+| Parameter | Register on entry | Location in `run` |
 |---|---|---|
 | `int32_t arg0` (`a`) | `edi` | `[rbp-0x44]`, 32 bits |
 | `int32_t arg1` (`b`) | `esi` | `[rbp-0x48]`, 32 bits |
-| `int32_t *value` | `rdx` | `[rbp-0x50]`, pointeur 64 bits |
-| `const char **issue` | `rcx` | `[rbp-0x58]`, pointeur 64 bits |
-| `uint32_t *fuel` | `r8` | `[rbp-0x60]`, pointeur 64 bits |
+| `int32_t *value` | `rdx` | `[rbp-0x50]`, 64-bit pointer |
+| `const char **issue` | `rcx` | `[rbp-0x58]`, 64-bit pointer |
+| `uint32_t *fuel` | `r8` | `[rbp-0x60]`, 64-bit pointer |
 
-Aucun de ces arguments n'est passé sur la pile. L'appelant C fournit
-trois emplacements distincts, valides et inscriptibles, et initialise
-`fuel` à 100 000 (`pilot.c:108–118`). Le statut `int` revient dans
-`eax`, pas la valeur I32. Sur les chemins de refus, `run` passe
-`issue` en `rdi` et l'adresse du littéral en `rsi` à `fail`, puis
-rejoint l'épilogue sans réécrire `eax` ni passer par le stockage de
-`*value`. Le C de `fail` (lignes 10–13) écrit `*issue` et retourne 1.
-Sur succès, l'appelant C lit `value`, pas `issue` ; le transport du
-processus n'est pas analysé au niveau des instructions.
+None of these arguments is passed on the stack. The C caller supplies
+three distinct, valid and writable locations, and initializes
+`fuel` to 100,000 (`pilot.c:108–118`). The `int` status comes back in
+`eax`, not the I32 value. On the refusal paths, `run` passes
+`issue` in `rdi` and the address of the literal in `rsi` to `fail`, then
+joins the epilogue without rewriting `eax` or going through the storage of
+`*value`. The C of `fail` (lines 10–13) writes `*issue` and returns 1.
+On success, the C caller reads `value`, not `issue`; the transport of the
+process is not analyzed at the instruction level.
 
-## Chemin de calcul dans `run`
+## Computation path in `run`
 
-Les adresses suivantes sont des adresses **de liaison**. Après les
-quatre visites communes, `0x1348` (`3b 45 d4`) compare `a` dans `eax`
-à `b` dans `[rbp-0x2c]`, sur 32 bits. `0x134b` (`0f 9d c0`,
-`setge al`) matérialise la condition signée `SF = OF`, égalité incluse ;
-`je` à `0x1355` saute si ce booléen vaut zéro, après le `cmp` à `0x1351`,
-pas d'après les drapeaux du `cmp` signé. La branche vraie reste
-à `0x1357`, charge `arg0` à `0x138b` et stocke sa valeur à `0x1394` ;
-la fausse saute à `0x1399`, charge `arg1` à `0x13cd` et stocke sa valeur
-à `0x13d6`. Les deux écritures visent le même candidat
-`[rbp-0x34]` (`t3`), avant la jonction à `0x13d9`. C'est la garde
-du C conservé (`pilot.c:24–40`), pas le bloc transformé de 4T.
+The following addresses are **link** addresses. After the
+four common visits, `0x1348` (`3b 45 d4`) compares `a` in `eax`
+with `b` in `[rbp-0x2c]`, on 32 bits. `0x134b` (`0f 9d c0`,
+`setge al`) materializes the signed condition `SF = OF`, equality included;
+`je` at `0x1355` jumps if this boolean is zero, after the `cmp` at `0x1351`,
+not according to the flags of the signed `cmp`. The true branch stays
+at `0x1357`, loads `arg0` at `0x138b` and stores its value at `0x1394`;
+the false one jumps to `0x1399`, loads `arg1` at `0x13cd` and stores its value
+at `0x13d6`. Both writes target the same candidate
+`[rbp-0x34]` (`t3`), before the junction at `0x13d9`. It is the guard
+of the preserved C (`pilot.c:24–40`), not the transformed block of 4T.
 
-- **MAX-1 / `upper`** (`pilot.c:41–62`) : les `cmp`/`setge` à
-  `0x14b8`/`0x14bb` et `0x156c`/`0x156f` comparent le candidat
-  respectivement à `a` puis `b`. `and` à `0x157d` combine les deux
-  résultats ; les deux opérandes sont calculés, hors faute antérieure.
-  Le saut à `0x158f` n'entre dans `member` (`0x15ac`) que si `upper`
-  est vraie. Sinon, le chemin appelle `fail` à `0x15a2` avec le
-  littéral à `0x23b0` : `POSTCONDITION`, `Demo::maximum::upper`,
+- **MAX-1 / `upper`** (`pilot.c:41–62`): the `cmp`/`setge` at
+  `0x14b8`/`0x14bb` and `0x156c`/`0x156f` compare the candidate
+  respectively with `a` then `b`. `and` at `0x157d` combines the two
+  results; both operands are computed, barring an earlier fault.
+  The jump at `0x158f` enters `member` (`0x15ac`) only if `upper`
+  is true. Otherwise, the path calls `fail` at `0x15a2` with the
+  literal at `0x23b0`: `POSTCONDITION`, `Demo::maximum::upper`,
   `examples/Demo.pdl:4:11`.
-- **MAX-2 / `member`** (`pilot.c:63–84`) : les `cmp`/`sete` à
-  `0x168b`/`0x168e` et `0x173c`/`0x173f` testent l'égalité 32 bits
-  du candidat avec `a` puis `b`. `or` à `0x1749` est strict de même.
-  Le saut à `0x1758` n'atteint la restitution (`0x1772`) que si
-  `member` est vraie. Sinon, appel à `0x176b`, littéral à `0x2620` :
+- **MAX-2 / `member`** (`pilot.c:63–84`): the `cmp`/`sete` at
+  `0x168b`/`0x168e` and `0x173c`/`0x173f` test the 32-bit equality
+  of the candidate with `a` then `b`. `or` at `0x1749` is likewise strict.
+  The jump at `0x1758` reaches the return of the value (`0x1772`) only if
+  `member` is true. Otherwise, call at `0x176b`, literal at `0x2620`:
   `POSTCONDITION`, `Demo::maximum::member`, `examples/Demo.pdl:5:11`.
-- **Restitution** (`pilot.c:85–86`) : chargement du pointeur `value`
-  à `0x1772` et du candidat à `0x1776` ; `0x1779` (`89 10`) écrit
-  32 bits à l'adresse pointée. `0x177b` met `eax` à zéro ; l'épilogue
-  commun est `leave` à `0x1780`, `ret` à `0x1781`.
+- **Return of the value** (`pilot.c:85–86`): loading of the pointer `value`
+  at `0x1772` and of the candidate at `0x1776`; `0x1779` (`89 10`) writes
+  32 bits to the address pointed to. `0x177b` sets `eax` to zero; the common
+  epilogue is `leave` at `0x1780`, `ret` at `0x1781`.
 
-Chaque test de budget charge le compteur de 32 bits et le teste ; sur
-non-zéro le chemin le décrémente d'une unité, sinon il appelle `fail`
-avec `EVAL_LIMIT` et quitte `run`. L'ordre des sites a été contrôlé
-contre les littéraux C et liés. Tous les sites ci-dessous sont dans
-`examples/Demo.pdl` ; le diagnostic de budget ne contient ni `owner`
-ni `clause`, même lorsqu'il survient dans une clause.
+Each budget test loads the 32-bit counter and tests it; on
+non-zero the path decrements it by one unit, otherwise it calls `fail`
+with `EVAL_LIMIT` and leaves `run`. The order of the sites was checked
+against the C and linked literals. All the sites below are in
+`examples/Demo.pdl`; the budget diagnostic contains neither `owner`
+nor `clause`, even when it occurs in a clause.
 
-| Partie | Adresses des `test`, dans l'ordre | Sites ligne:colonnes, dans le même ordre |
+| Part | Addresses of the `test`, in order | Sites line:columns, in the same order |
 |---|---|---|
-| Corps, préfixe commun | `126f`, `12a3`, `12d7`, `1311` | 7 : `3, 8, 6, 11` |
-| Corps, vrai (`a >= b`) | `135d` | 7 : `18` |
-| Corps, faux (`a < b`) | `139f` | 7 : `25` |
-| `upper` | `13df`, `1413`, `1447`, `1481`, `14c7`, `14fb`, `1535` | 4 : `30, 25, 18, 28, 41, 34, 44` |
-| `member` | `15b2`, `15e6`, `161a`, `1654`, `169a`, `16ce`, `1708` | 5 : `30, 26, 19, 28, 40, 33, 42` |
+| Body, common prefix | `126f`, `12a3`, `12d7`, `1311` | 7: `3, 8, 6, 11` |
+| Body, true (`a >= b`) | `135d` | 7: `18` |
+| Body, false (`a < b`) | `139f` | 7: `25` |
+| `upper` | `13df`, `1413`, `1447`, `1481`, `14c7`, `14fb`, `1535` | 4: `30, 25, 18, 28, 41, 34, 44` |
+| `member` | `15b2`, `15e6`, `161a`, `1654`, `169a`, `16ce`, `1708` | 5: `30, 26, 19, 28, 40, 33, 42` |
 
-Il y a donc 20 sites de budget dans les octets, mais **19 débits** sur
-un chemin complet : `4 + 1 + 7 + 7`. Avec les 100 000 crédits du
-lanceur, ce tracé laisserait 99 981 crédits à la restitution. C'est
-un comptage statique, pas une mesure de durée ni un exercice des
-refus ; aucune précondition n'est émise pour ce témoin.
+There are therefore 20 budget sites in the bytes, but **19 debits** on
+a complete path: `4 + 1 + 7 + 7`. With the 100,000 credits of the
+launcher, this trace would leave 99,981 credits at the return of the value. It is
+a static count, not a measurement of duration or an exercise of the
+refusals; no precondition is emitted for this witness.
 
-## Jusqu'où va le raccord
+## How far the link goes
 
-| Statut | Niveau | Ce que 4L retient |
+| Status | Level | What 4L retains |
 |---|---|---|
-| **Démontré** | Modèle Lean 4T | Sur toutes les paires I32, la garde signée inversée **avec permutation des branches** conserve le retour normal, la valeur, `upper` et `member`. La preuve dépend de `propext` ; ce n'est un certificat ni [K/1](PROFILE.md) ni [K/2](PROOF.md). |
-| **Observé** | Témoin K/2 et modèle 4T | 4T reconnaît structurellement le corps et les clauses du témoin typé. Ses comparaisons de valeurs sont des essais, pas une simulation universelle. |
-| **Observé** | K/2, C, objet et ELF J3 | Le [générateur](tools/PilotMaximum.lean) et l'[évaluateur](Pendula/Eval.lean) suivent un ordre de visites correspondant à la lecture du C et de `run`. Provenance déclarée, raccord des octets et accord J3 sur le cas signé ci-dessus ; aucune équivalence sémantique de compilation. |
-| **Supposé** | Interprétation statique et appel | Décodage des outils, sens des instructions x86-64, convention SysV et préconditions mémoire de l'appel C (pointeurs distincts, valides, inscriptibles pendant l'appel). |
-| **Inconnu** | Transfert sémantique et exécution | Pas de théorème `UnitK.run` vers le modèle ni vers le C émis, ni de preuve C vers les instructions liées. Adresse effective, octets et dépendances chargés non contrôlés ; autre hôte, autre construction et canaux du processus non qualifiés. |
+| **Proved** | Lean model 4T | On all I32 pairs, the inverted signed guard **with permutation of the branches** preserves the normal return, the value, `upper` and `member`. The proof depends on `propext`; it is neither a [K/1](PROFILE.md) nor a [K/2](PROOF.md) certificate. |
+| **Observed** | K/2 witness and 4T model | 4T structurally recognizes the body and the clauses of the typed witness. Its comparisons of values are trials, not a universal simulation. |
+| **Observed** | K/2, C, object and J3 ELF | The [generator](tools/PilotMaximum.lean) and the [evaluator](Pendula/Eval.lean) follow a visit order corresponding to the reading of the C and of `run`. Declared provenance, linking of the bytes and J3 agreement on the signed case above; no semantic equivalence of compilation. |
+| **Assumed** | Static interpretation and call | Decoding by the tools, meaning of the x86-64 instructions, SysV convention and memory preconditions of the C call (pointers distinct, valid, writable during the call). |
+| **Unknown** | Semantic transfer and execution | No theorem from `UnitK.run` to the model or to the emitted C, nor a proof from C to the linked instructions. Actual address, loaded bytes and dependencies not checked; other host, other build and process channels not qualified. |
 
-**Premier maillon manquant.** Sur le témoin typé reconnu, il faudrait
-établir, pour toute paire I32 admise, que `UnitK.run` et le bloc source
-de 4T donnent le même retour normal et les mêmes évaluations de
-clauses. `evaluate` et `invoke` sont `partial` ; leurs équations ne sont
-pas déroulées par cette preuve. La seule voie J3 a une autre première
-obligation non établie : relier sémantiquement `UnitK.run` et le C
-conservé pour les mêmes valeurs typées, avec l'ordre des visites, le
-budget et la première issue observable. La ressemblance des contrôles
-ne décharge ni cette obligation ni celle du passage du C à l'ELF.
-La variante transformée n'a été ni abaissée ni liée dans l'image J3.
-Le sujet K/1 fixé à la main et le contrôle de références par OpenSSH
-restent distincts.
+**First missing link.** On the recognized typed witness, one would have to
+establish, for every admitted I32 pair, that `UnitK.run` and the source block
+of 4T give the same normal return and the same evaluations of
+clauses. `evaluate` and `invoke` are `partial`; their equations are
+not unfolded by this proof. The J3 path alone has another first
+obligation not established: semantically relate `UnitK.run` and the preserved
+C for the same typed values, with the order of visits, the
+budget and the first observable outcome. The resemblance of the checks
+discharges neither this obligation nor that of the passage from C to ELF.
+The transformed variant was neither lowered nor linked in the J3 image.
+The K/1 subject fixed by hand and the check of references by OpenSSH
+remain distinct.
 
-Pour la contre-revue statique, depuis le répertoire privé du maximum :
+For the static counter-review, from the private directory of the maximum:
 
 ```bash
 set -euo pipefail
@@ -198,15 +198,15 @@ dd if=pilot.elf iflag=skip_bytes,count_bytes skip=$((0x124b)) \
 objdump -d -Mintel --disassemble=run pilot.elf
 ```
 
-Ces commandes restituent les données de l'inspection, pas le
-rapprochement à elles seules. Pour reproduire la comparaison,
-reprendre les 22 entrées PC32 dont le décalage objet est dans
-`[0x22, 0x559)` : `S` vaut `0x2008` et `P` vaut `0x1229` plus le
-décalage de l'entrée. Comparer les quatre octets little-endian de
-chaque `S + A - P`, puis la tranche complète ainsi ajustée et les
-littéraux désignés. Les 20 sites se comptent dans le désassemblage ;
-le compte de 19 suit un seul des deux chemins du corps.
+These commands restore the data of the inspection, not the
+matching by themselves. To reproduce the comparison,
+take up the 22 PC32 entries whose object offset is in
+`[0x22, 0x559)`: `S` is `0x2008` and `P` is `0x1229` plus the
+offset of the entry. Compare the four little-endian bytes of
+each `S + A - P`, then the complete slice adjusted in this way and the
+literals designated. The 20 sites are counted in the disassembly;
+the count of 19 follows only one of the two paths of the body.
 
-Lecture seule sous Linux : aucune exécution ou reconstruction de
-l'image, aucun rejeu de certificat, aucun changement de verdict.
-Arrêt pour contre-revue 4L ; ni J4, ni réception, ni publication.
+Read-only under Linux: no execution or rebuild of
+the image, no replay of a certificate, no change of verdict.
+Stop for 4L counter-review; no J4, no acceptance, no publication.
