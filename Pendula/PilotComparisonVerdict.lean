@@ -180,10 +180,6 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
   have first := prerequisites remaining old a oldFacts oldRan oldOk
   have second := prerequisites remaining current b newFacts newRan newOk
   refine ⟨fun o which => which.elim (fun same => same ▸ first) (fun same => same ▸ second), ?_⟩
-  -- Bodies too large to compare end the run: no report comes back.
-  split at h
-  · obtain ⟨_, bad, _⟩ := Returns.of_bind h
-    exact ((always_block (P := fun _ => False)) _ bad).elim
   split at h
   all_goals
     rename_i mode
@@ -214,7 +210,14 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
     have two := all ("COMP-2", lostGuarantee a.model b.model) (by simp)
     have three := all ("REVERSE-1", lostDomain b.model a.model) (by simp)
     have four := all ("REVERSE-2", lostGuarantee b.model a.model) (by simp)
-    have five := all ("BEHAVIOR", (comparison_private% differentBody) a.model b.model) (by simp)
+    -- A comparison over the budget is a formula that is never empty.
+    have five : ((comparison_private% differentBody) a.model b.model).Empty := by
+      have compared := all ("BEHAVIOR", (comparison_private% comparedBody) a.model b.model) (by simp)
+      rw [(comparison_unfold% comparedBody)] at compared
+      dsimp only at compared
+      split at compared
+      · exact compared
+      · exact Bool.noConfusion (compared [])
     exact ⟨one, two, fun _ => ⟨three, four, five⟩⟩
   · exact ⟨all ("COMP-1", lostDomain a.model b.model) (by simp),
       all ("COMP-2", lostGuarantee a.model b.model) (by simp), fun yes => absurd yes mode⟩
