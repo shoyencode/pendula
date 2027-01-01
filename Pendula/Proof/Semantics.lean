@@ -322,8 +322,9 @@ def formulaSize : Formula → Nat
   | .neg a => 1 + formulaSize a
   | .both a b | .either a b => 1 + formulaSize a + formulaSize b
 
-/-- What is left of `room` after `t.query`, whose exits `q` charges. An upper bound:
-a restriction that ignores excluded inputs builds a little less than what is charged. -/
+/-- What is left of `room` after `t.query`, whose exits `q` charges. An upper bound. It
+is exact without tables. A restriction, which tables bring, can build less than what is
+charged: up to about 2.5 times less on random models (review of issue 64). -/
 def chargeQuery (q : Exit → Nat → Option Nat) : Flow → Nat → Option Nat
   | .stop out, room => q out room
   | .branch g y n, room => do
@@ -343,6 +344,20 @@ def Model.fits (m : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSome
   discard <| chargeQuery one m.left room
   discard <| chargeQuery (fun a => chargeQuery (fun b => chargeNodes (formulaSize (a.different b)))
     m.right) m.left room
+
+/-- Stands for a formula that is not built. It is small, true, and over the branch
+limits (512 branches): the search does not look at it and no checker closes it. -/
+def overBudget : Formula :=
+  (List.range 9).foldl (fun f _ => .both f (.either (.lit true) (.lit true))) (.lit true)
+
+/-- The model of a function whose formulas are over the budget: each of its goals stays
+open, with `BRANCH_LIMIT`, and the other functions are still checked. -/
+def Model.refused : Model :=
+  ⟨.branch overBudget (.stop (.returned (.flag (.lit true)))) (.stop .outside),
+    .stop .outside, .stop .outside, .stop .outside⟩
+
+def Model.budgeted (m : Model) (cap : Nat := maxFormulaSize) : Model :=
+  if m.fits cap then m else .refused
 
 private def describe (ctx : Context) : Build Model := do
   let params ← liftExcept (inputBindings ctx.decl symbolic)
@@ -383,8 +398,7 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       constants := (d.name.text, value) :: constants
     else
       let (model, work) ← named ((describe ctx).run {})
-      unless model.fits do throw (d.name.message "BRANCH_LIMIT" d.name.text)
-      goals := goals.push {decl := d, model, sites := work.sites, tableProfile}
+      goals := goals.push {decl := d, model := model.budgeted, sites := work.sites, tableProfile}
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
 

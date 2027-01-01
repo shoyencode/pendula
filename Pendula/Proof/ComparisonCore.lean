@@ -104,6 +104,10 @@ def bodiesFit (a b : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSom
   let y := cap - (← chargeQuery one b.entry cap)
   chargePaths a.checkedBody b.checkedBody (← chargeNodes (2 + x + y) cap)
 
+-- Over the budget, only this comparison stays open, with `BRANCH_LIMIT`.
+private def comparedBody (a b : Model) : Formula :=
+  if bodiesFit a b then differentBody a b else overBudget
+
 private def evidence (check : Nat → Formula → Evidence → Control Unit) (id : String) (a b : Obligation)
     (before after : UnitK) (q : Formula) : Control (Goal × Option Finding × Verdict) := do
   let (answer, reason) := Search.search a.slots q
@@ -173,7 +177,6 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
       decl := d, verdict := status, goals := facts.goals.filter (·.id != "unique")
       diagnostics := failure :: problems
       changes, baseline, classification := some classification }
-  if mutation && !bodiesFit a.model b.model then block "BRANCH_LIMIT" b.decl.name.text
   let mut goals := #[]
   let mut findings := #[]
   let mut result := Verdict.proved
@@ -181,7 +184,7 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   let mut requests := [("COMP-1", lostDomain a.model b.model), ("COMP-2", lostGuarantee a.model b.model)]
   if mutation then
     requests := requests ++ [("REVERSE-1", lostDomain b.model a.model),
-      ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", differentBody a.model b.model)]
+      ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", comparedBody a.model b.model)]
   for (id, q) in requests do
     let (goal, finding, status) ← if id.startsWith "REVERSE" then
       evidence checkEvidence id b a current old q

@@ -1,11 +1,12 @@
-import Pendula.Command
+import Pendula.Render
 import Pendula.Proof.Search
 import Pendula.Proof.Replay
 import Pendula.Proof.Comparison
 import Pendula.Proof.Split
 
--- Issue #64: an oversized formula is refused before it is built, and case splits have a
--- budget of nodes. The counts are compared with the formulas built for real.
+-- Issue #64: a function whose formulas are over the budget is refused before they are built,
+-- and case splits have a budget of nodes. The counts are compared with the formulas built
+-- for real.
 open System Lean Elab Term Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Comparison
 
 local elab "comparison_private% " n:ident : term => do
@@ -30,6 +31,12 @@ private theorem forInKeeps {α σ : Type} {body : α → σ → Except String (F
     obtain ⟨step, ran, h⟩ := bindOk h
     obtain ⟨s', rfl, kept⟩ := turn _ _ _ ran start
     exact ih h kept
+
+private theorem budgetedFits (m : Model) : m.budgeted.fits = true := by
+  unfold Model.budgeted
+  split
+  · assumption
+  · rfl
 
 theorem budgeted (f : Frozen) (tasks : List Obligation) (h : obligations f = .ok tasks) :
     ∀ o ∈ tasks, o.model.fits = true := by
@@ -58,16 +65,12 @@ theorem budgeted (f : Frozen) (tasks : List Obligation) (h : obligations f = .ok
         · obtain ⟨_, bad, _⟩ := bindOk ran
           cases bad
     · obtain ⟨⟨model, work⟩, _, ran⟩ := bindOk ran
-      split at ran
-      · rename_i fits
-        cases ran
-        refine ⟨_, rfl, fun o member => ?_⟩
-        simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
-        rcases member with old | new
-        · exact known o old
-        · subst new; exact fits
-      · obtain ⟨_, bad, _⟩ := bindOk ran
-        cases bad
+      cases ran
+      refine ⟨_, rfl, fun o member => ?_⟩
+      simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
+      rcases member with old | new
+      · exact known o old
+      · subst new; exact budgetedFits _
   split at h
   · obtain ⟨_, bad, _⟩ := bindOk h
     cases bad
@@ -111,6 +114,11 @@ private def testCounts : IO Unit := do
   check (bodiesFit (model 4) (other 4) size && !bodiesFit (model 4) (other 4) (size - 1))
     "count of the compared bodies differs from their formula"
   check (!bodiesFit (model 12) (other 12)) "compared bodies over the budget are accepted"
+  -- What `mutations` compares: the real formula under the budget, `overBudget` above it.
+  let compared := fun (d : Nat) =>
+    formulaSize ((comparison_private% comparedBody) (model d) (other d))
+  check (compared 4 == size) "a small comparison of bodies is refused"
+  check (compared 12 == formulaSize overBudget) "`mutations` builds a formula over the budget"
 
 private def testTreeBudget : IO Unit := do
   let rec full : Nat → Split
@@ -149,15 +157,37 @@ private def testHostile (tmp : FilePath) : IO Unit := do
     let size := largest o.model
     check (o.model.fits size && !o.model.fits (size - 1)) s!"{goal}: count {size}"
 
--- A refusal of the reader names the function and answers BRANCH_LIMIT.
-private def testAnswer : IO Unit := do
-  let out ← IO.mkRef ({} : IO.FS.Stream.Buffer)
-  let code ← IO.withStdout (IO.FS.Stream.ofBuffer out) <|
-    Pendula.Command.run "verify" ["--format", "json"] fun _ =>
-      liftM (throw (IO.userError "M.pdl:2:4: BRANCH_LIMIT: M::wide") : IO Pendula.Command.Output)
-  let text := String.fromUTF8! (← out.get).data
-  check (code == 2 && text.contains "\"BRANCH_LIMIT\"" && text.contains "M::wide" &&
-    text.contains "INDETERMINATE") s!"answer of a refusal: exit {code}\n{text}"
+/-! ### A function over the budget leaves only its own goals open -/
+
+-- No program within 4,096 reading steps passes 5,000,000 nodes, so the budget is lowered
+-- here: the obligations, the search, the kernel check and the report are the real ones.
+private def testOversized (tmp : FilePath) : IO Unit := do
+  let chain := " ".intercalate ((List.range 39).map fun i => s!"if x <= {i} then true else")
+  let two ← frozen tmp "two" s!"module M;
+    fn big(x:I32) -> I32 ensures all: ({chain} true) and result=x; \{x}
+    fn bad(x:I32) -> I32 ensures same: result=x; \{99}"
+  let [big, bad] ← IO.ofExcept (obligations two) | throw <| IO.userError "two functions expected"
+  let cap := 1000
+  check (!big.model.fits cap && bad.model.fits cap) "the cap must split the two functions"
+  let env ← Kernel.environment
+  let confirmed := fun (o : Obligation) => do
+    let small := {o with model := o.model.budgeted cap}
+    match ← (confirm env two.unit small (Search.record small)).run with
+    | .ok facts => pure facts
+    | .error failure => throw <| IO.userError s!"refused the run: {failure.issue.tag}"
+  let first ← confirmed big
+  let second ← confirmed bad
+  check (first.verdict == .indeterminate && first.diagnostics.length == 4 &&
+    first.diagnostics.all (fun f => f.reason == some "BRANCH_LIMIT" &&
+      f.issue.owner == some "M::big" && f.issue.location.isSome))
+    "the large function does not leave its goals open with BRANCH_LIMIT"
+  check (second.verdict == .refuted && second.diagnostics.any (·.issue.tag == "POSTCONDITION"))
+    "the other function's failure is hidden"
+  let report : Report := {current := two, subject := "", functions := [first, second]}
+  check (report.verdict == .refuted) "the run passes"
+  let text := Pendula.Diagnostics.reportText {verbose := true} report
+  check (text.contains "not built: over the size budget" && text.contains "BRANCH_LIMIT" &&
+    text.contains "M::bad") s!"report of the two functions\n{text}"
 
 /-! ### What was refused as false stays refused -/
 
@@ -186,6 +216,6 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testCounts
   testTreeBudget
   testHostile tmp
-  testAnswer
+  testOversized tmp
   testForged tmp
   IO.println "size budgets: OK"
