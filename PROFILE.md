@@ -1,81 +1,81 @@
-# 1A — Référence de travail K/1 : maximum signé
+# 1A — K/1 working reference: signed maximum
 
-## Intention et observations
+## Intent and observations
 
-Pour **toute** paire d'entiers signés sur 32 bits, retourner le plus grand.
-Pas de précondition autre que le type, pas de refus métier, aucun effet.
-Chaque entrée est un entier mathématique entre −2 147 483 648 et 2 147 483 647
-inclus. Le premier argument est `a`, le second `b`. Pas de conversion en non signé.
+For **every** pair of signed 32-bit integers, return the larger.
+No precondition other than the type, no business refusal, no effect.
+Each input is a mathematical integer between −2,147,483,648 and 2,147,483,647
+inclusive. The first argument is `a`, the second `b`. No conversion to unsigned.
 
-| Identité | Sens |
+| Identity | Meaning |
 |---|---|
-| `max-i32`, K/1 | Si `b` est inférieur ou égal à `a`, prendre `a` ; sinon prendre `b`. |
-| MAX-1 | La valeur rendue majore chacune des deux entrées. |
-| MAX-2 | La valeur rendue est égale à l'une des entrées. |
-| `Pendula.expected` | Le type d'entrée est habité et le programme K fixé satisfait les deux clauses sur tout le domaine. |
+| `max-i32`, K/1 | If `b` is less than or equal to `a`, take `a`; otherwise take `b`. |
+| MAX-1 | The returned value is an upper bound of each of the two inputs. |
+| MAX-2 | The returned value is equal to one of the inputs. |
+| `Pendula.expected` | The input type is inhabited and the fixed K program satisfies both clauses on the whole domain. |
 
-Le témoin d'habitabilité est zéro. `eval` est une fonction totale de Lean pour
-ce seul fragment : un choix conditionnel et deux projections de valeurs. Il
-n'y a ni boucle, ni appel externe, ni type d'issue sans retour. Cette totalité
-ne dit rien sur la pile ou l'arrêt d'une machine physique.
+The witness of inhabitedness is zero. `eval` is a total Lean function for
+this fragment only: a conditional choice and two projections of values. There
+is no loop, external call or outcome type without return. This totality
+says nothing about the stack or the halting of a physical machine.
 
-| Entrées | Attendu | Anomalie à exclure |
+| Inputs | Expected | Anomaly to exclude |
 |---|---|---|
-| 2, 3 | 3 | 99 satisfait MAX-1 mais pas MAX-2 ; 2 viole MAX-1. |
-| −1, 2 | 2 | Comparaison non signée. |
-| −3, −3 | −3 | Oubli du cas d'égalité. |
-| 2 147 483 647, −2 147 483 648 | 2 147 483 647 | Comparaison par soustraction machine susceptible de déborder. |
+| 2, 3 | 3 | 99 satisfies MAX-1 but not MAX-2; 2 violates MAX-1. |
+| −1, 2 | 2 | Unsigned comparison. |
+| −3, −3 | −3 | Forgetting the equality case. |
+| 2,147,483,647, −2,147,483,648 | 2,147,483,647 | Comparison by machine subtraction liable to overflow. |
 
-## Certificat inerte
+## Inert certificate
 
-`certificates\maximum.pcert` est un terme de preuve compact, écrit à la main.
-Cinq lignes UTF-8 sans BOM, de tokens ASCII séparés par une espace. LF ou CRLF,
-un seul saut terminal facultatif, au plus 1 024 octets. Pas d'import, de
-commentaire, de chemin vers un module, d'extension ou de tactique dans ce format.
+`certificates\maximum.pcert` is a compact proof term, written by hand.
+Five UTF-8 lines without BOM, of ASCII tokens separated by one space. LF or CRLF,
+a single optional trailing break, at most 1,024 bytes. No import,
+comment, path to a module, extension or tactic in this format.
 
-1. Sujet K/1, opération, comparaison et opérandes des deux branches.
-2. Version du contrat et liste fixe des clauses, dans l'ordre MAX-1, MAX-2.
-3. Règle `split-ge` : deux dérivations, sur la garde et sa négation.
-4. Branche `then` : `refl-a` justifie la première borne, `guard` la seconde,
-   `first` l'appartenance du résultat à la paire.
-5. Branche `else` : `reverse` tire l'ordre inverse de la négation de la garde,
-   `refl-b` justifie la seconde borne et `second` l'appartenance.
+1. K/1 subject, operation, comparison and operands of the two branches.
+2. Contract version and fixed list of clauses, in the order MAX-1, MAX-2.
+3. Rule `split-ge`: two derivations, on the guard and its negation.
+4. `then` branch: `refl-a` justifies the first bound, `guard` the second,
+   `first` the membership of the result in the pair.
+5. `else` branch: `reverse` draws the reverse order from the negation of the guard,
+   `refl-b` justifies the second bound and `second` the membership.
 
-`Replay.lean` reconstruit une expression Lean par application de règles
-fermées. Il ne se contente pas de comparer les tokens à un corrigé. Il soumet
-le terme à `Environment.addDeclCore` avec contrôle activé, **contre le type
-attendu du contrôleur**, indépendant du sujet fourni. Le noyau vérifie les
-applications dans chacune des branches. Le contrôleur refuse ensuite toute
-dépendance axiomatique rapportée par `Lean.collectAxioms`, y compris `sorryAx`
-et `propext`. Les propriétés d'ordre utiles sont dérivées sans ces axiomes.
+`Replay.lean` rebuilds a Lean expression by applying closed
+rules. It does not merely compare the tokens with an answer key. It submits
+the term to `Environment.addDeclCore` with checking enabled, **against the type
+expected by the checker**, independent of the supplied subject. The kernel checks the
+applications in each of the branches. The checker then refuses any
+axiom dependency reported by `Lean.collectAxioms`, including `sorryAx`
+and `propext`. The useful order properties are derived without these axioms.
 
-## Lecture des résultats
+## Reading the results
 
-| Diagnostic | Interprétation |
+| Diagnostic | Interpretation |
 |---|---|
-| `CHECKED` avec le contexte et le statut décrits dans le guide | Terme accepté pour cette référence K locale seulement. |
-| `K_SUBJECT`, `K_OPERAND`, `CONTRACT_MISMATCH` | Sujet ou promesse hors profil ; aucune renégociation automatique. |
-| `KERNEL_BRANCH`, `KERNEL_SUBJECT`, `KERNEL_REJECTED` | Le noyau n'accepte pas le terme proposé pour la dérivation ou la racine attendue. Ce n'est pas une réfutation de la propriété. |
-| `AXIOMS_FORBIDDEN`, `PROOF_RULE` | Dépendance axiomatique ou règle de preuve non autorisée. |
-| `CERT_*`, `PROOF_ROOT`, `PROOF_ARITY`, `PROOF_BRANCH` | Paquet mal formé, surdimensionné ou incomplet. |
-| `INDETERMINATE_*`, `TOOLCHAIN_MISMATCH` ou erreur du processus | Pas de preuve exploitable : terme manquant, objectif ouvert, version, accès ou ressources. |
+| `CHECKED` with the context and status described in the guide | Term accepted for this local K reference only. |
+| `K_SUBJECT`, `K_OPERAND`, `CONTRACT_MISMATCH` | Subject or promise outside the profile; no automatic renegotiation. |
+| `KERNEL_BRANCH`, `KERNEL_SUBJECT`, `KERNEL_REJECTED` | The kernel does not accept the term proposed for the derivation or the expected root. It is not a refutation of the property. |
+| `AXIOMS_FORBIDDEN`, `PROOF_RULE` | Unauthorized axiom dependency or proof rule. |
+| `CERT_*`, `PROOF_ROOT`, `PROOF_ARITY`, `PROOF_BRANCH` | Malformed, oversized or incomplete package. |
+| `INDETERMINATE_*`, `TOOLCHAIN_MISMATCH` or process error | No usable proof: missing term, open goal, version, access or resources. |
 
-`?` est un trou et `solver/1 success` sans dérivation est un témoin négatif.
-Le contrôleur n'accepte pas une déclaration d'axiome, une réponse favorable
-du solveur ou une liste de tests comme substitut d'une preuve.
+`?` is a hole and `solver/1 success` without a derivation is a negative witness.
+The checker accepts neither an axiom declaration, a favorable answer
+of the solver nor a list of tests as a substitute for a proof.
 
-## Ce qui reste de confiance
+## What remains trusted
 
-Le lecteur de données, la relation `post`, la définition de `eval`, la racine
-`expected`, le contrôle d'axiomes, le noyau de Lean, la bibliothèque importée
-de la distribution, son amorçage et le système hôte restent supposés corrects.
-Une liste d'axiomes vide ne signifie pas que cet ensemble est prouvé.
-Le contrôleur est indépendant du producteur, pas une deuxième implémentation
-du noyau. Il ne vérifie pas le code d'un agent : le seul apport accepté du
-producteur est le fichier de données.
+The data reader, the relation `post`, the definition of `eval`, the root
+`expected`, the axiom check, the Lean kernel, the library imported
+from the distribution, its bootstrapping and the host system remain assumed correct.
+An empty list of axioms does not mean that this set is proved.
+The checker is independent of the producer, not a second implementation
+of the kernel. It does not check the code of an agent: the only contribution accepted from the
+producer is the data file.
 
-Le profil est une **proposition**. Modifier le contrôleur changerait la racine
-de confiance. La référence d'un contrôle officiel devra être authentifiée et
-conservée en dehors de l'espace accessible à l'auteur. Aucune signature
-d'approbation n'est simulée ici. Aucune propriété de texte Pendula, de
-compilation, d'image PE/ELF ou d'exécution native n'est revendiquée.
+The profile is a **proposal**. Changing the checker would change the root
+of trust. The reference of an official check will have to be authenticated and
+kept outside the space accessible to the author. No approval
+signature is simulated here. No property of Pendula text, of
+compilation, of a PE/ELF image or of native execution is claimed.

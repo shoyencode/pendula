@@ -1,85 +1,85 @@
-# 4T — Inverser la branche du maximum signé
+# 4T — Invert the branch of the signed maximum
 
-Expérience locale de recherche, hors CLI, pilote et paquets. Le sujet est
-`Demo::maximum` dans [Demo.pdl](examples/Demo.pdl), construit en K/2.
-Ce n'est pas le maximum K/1 fixé à la main dans [PROFILE.md](PROFILE.md).
+Local research experiment, outside the CLI, pilot and packages. The subject is
+`Demo::maximum` in [Demo.pdl](examples/Demo.pdl), built in K/2.
+It is not the K/1 maximum fixed by hand in [PROFILE.md](PROFILE.md).
 
-## Ce que le noyau vérifie
+## What the kernel checks
 
-Dans [MaximumTransfer4T.lean](tools/MaximumTransfer4T.lean), deux entrées
-`I32` sont des entiers compris entre `-2147483648` et `2147483647`, bornes
-incluses. Un bloc compare les deux entrées puis sélectionne l'un de deux
-retours, chacun projetant `a` ou `b`. L'expérience remplace
-`if a >= b then a else b` par `if a < b then b else a`, en ordre signé.
+In [MaximumTransfer4T.lean](tools/MaximumTransfer4T.lean), two `I32`
+inputs are integers between `-2147483648` and `2147483647`, bounds
+included. A block compares the two inputs then selects one of two
+returns, each projecting `a` or `b`. The experiment replaces
+`if a >= b then a else b` with `if a < b then b else a`, in signed order.
 
-`select_preserved` sépare `a < b` de `b <= a`, égalité comprise : les
-gardes prennent des chemins opposés, mais ces chemins sélectionnent la
-même entrée. `before_contract` établit les deux garanties sur ce résultat :
-MAX-1 / `upper` exige `r >= a` **et** `r >= b`, MAX-2 / `member` exige
-`r = a` **ou** `r = b`. Le modèle vérifie les clauses dans cet ordre et
-distingue leurs refus d'un retour normal. `signed_preserves` compose ces
-faits sur **toutes** les paires I32 : les deux blocs retournent normalement
-la même valeur et cette valeur satisfait les deux clauses.
+`select_preserved` separates `a < b` from `b <= a`, equality included: the
+guards take opposite paths, but these paths select the
+same input. `before_contract` establishes both guarantees on this result:
+MAX-1 / `upper` requires `r >= a` **and** `r >= b`, MAX-2 / `member` requires
+`r = a` **or** `r = b`. The model checks the clauses in this order and
+distinguishes their refusals from a normal return. `signed_preserves` composes these
+facts over **all** I32 pairs: both blocks return normally,
+with the same value and this value satisfies both clauses.
 
-Lean rapporte `propext` pour la preuve signée (les lemmes d'ordre sur
-`Int` de cette version, dont `Int.le_refl`, en dépendent). C'est
-l'extensionalité propositionnelle de Lean, pas une hypothèse sur
-Pendula. Les deux théorèmes de la contre-épreuve n'ont aucune dépendance
-axiomatique rapportée. Le profil K/1 de [PROFILE.md](PROFILE.md) refuse
-`propext`, et les certificats [K/2](PROOF.md) exigent une liste d'axiomes
-vide. La preuve signée de cette expérience n'est admissible par aucun de
-ces deux contrôleurs et ne modifie pas leurs règles.
+Lean reports `propext` for the signed proof (the order lemmas on
+`Int` of this version, including `Int.le_refl`, depend on it). It is
+the propositional extensionality of Lean, not an assumption about
+Pendula. The two theorems of the counter-test have no reported axiom
+dependency. The K/1 profile of [PROFILE.md](PROFILE.md) refuses
+`propext`, and the [K/2](PROOF.md) certificates require an empty list
+of axioms. The signed proof of this experiment is admissible by neither of
+these two checkers and does not change their rules.
 
-`unsignedAfter` ne change que l'ordre de la garde de destination. Pour
-interpréter les mêmes bits comme non signés, le modèle ajoute `2^32` si la
-valeur signée est négative. Sur `(-1, 2)`, `4294967295 < 2` est faux et le
-bloc sélectionne `-1`, au lieu de `2`. MAX-2 reste vraie, mais MAX-1 est
-fausse et le modèle refuse le retour avec `rejectedUpper`.
-`unsigned_does_not_preserve` réfute le **même** prédicat `Preserves` que
-celui démontré pour la variante signée. « Signé » désigne ici l'ordre
-numérique et non une signature de fichier.
+`unsignedAfter` changes only the order of the destination guard. To
+interpret the same bits as unsigned, the model adds `2^32` if the
+signed value is negative. On `(-1, 2)`, `4294967295 < 2` is false and the
+block selects `-1`, instead of `2`. MAX-2 stays true, but MAX-1 is
+false and the model refuses the return with `rejectedUpper`.
+`unsigned_does_not_preserve` refutes the **same** predicate `Preserves` as
+the one proved for the signed variant. "Signed" here refers to the
+numerical order and not to a file signature.
 
-## Raccord au témoin K/2
+## Link to the K/2 witness
 
-L'exécutable lit `examples/Demo.pdl`, appelle `parseSource` puis `build`,
-et exige une déclaration unique nommée `Demo::maximum`, non constante,
-de signature `(a : I32, b : I32) -> I32` dans cet ordre. Il contrôle
-structurellement le corps et les expressions des deux clauses, nœuds,
-annotations de type, opérateurs, références et ordre des enfants compris.
-Il exige exactement les deux postconditions `upper` puis `member`, sans
-précondition. Les coordonnées des tokens ne font pas partie de cette
-identité logique. Les mutations du corps, des paramètres ou de l'une des
-clauses sont parsées et typées en mémoire puis refusées à la frontière
-correspondante, sans écrire les témoins.
+The executable reads `examples/Demo.pdl`, calls `parseSource` then `build`,
+and requires a single declaration named `Demo::maximum`, non-constant,
+with signature `(a : I32, b : I32) -> I32` in this order. It structurally
+checks the body and the expressions of the two clauses, nodes,
+type annotations, operators, references and order of children included.
+It requires exactly the two postconditions `upper` then `member`, without
+a precondition. The coordinates of the tokens are not part of this
+logical identity. Mutations of the body, the parameters or one of the
+clauses are parsed and typed in memory then refused at the corresponding
+boundary, without writing the witnesses.
 
-Ce raccord est **un contrôle de forme**, pas un théorème de simulation
-de l'évaluateur K/2. Quatre essais de `UnitK.run` sur le témoin inchangé
-comparent les valeurs à celles des deux blocs et à des attendus littéraux.
-Sur `(-1, 2)`, `UnitK.checkPost` confirme séparément que la valeur
-candidate `-1` est refusée par `Demo::maximum::upper` ; ce n'est pas
-l'exécution d'un corps K/2 non signé.
+This link is **a check of form**, not a simulation theorem
+of the K/2 evaluator. Four trials of `UnitK.run` on the unchanged witness
+compare the values with those of the two blocks and with literal expected values.
+On `(-1, 2)`, `UnitK.checkPost` separately confirms that the candidate
+value `-1` is refused by `Demo::maximum::upper`; this is not
+the execution of an unsigned K/2 body.
 
-**Premier maillon manquant :** démontrer que l'évaluateur K/2, sur cet
-arbre reconnu, associe à toute paire I32 admise le même retour normal et
-les mêmes évaluations de clauses que le bloc source. `evaluate` et
-`invoke` sont `partial` dans [Eval.lean](Pendula/Eval.lean) ; leurs
-équations ne sont pas déroulées ici par le noyau. Les exemples exécutés
-ne déchargent pas cette obligation, qui n'est pas posée en axiome.
+**First missing link:** prove that the K/2 evaluator, on this
+recognized tree, associates with every admitted I32 pair the same normal return and
+the same evaluations of clauses as the source block. `evaluate` and
+`invoke` are `partial` in [Eval.lean](Pendula/Eval.lean); their
+equations are not unfolded here by the kernel. The executed examples
+do not discharge this obligation, which is not posed as an axiom.
 
-Le bloc transformé n'est ni construit en K/2, ni produit par le
-compilateur, ni injecté dans le pilote. Les quatre refus ne testent
-pas séparément une garde différente, un ordre de clauses inversé ou
-une précondition ajoutée. Le filtre historique de `Demo::maximum` n'admet d'ailleurs
-pas `<` : voir [NATIVE-LINUX.md](NATIVE-LINUX.md). Cette preuve ne couvre
-ni le compilateur, ni les budgets des appels complets, ni le C ou l'ELF,
-ni l'ABI, les appels ou le chargeur. Elle ne modifie ni règles de preuve,
-ni certificats, ni verdicts, et n'ouvre pas 4L.
+The transformed block is neither built in K/2, nor produced by the
+compiler, nor injected into the pilot. The four refusals do not test
+separately a different guard, a reversed order of clauses or
+an added precondition. The historical filter of `Demo::maximum` moreover does not admit
+`<`: see [NATIVE-LINUX.md](NATIVE-LINUX.md). This proof covers
+neither the compiler, nor the budgets of complete calls, nor the C or the ELF,
+nor the ABI, calls or loader. It changes neither proof rules,
+nor certificates, nor verdicts, and does not open 4L.
 
-## Refaire l'expérience sur Ubuntu x86-64 / WSL 2
+## Redo the experiment on Ubuntu x86-64 / WSL 2
 
-Dans une copie Git propre de la candidature sur le système de fichiers
-Linux, sans `.lake` préexistant, utiliser la chaîne déjà présente. Exécuter
-les commandes dans un espace réseau isolé sans élévation :
+In a clean Git copy of the candidate on the Linux file
+system, without a pre-existing `.lake`, use the toolchain already present. Execute
+the commands in an isolated network space without elevation:
 
 ```bash
 unshare --user --map-current-user --net bash
@@ -93,8 +93,8 @@ lake --no-cache env lean -DwarningAsError=true tools/MaximumTransfer4T.lean
 lake --no-cache env lean -DwarningAsError=true --run tools/MaximumTransfer4T.lean
 ```
 
-Le premier appel à `lean` via Lake vérifie les termes et rapporte leurs
-dépendances axiomatiques ; le second répète ce contrôle et exécute les contrôles de forme, les
-quatre comparaisons de valeurs et la contre-épreuve. Un écart rend le
-processus non nul. Ces observations locales ne sont ni un rejeu de
-certificat ni une réception. Arrêt pour contre-revue 4T.
+The first call to `lean` via Lake checks the terms and reports their
+axiom dependencies; the second repeats this check and executes the checks of form, the
+four comparisons of values and the counter-test. A mismatch makes the
+process exit with a non-zero status. These local observations are neither a certificate
+replay nor an acceptance. Stop for 4T counter-review.
