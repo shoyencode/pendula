@@ -42,6 +42,7 @@ F Main.lean
 F Pendula/Approval.lean
 F Pendula/Proof/Search.lean
 F Pendula/Proof/Comparison.lean
+F Pendula/Proof/ComparisonCore.lean
 F Replay.lean
 F certificates/maximum.pcert
 F TestReplay.lean
