@@ -1,8 +1,32 @@
 import Pendula.Proof.Semantics
+import Pendula.Proof.Split
 
 set_option autoImplicit false
 
 namespace Pendula.Proof
+
+def maxTreeNodes := 8192 -- nodes of the case splits of one function, over all its goals
+
+-- A split in a certificate is its shape in preorder: "N" for a node, then its two sides, and
+-- "L" for a leaf. Flat, so that reading it never goes deeper than the budget of nodes.
+def Split.code : Split → List Char → List Char
+  | .leaf, rest => 'L' :: rest
+  | .node yes no, rest => 'N' :: yes.code (no.code rest)
+
+def Split.ofCode (text : String) : Option Split := do
+  guard (text.length ≤ maxTreeNodes)
+  let [s] ← text.toList.reverse.foldlM (init := []) fun (stack : List Split) (c : Char) =>
+      match c, stack with
+      | 'L', rest => some (.leaf :: rest)
+      | 'N', yes :: no :: rest => some (.node yes no :: rest)
+      | _, _ => none
+    | none
+  return s
+
+instance : Lean.ToJson Split := ⟨fun s => .str (String.ofList (s.code []))⟩
+instance : Lean.FromJson Split := ⟨fun j => do
+  let some s := Split.ofCode (← j.getStr?) | throw "split"
+  return s⟩
 
 -- The only proof instructions are natural numbers: a valuation, or one
 -- nonnegative combination of inequalities per branch. No Lean source or names.
@@ -20,6 +44,21 @@ structure Record where
   ambiguous : Evidence
   alternative : Option Evidence
   deriving Lean.ToJson, Lean.FromJson
+
+/-- What is left of `room` formula nodes after splitting `f` along `s`, or `none` if that is
+more. Listing the paths of a split walks the formula at each node, before anything is
+checked, so a small certificate could otherwise keep a checker at work for hours. It stops
+where the room runs out. A split that asks for an inequality where none is left is not
+counted further: `Split.paths` refuses it. -/
+def splitWork : Split → Formula → Nat → Option Nat
+  | .leaf, _, room => some room
+  | .node yes no, f, room => match Split.first f with
+    | none => some room
+    | some r => match chargeNodes (formulaSize f) room with
+      | none => none
+      | some room => match splitWork yes (Split.subst r true f) room with
+        | none => none
+        | some room => splitWork no (Split.subst r false f) room
 
 structure Certificate where
   format : String
@@ -43,10 +82,12 @@ def maxBranches := 256
 def maxRows := 96
 def maxFormulaNodes := 8192
 def maxBoundPairs := 1024
-def maxTreeNodes := 8192 -- nodes of the case splits of one function, over all its goals
 def maxKernelSteps := 20000000 -- for each function checked
 def maxRunAllocations := 1000000000 -- for all the checks of a run together
 def maxKernelDepth := 4096
+-- Formula nodes that the splitting of one goal walks. The largest seen is 2.6 million
+-- (the approval flow of issue 59, 333 tree nodes on a formula of 2.5 million).
+def maxSplitWork := 10000000
 
 def Certificate.encode (c : Certificate) : String := (Lean.toJson c).compress
 

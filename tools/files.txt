@@ -15,6 +15,7 @@ R Pendula/Proof/Logic.lean
 R Pendula/Proof/Model.lean
 R Pendula/Proof/Reader.lean
 R Pendula/Proof/Semantics.lean
+R Pendula/Proof/Split.lean
 R Pendula/Proof/Certificate.lean
 R Pendula/Proof/Report.lean
 R Pendula/Proof/Kernel.lean
