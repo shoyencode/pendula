@@ -52,6 +52,13 @@ private def negated : Formula := .both (.neg (.test upTo10)) (.test upTo5)
 example : negated.Empty :=
   Split.closed negated (.node .leaf (.node .leaf .leaf)) [[upTo5, upTo10.flip]] [[1, 1]] rfl rfl
 
+-- No axiom. The guards of `scripts/check.sh` let the three standard ones through, and the
+-- official checker would then refuse every certificate that holds a split.
+/-- info: 'Pendula.Proof.Split.closed' does not depend on any axioms -/
+#guard_msgs in #print axioms Split.closed
+/-- info: 'Pendula.Proof.Split.empty' does not depend on any axioms -/
+#guard_msgs in #print axioms Split.empty
+
 private def require (label : String) (ok : Bool) : IO Unit := do
   unless ok do throw <| IO.userError s!"TestSplit: {label}"
 
