@@ -50,7 +50,7 @@ def environment : IO Environment := do
     try
       -- Neither the candidate nor its directory participates in import resolution.
       Lean.searchPathRef.set paths
-      let base ← Lean.importModules #[{module := `Pendula.Proof.Model}] {} (trustLevel := 0)
+      let base ← Lean.importModules #[{module := `Pendula.Proof.Model}, {module := `Pendula.Proof.Split}] {} (trustLevel := 0)
       set (some (paths, base), 0)
       return base
     finally
@@ -88,6 +88,17 @@ private def establish (env : Environment) (name : Name) (width : Nat)
     unless admissibleWeights (formula.branches true) ws do rejectCertificate "WEIGHTS_SHAPE"
     let proof := mkApp3 (mkConst ``Formula.closed) goal (toExpr ws) trueRefl
     submit env name (mkApp (mkConst ``Formula.Empty) goal) proof
+  | .split tree ws =>
+    unless treesFit [answer] && (splitWork tree formula maxSplitWork).isSome do
+      block "BRANCH_LIMIT"
+    let some paths := Split.paths [] formula tree | rejectCertificate "SPLIT_SHAPE"
+    unless admissibleWeights paths ws do rejectCertificate "WEIGHTS_SHAPE"
+    -- The kernel splits the goal itself, and must find exactly these paths.
+    let listed := mkApp2 (mkConst ``Eq.refl [.succ .zero])
+      (toTypeExpr (Option Formula.Branches)) (toExpr (some paths))
+    let proof := mkApp6 (mkConst ``Split.closed) goal (toExpr tree) (toExpr paths) (toExpr ws)
+      listed trueRefl
+    submit env name (mkApp (mkConst ``Formula.Empty) goal) proof
 
 -- For comparisons the caller reconstructs the relation between the two models.
 def compareEvidence (base : Environment) (width : Nat) (q : Formula) (e : Evidence) :
@@ -104,6 +115,7 @@ def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := 
     let .unknown := r.ambiguous | block "INPUT_LIMIT" r.name
     unless r.alternative.isNone do rejectCertificate "ALTERNATIVE_SHAPE"
     return false
+  unless treesFit r.answers do block "BRANCH_LIMIT" r.name
   let m := toExpr o.model
   let mut env ← establish base `domainEvidence o.slots o.model.domain
     (mkApp (mkConst ``Model.domain) m) r.domain
@@ -120,7 +132,7 @@ def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := 
   ] do
     let evidence := Name.str root "evidence"
     env ← establish env evidence o.slots q (mkApp (mkConst query) m) answer
-    if let .closed _ := answer then
+    if answer.isClosed then
       env ← submit env root (mkApp (mkConst claim) m)
         (mkApp2 (mkConst lemmaName) m (mkConst evidence))
     else
