@@ -35,7 +35,6 @@ lake env lean -DwarningAsError=true --run examples-noyau/TestVecteurs.lean
 lake env lean -DwarningAsError=true --run examples-noyau/TestIterate.lean
 lake env lean -DwarningAsError=true --run TestVectorJson.lean
 lake env lean -DwarningAsError=true examples-noyau/KernelLemmas.lean
-lake env lean -DwarningAsError=true examples-noyau/TestNoyauBranches.lean
 lake env lean -DwarningAsError=true TestPilotCallLimit.lean
 lake env lean -DwarningAsError=true TestPilotReport.lean
 lake env lean -DwarningAsError=true TestPilotComparisonVerdict.lean
@@ -83,6 +82,7 @@ verify() {
   echo "$out"
   [[ $code == "$expected" ]]
   grep -qF "K/2 strict=$verdict" <<<"$out"
+  lake env lean -DwarningAsError=true --run examples-noyau/TestNoyauBranches.lean "$snapshot" "$certificate" "$sources"
 }
 verify 0 PROVED examples-precise
 verify 1 REFUTED examples
