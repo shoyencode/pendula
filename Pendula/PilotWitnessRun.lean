@@ -1,7 +1,7 @@
 import Pendula.PilotWitnessMachine
 
 /-!
-`runCircuit`: the loop of the pilot around `NoyauCircuit::avancer`. If it answers
+`runCircuit`: the loop of the pilot around `KernelCircuit::proceed`. If it answers
 `true`, the machine reaches the end of the code with the register at one.
 -/
 
@@ -21,7 +21,7 @@ def circuitBatches' (code : List Int) : Array Nat :=
 /-- `runCircuit` of the pilot, restated with the helpers that are visible here. -/
 def runCircuit' (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
     Work Bool := do
-  let run ← match prepareValues unit "NoyauCircuit::avancer" [.vector code.toArray] with
+  let run ← match prepareValues unit "KernelCircuit::proceed" [.vector code.toArray] with
     | .ok run => pure run
     | .error issue => throw issue.tag
   let batches := circuitBatches' code
@@ -31,8 +31,8 @@ def runCircuit' (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) 
   for _ in [:code.length + 1] do
     let some batch := batches[pc.toNat]? | throw "CIRCUIT_SHAPE"
     let result ← evaluatedWith' (run [.num pc, .num head, .num (Int.ofNat batch)])
-    let .success (.record "NoyauOpcodes::Etat"
-        [("pc", .num next), ("valeur", .num value), ("demande", .num atom)]) := result
+    let .success (.record "KernelOpcodes::State"
+        [("pc", .num next), ("value", .num value), ("request", .num atom)]) := result
       | throw "CIRCUIT_SHAPE"
     unless pc ≤ next && next ≤ length && (-1 : Int) ≤ value && value ≤ 1 &&
         (-1 : Int) ≤ atom do throw "CIRCUIT_SHAPE"
@@ -51,15 +51,15 @@ def runCircuit' (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) 
 theorem runCircuit_eq : runCircuit = runCircuit' := by
   rfl
 
-/-- What the prepared run of `avancer` returns is a call of `avancer`. -/
-theorem avancer_call {code : Array Int} {run : List Value → Nat → Except Issue (Value × Nat)}
-    (ready : prepareValues pilotUnit "NoyauCircuit::avancer" [.vector code] = .ok run)
+/-- What the prepared run of `proceed` returns is a call of `proceed`. -/
+theorem proceed_call {code : Array Int} {run : List Value → Nat → Except Issue (Value × Nat)}
+    (ready : prepareValues pilotUnit "KernelCircuit::proceed" [.vector code] = .ok run)
     {args : List Value} {fuel rest : Nat} {v : Value} (ran : run args fuel = .ok (v, rest)) :
-    Fn prt "NoyauCircuit::avancer" (.vector code :: args) v := by
+    Fn prt "KernelCircuit::proceed" (.vector code :: args) v := by
   obtain ⟨d, found, call⟩ := prepared_call ready ran
   have same : pilotUnit.program.find?
-        (fun d => !d.constant && d.name.text == "NoyauCircuit::avancer") =
-      pilotUnit.program.find? (fun d => d.name.text == "NoyauCircuit::avancer") := by rfl
+        (fun d => !d.constant && d.name.text == "KernelCircuit::proceed") =
+      pilotUnit.program.find? (fun d => d.name.text == "KernelCircuit::proceed") := by rfl
   exact ⟨d, same ▸ found, call⟩
 
 /-- A loop that may stop early: what each turn keeps holds at the end. -/
@@ -120,13 +120,13 @@ theorem runCircuit_true {code : List Int} {testAtom : Nat → Work Bool} {ans : 
       rename_i batch _
       obtain ⟨result, _, called, ran⟩ := run_bind_ok ran
       obtain ⟨_, _, finished⟩ := evaluatedWith_ok called
-      have answer := avancer_call ready finished
+      have answer := proceed_call ready finished
       split at ran
       rotate_left
       · obtain ⟨_, _, bad, _⟩ := run_bind_ok ran
         exact (run_throw_ok bad).elim
       rename_i to register asked
-      obtain ⟨count, shape, valid⟩ := avancer_spec answer
+      obtain ⟨count, shape, valid⟩ := proceed_spec answer
       have follows := follows_steps (code := code.toArray) (ans := ans)
         (first := (0, -1)) (s := (pc, head, -1)) (.inr (.inl ⟨rfl, reached⟩)) count
       generalize steps code.toArray count (pc, head, -1) = after at shape valid follows
