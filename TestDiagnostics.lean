@@ -63,21 +63,21 @@ private def testViews (tmp : System.FilePath) : IO Unit := do
   let experimental := reportJson pilot "verify" report
   let proofKeys := ["status", "exitCode", "snapshot", "subject", "coverage", "functions", "diagnostics"]
   check (proofKeys.all (fun k => official.getObjValD k == experimental.getObjValD k))
-    "hypothèses du moteur confondues avec les faits de preuve"
+    "engine assumptions mixed with proof facts"
   let assumptions := (experimental.getObjValD "assumptions").compress
   check (assumptions.contains "Pilote expérimental" && !(assumptions.contains "noyau Lean"))
-    "le rapport pilote attribue son verdict à Lean"
+    "the pilot report credits Lean with its verdict"
   let limits := experimental.getObjValD "budgets"
   let leanLimits := official.getObjValD "budgets"
   check (limits.getObjValD "pilotVisits" == toJson (12345 : Nat) &&
     !(limits.getObjVal? "kernelSteps").isOk &&
     (leanLimits.getObjVal? "kernelSteps").isOk && !(leanLimits.getObjVal? "pilotVisits").isOk)
-    "limites du pilote confondues avec les pas du noyau Lean"
+    "pilot limits mixed with the Lean kernel steps"
   let issue : Issue := {tag := "K2_PILOT_LIMIT", detail := "PILOT_STEPS"}
   let failure := failureJson pilot "verify" {issue, exitCode := 2}
   check (failure.getObjValD "status" == .str "INDETERMINATE" &&
     failure.getObjValD "budgets" == limits && !(failure.getObjVal? "functions").isOk)
-    "épuisement présenté comme un verdict ou avec les limites du mauvais moteur"
+    "exhaustion shown as a verdict, or with the limits of the wrong engine"
   let src : List Input := [⟨"é.pdl", "é\r\n  x"⟩]
   let atX := locationJson src ⟨"é.pdl", 2, 3, "x"⟩
   check (atX.getObjValD "rawByteStart" == toJson 6 &&

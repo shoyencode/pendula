@@ -48,13 +48,13 @@ local macro "open_body " index:num h:ident : tactic =>
 
 /-! ### Two digits -/
 
-/-- The record `NoyauNat::Nat60`. -/
+/-- The record `KernelNat::Nat60`. -/
 def pair (low high : Int) : Value :=
-  .record "NoyauNat::Nat60" [("low", .num low), ("high", .num high)]
+  .record "KernelNat::Nat60" [("low", .num low), ("high", .num high)]
 
-/-- `NoyauNat::addDigit`. -/
+/-- `KernelNat::addDigit`. -/
 theorem addDigit_ok {a b c w : Value}
-    (h : Calls runtime "NoyauNat::addDigit" [a, b, c] (.success w)) :
+    (h : Calls runtime "KernelNat::addDigit" [a, b, c] (.success w)) :
     ∃ x y z low high : Int, a = .num x ∧ b = .num y ∧ c = .num z ∧ w = pair low high ∧
       low + base * high = x + y + z := by
   open_body 9 h
@@ -71,9 +71,9 @@ theorem addDigit_ok {a b c w : Value}
     subst result
     exact ⟨x, y, z, x + y + z - 1073741824, 1, rfl, rfl, rfl, rfl, by simp only [base]; omega⟩
 
-/-- `NoyauNat::ordreSuivant`. -/
-theorem ordreSuivant_ok {a b p w : Value}
-    (h : Calls runtime "NoyauNat::ordreSuivant" [a, b, p] (.success w)) :
+/-- `KernelNat::nextOrder`. -/
+theorem nextOrder_ok {a b p w : Value}
+    (h : Calls runtime "KernelNat::nextOrder" [a, b, p] (.success w)) :
     ∃ x y : Int, a = .num x ∧ b = .num y ∧ (0 ≤ x ∧ x < base) ∧ (0 ≤ y ∧ y < base) ∧
       ((x < y ∧ w = .num (-1)) ∨ (y < x ∧ w = .num 1) ∨ (x = y ∧ w = p)) := by
   open_body 10 h
@@ -89,9 +89,9 @@ theorem ordreSuivant_ok {a b p w : Value}
   · cases e; cases e'
     exact .inl ⟨lt, rfl⟩
 
-/-- `NoyauNat::poidsSuivant`: one more digit added to a two-digit number. -/
-theorem poidsSuivant_ok {digit v : Value} {low high : Int}
-    (h : Calls runtime "NoyauNat::poidsSuivant" [digit, pair low high] v) :
+/-- `KernelNat::nextWeight`: one more digit added to a two-digit number. -/
+theorem nextWeight_ok {digit v : Value} {low high : Int}
+    (h : Calls runtime "KernelNat::nextWeight" [digit, pair low high] v) :
     ∃ d low' high' : Int, digit = .num d ∧ v = pair low' high' ∧
       low' + base * high' = low + base * high + d := by
   unfold pair at h
@@ -112,9 +112,9 @@ theorem poidsSuivant_ok {digit v : Value} {low high : Int}
     simp [List.lookup] at result
     exact ⟨low - (1073741824 - d), high + 1, rfl, result, by simp only [base]; omega⟩
 
-/-- `NoyauPoids::scaleDigit`: `carry + weight * digit`. -/
+/-- `KernelScaling::scaleDigit`: `carry + weight * digit`. -/
 theorem scaleDigit_ok {x weight carry out : Value}
-    (h : Calls runtime "NoyauPoids::scaleDigit" [x, weight, carry] (.success out)) :
+    (h : Calls runtime "KernelScaling::scaleDigit" [x, weight, carry] (.success out)) :
     ∃ x' w c low high : Int, x = .num x' ∧ weight = .num w ∧ carry = .num c ∧
       out = pair low high ∧ low + base * high = c + w * x' := by
   open_body 26 h
@@ -124,7 +124,7 @@ theorem scaleDigit_ok {x weight carry out : Value}
       low + base * high = c + i * x')
     ⟨c, 0, rfl, by simp⟩ (fun i st next _ holds called => by
       obtain ⟨low, high, rfl, value⟩ := holds
-      obtain ⟨d, low', high', digit, result, sum⟩ := poidsSuivant_ok called
+      obtain ⟨d, low', high', digit, result, sum⟩ := nextWeight_ok called
       cases digit
       refine ⟨low', high', result, ?_⟩
       rw [sum, value, Int.natCast_succ, Int.add_mul, Int.one_mul, Int.add_assoc])
@@ -143,14 +143,14 @@ private theorem element_value {xs : Array Int} {i : Nat} {x : Value}
   · rw [Array.getElem?_eq_none past]; rfl
   · rw [found]; rfl
 
-/-- The record `NoyauSomme::Etat`. -/
+/-- The record `KernelSum::State`. -/
 def sumState (digits : Array Int) (carry : Int) (valid : Bool) : Value :=
-  .record "NoyauSomme::Etat"
+  .record "KernelSum::State"
     [("digits", .vector digits), ("carry", .num carry), ("valid", .truth valid)]
 
-/-- `NoyauSomme::avance`: one column of an addition. -/
+/-- `KernelSum::advance`: one column of an addition. -/
 theorem sumStep_ok {x y out : Value} {digits : Array Int} {carry : Int} {valid : Bool}
-    (h : Calls runtime "NoyauSomme::avance" [x, y, sumState digits carry valid] out) :
+    (h : Calls runtime "KernelSum::advance" [x, y, sumState digits carry valid] out) :
     (∃ c : Int, out = sumState digits c false) ∨
       (valid = true ∧ ∃ x' y' low high : Int, x = .num x' ∧ y = .num y' ∧
         out = sumState (digits.push low) high true ∧ low + base * high = x' + y' + carry) := by
@@ -168,9 +168,9 @@ theorem sumStep_ok {x y out : Value} {digits : Array Int} {carry : Int} {valid :
     exact .inr ⟨rfl, x', y', low, high, rfl, rfl, result, total⟩
   · exact .inl ⟨carry, rfl⟩
 
-/-- The record `NoyauSomme::Ordre`. -/
+/-- The record `KernelSum::Order`. -/
 private def order (sign : Int) (valid : Bool) : Value :=
-  .record "NoyauSomme::Ordre" [("signe", .num sign), ("valid", .truth valid)]
+  .record "KernelSum::Order" [("sign", .num sign), ("valid", .truth valid)]
 
 /-- `sign` compares `left` and `right`, both below `bound`. -/
 private def Ordered (sign left right bound : Int) : Prop :=
@@ -228,9 +228,9 @@ private theorem Ordered.same {sign left right bound x y : Int}
   · exact .inr (.inl ⟨s, by omega⟩)
   · exact .inr (.inr ⟨s, by omega⟩)
 
-/-- `NoyauSomme::infOuEgal`. -/
+/-- `KernelSum::lessOrEqual`. -/
 theorem le_ok {a b : Array Int} {w : Value}
-    (h : Calls runtime "NoyauSomme::infOuEgal" [.vector a, .vector b] (.success w)) :
+    (h : Calls runtime "KernelSum::lessOrEqual" [.vector a, .vector b] (.success w)) :
     ∃ r : Bool, w = .truth r ∧ (r = true ↔ val a.toList ≤ val b.toList) := by
   open_body 30 h
   obtain ⟨count, longest, final, ⟨n, rfl, nonneg, loop⟩, ⟨_, _, finalShape, finalValid⟩,
@@ -262,7 +262,7 @@ theorem le_ok {a b : Array Int} {w : Value}
       cases shape
       simp [List.lookup] at lookedUp
       subst lookedUp
-      obtain ⟨x', y', hx, hy, inX, inY, chosen⟩ := ordreSuivant_ok called
+      obtain ⟨x', y', hx, hy, inX, inY, chosen⟩ := nextOrder_ok called
       rw [element_value atX] at hx
       rw [element_value atY] at hy
       cases hx; cases hy
@@ -270,7 +270,7 @@ theorem le_ok {a b : Array Int} {w : Value}
           Ordered sign' (val (a.toList.take i) + base ^ i * a.toList[i]?.getD 0)
             (val (b.toList.take i) + base ^ i * b.toList[i]?.getD 0) (base ^ i * base) →
           ∃ (sign : Int) (valid : Bool),
-            Value.record "NoyauSomme::Ordre" [("signe", digit), ("valid", .truth true)]
+            Value.record "KernelSum::Order" [("sign", digit), ("valid", .truth true)]
               = order sign valid ∧
             (valid = true → Ordered sign (val (a.toList.take (i + 1)))
               (val (b.toList.take (i + 1))) (base ^ (i + 1))) :=
@@ -292,9 +292,9 @@ theorem le_ok {a b : Array Int} {w : Value}
     List.take_of_length_le (by simpa using Nat.le_max_right a.size b.size)] at both
   exact ⟨_, rfl, both.le_iff⟩
 
-/-- `NoyauSomme::sumDigits`: the value of the result is the sum of the two values. -/
+/-- `KernelSum::sumDigits`: the value of the result is the sum of the two values. -/
 theorem sumDigits_ok {a b : Array Int} {w : Value}
-    (h : Calls runtime "NoyauSomme::sumDigits" [.vector a, .vector b] (.success w)) :
+    (h : Calls runtime "KernelSum::sumDigits" [.vector a, .vector b] (.success w)) :
     ∃ total : Array Int, w = .vector total ∧ val total.toList = val a.toList + val b.toList := by
   open_body 28 h
   obtain ⟨count, longest, final, ⟨n, rfl, nonneg, loop⟩, ⟨_, _, finalShape, finalValid⟩, ending⟩ := h
@@ -349,9 +349,9 @@ theorem sumDigits_ok {a b : Array Int} {w : Value}
 
 /-! ### Weighted columns -/
 
-/-- `NoyauBlocs::fin`: the end of the block. -/
+/-- `KernelBlocks::blockEnd`: the end of the block. -/
 theorem blockEnd_ok {start width length w : Value}
-    (h : Calls runtime "NoyauBlocs::fin" [start, width, length] (.success w)) :
+    (h : Calls runtime "KernelBlocks::blockEnd" [start, width, length] (.success w)) :
     ∃ s n : Int, start = .num s ∧ width = .num n ∧ w = .num (s + n) ∧ 0 ≤ s ∧ 0 < n := by
   open_body 0 h
   obtain ⟨-, -, ⟨s, rfl, nonneg⟩, ⟨n, rfl, positive⟩, -, sum⟩ := h
@@ -359,14 +359,14 @@ theorem blockEnd_ok {start width length w : Value}
   cases e; cases e'
   exact ⟨s, n, rfl, rfl, rfl, nonneg, by omega⟩
 
-/-- The record `NoyauColonnes::Etat`. -/
+/-- The record `KernelColumns::State`. -/
 def blockState (digits : Array Int) (carry : Int) (valid : Bool) : Value :=
-  .record "NoyauColonnes::Etat"
+  .record "KernelColumns::State"
     [("digits", .vector digits), ("carry", .num carry), ("valid", .truth valid)]
 
-/-- `NoyauColonnes::avance`: one digit of `weight * block`. -/
+/-- `KernelColumns::advance`: one digit of `weight * block`. -/
 theorem blockStep_ok {x weight out : Value} {digits : Array Int} {carry : Int} {valid : Bool}
-    (h : Calls runtime "NoyauColonnes::avance" [x, weight, blockState digits carry valid] out) :
+    (h : Calls runtime "KernelColumns::advance" [x, weight, blockState digits carry valid] out) :
     (∃ c : Int, out = blockState digits c false) ∨
       (valid = true ∧ ∃ x' w low high : Int, x = .num x' ∧ weight = .num w ∧
         out = blockState (digits.push low) high true ∧ low + base * high = carry + w * x') := by
@@ -384,15 +384,15 @@ theorem blockStep_ok {x weight out : Value} {digits : Array Int} {carry : Int} {
     exact .inr ⟨rfl, x', w, low, high, rfl, rfl, result, total⟩
   · exact .inl ⟨carry, rfl⟩
 
-/-- The record `NoyauColonnes::Colonne`. -/
+/-- The record `KernelColumns::Column`. -/
 def column (digits : Array Int) (cursor : Int) (valid : Bool) : Value :=
-  .record "NoyauColonnes::Colonne"
+  .record "KernelColumns::Column"
     [("digits", .vector digits), ("cursor", .num cursor), ("valid", .truth valid)]
 
-/-- `NoyauColonnes::avanceColonne`: adds `weight * block` and moves past the block. -/
+/-- `KernelColumns::advanceColumn`: adds `weight * block` and moves past the block. -/
 theorem columnStep_ok {data digits : Array Int} {width cursor : Int} {weight out : Value}
     {valid : Bool}
-    (h : Calls runtime "NoyauColonnes::avanceColonne"
+    (h : Calls runtime "KernelColumns::advanceColumn"
       [.vector data, .num width, weight, column digits cursor valid] out) :
     ∃ (digits' : Array Int) (cursor' : Int) (valid' : Bool), out = column digits' cursor' valid' ∧
       (valid' = true → valid = true ∧ 0 ≤ cursor ∧ 0 < width ∧ cursor' = cursor + width ∧
@@ -485,7 +485,7 @@ def total (term : Nat → Int) : Nat → Int
 def weighted (data weights : Array Int) (width k : Nat) : Int :=
   weights[k]?.getD 0 * val ((data.toList.drop (k * width)).take width)
 
-/-- The loop of `comparer` over one side: a valid end holds the whole weighted sum. -/
+/-- The loop of `compare` over one side: a valid end holds the whole weighted sum. -/
 private theorem columns_ok {data weights : Array Int} {width : Int} {final : Value}
     (positive : 1 ≤ width)
     (loop : ∀ (P : Nat → Value → Prop), P 0 (column #[] 0 true) →
@@ -493,7 +493,7 @@ private theorem columns_ok {data weights : Array Int} {width : Int} {final : Val
         ∀ (args rest tail : List Value) (weight : Value) (w : Int), weights[i]? = some w →
           weight = .num w → tail = [weight, state] → rest = .num width :: tail →
           args = .vector data :: rest →
-          Calls runtime "NoyauColonnes::avanceColonne" args next → P (i + 1) next) →
+          Calls runtime "KernelColumns::advanceColumn" args next → P (i + 1) next) →
       P weights.size final) :
     ∃ (digits : Array Int) (cursor : Int) (valid : Bool), final = column digits cursor valid ∧
       (valid = true → val digits.toList = total (weighted data weights width.toNat) weights.size) := by
@@ -517,9 +517,9 @@ private theorem columns_ok {data weights : Array Int} {width : Int} {final : Val
   obtain ⟨digits, cursor, valid, result, exact⟩ := done
   exact ⟨digits, cursor, valid, result, fun yes => (exact yes).2⟩
 
-/-- `NoyauColonnes::comparer`: a `true` answer orders the two weighted sums. -/
+/-- `KernelColumns::compare`: a `true` answer orders the two weighted sums. -/
 theorem compare_ok {a b weights : Array Int} {width : Int} {strict : Bool}
-    (h : Calls runtime "NoyauColonnes::comparer"
+    (h : Calls runtime "KernelColumns::compare"
       [.vector a, .vector b, .vector weights, .num width, .truth strict] (.success (.truth true))) :
     total (weighted b weights width.toNat) weights.size
         ≤ total (weighted a weights width.toNat) weights.size ∧

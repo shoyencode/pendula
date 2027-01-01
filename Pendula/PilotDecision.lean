@@ -13,19 +13,19 @@ namespace Pendula.Proof.Pilot
 
 open Pendula.Front
 
-/-- What `NoyauDecision::strict` of `pilotUnit` is: the conjunction of its four
+/-- What `KernelDecision::strict` of `pilotUnit` is: the conjunction of its four
 arguments. The positions and types in the literal are left to Lean. -/
 private theorem strict_shape :
     ∃ d, pilotUnit.program.find?
-        (fun d => !d.constant && d.name.text == "NoyauDecision::" ++ "strict") = some d ∧
-      d.params.map (·.1.text) = ["domaine", "execution", "definition", "unicite"] ∧
+        (fun d => !d.constant && d.name.text == "KernelDecision::" ++ "strict") = some d ∧
+      d.params.map (·.1.text) = ["domain", "execution", "definition", "uniqueness"] ∧
       ∃ t₁ t₂ t₃ t₄ t₅ t₆ t₇ y₁ y₂ y₃ y₄ y₅ y₆ y₇,
         d.body = .node t₁ y₁ (.binary "and")
           [.node t₂ y₂ (.binary "and")
             [.node t₃ y₃ (.binary "and")
-              [.node t₄ y₄ (.ref "domaine") [], .node t₅ y₅ (.ref "execution") []],
+              [.node t₄ y₄ (.ref "domain") [], .node t₅ y₅ (.ref "execution") []],
               .node t₆ y₆ (.ref "definition") []],
-            .node t₇ y₇ (.ref "unicite") []] :=
+            .node t₇ y₇ (.ref "uniqueness") []] :=
   ⟨_, rfl, rfl, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩
 
 private theorem and_node {rt : Runtime} {depth s s' : Nat} {locals : Values} {t : Token} {ty : Ty}
