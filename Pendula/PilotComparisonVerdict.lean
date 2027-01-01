@@ -70,7 +70,8 @@ private theorem proved_evidence (remaining : IO.Ref Budget) (id : String) (a b :
       (fun w q e => pilotEvidence pilotUnit remaining "comparison" q w e)
       id a b before after q) (goal, finding, .proved)) : q.Empty := by
   rw [(comparison_unfold% evidence)] at h
-  generalize Search.search a.slots q = found at h
+  dsimp only at h
+  generalize Search.searchBuilt _ a.slots q = found at h
   obtain ⟨answer, reason⟩ := found
   dsimp only at h
   cases answer with
@@ -210,7 +211,14 @@ private theorem proved_function (remaining : IO.Ref Budget) (a b : Obligation)
     have two := all ("COMP-2", lostGuarantee a.model b.model) (by simp)
     have three := all ("REVERSE-1", lostDomain b.model a.model) (by simp)
     have four := all ("REVERSE-2", lostGuarantee b.model a.model) (by simp)
-    have five := all ("BEHAVIOR", (comparison_private% differentBody) a.model b.model) (by simp)
+    -- A comparison over the budget is a formula that is never empty.
+    have five : ((comparison_private% differentBody) a.model b.model).Empty := by
+      have compared := all ("BEHAVIOR", (comparison_private% comparedBody) a.model b.model) (by simp)
+      rw [(comparison_unfold% comparedBody)] at compared
+      dsimp only at compared
+      split at compared
+      · exact compared
+      · exact Bool.noConfusion (compared [])
     exact ⟨one, two, fun _ => ⟨three, four, five⟩⟩
   · exact ⟨all ("COMP-1", lostDomain a.model b.model) (by simp),
       all ("COMP-2", lostGuarantee a.model b.model) (by simp), fun yes => absurd yes mode⟩

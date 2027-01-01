@@ -73,6 +73,8 @@ lake env lean -DwarningAsError=true --run TestTableScaffold.lean
 lake env lean -DwarningAsError=true --run TestTransitions.lean
 lake env lean -DwarningAsError=true --run TestCertificateNumbers.lean
 lake env lean -DwarningAsError=true --run TestClearMessages.lean
+lake env lean -DwarningAsError=true --run TestSizeBudgets.lean
+lake env lean -DwarningAsError=true --run TestSplitCertificates.lean
 lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 
 finish release

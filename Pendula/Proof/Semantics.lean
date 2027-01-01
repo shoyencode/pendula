@@ -13,7 +13,16 @@ structure Obligation where
   sites : Array Issue
   tableProfile : Bool := false
 
+-- The mark of a function whose formulas are over the budget: its model is `Model.refused`
+-- and not the program, so nothing is searched or shown for it. It sits among the fault
+-- sites, and not in a field of its own, which `TestTables.lean` would have to give.
+def Obligation.overBudgetSite : Issue := {tag := "NOT_BUILT"}
+
+def Obligation.notBuilt (o : Obligation) : Bool :=
+  o.sites.any (·.tag == Obligation.overBudgetSite.tag)
+
 def maxSymbolicSteps := 4096
+def maxFormulaSize := 5000000 -- nodes of one formula to prove
 
 private structure Work where
   fuel : Nat := maxSymbolicSteps
@@ -311,6 +320,56 @@ private partial def implementation (ctx : Context) : Build Flow := do
       (some ctx.decl.name) (pure (ret result))
 end
 
+-- The size of a formula is counted on the flows, before it is built: "unique" is the
+-- contract times itself. `room` is what is left of the budget; the count stops when it
+-- runs out, so it never costs more than the budget.
+def chargeNodes (n room : Nat) : Option Nat := if n ≤ room then some (room - n) else none
+
+def formulaSize : Formula → Nat
+  | .lit _ | .test _ => 1
+  | .neg a => 1 + formulaSize a
+  | .both a b | .either a b => 1 + formulaSize a + formulaSize b
+
+/-- What is left of `room` after `t.query`, whose exits `q` charges. An upper bound. It
+is exact without tables. A restriction, which tables bring, can build less than what is
+charged: up to about 2.5 times less on random models (review of issue 64). -/
+def chargeQuery (q : Exit → Nat → Option Nat) : Flow → Nat → Option Nat
+  | .stop out, room => q out room
+  | .branch g y n, room => do
+    let room ← chargeNodes (4 + 2 * formulaSize g) room
+    chargeQuery q n (← chargeQuery q y room)
+  | .restrict g y, room => do
+    let room ← chargeNodes (4 + 2 * formulaSize g) room
+    q .outside (← chargeQuery q y room)
+
+/-- Whether each of the four formulas of `m` has at most `cap` nodes. -/
+def Model.fits (m : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSome do
+  let one := fun (_ : Exit) room => chargeNodes 1 room
+  let domain := cap - (← chargeQuery one m.entry cap)
+  -- violation: two queries of the entry, the domain and the body
+  discard <| chargeQuery one m.checkedBody (← chargeNodes (2 + 2 * domain) cap)
+  let room ← chargeNodes (1 + domain) cap
+  discard <| chargeQuery one m.left room
+  discard <| chargeQuery (fun a => chargeQuery (fun b => chargeNodes (formulaSize (a.different b)))
+    m.right) m.left room
+
+/-- Stands for a formula that is not built. It is small, true for every input, and over
+the branch limits (512 branches). -/
+def overBudget : Formula :=
+  (List.range 9).foldl (fun f _ => .both f (.either (.lit true) (.lit true))) (.lit true)
+
+/-- The model of a function whose formulas are over the budget: each of its goals stays
+open, with `BRANCH_LIMIT`, and the other functions are still checked. No proof closes its
+four formulas, as each holds for some input. A witness of its domain is still accepted:
+the evaluator runs the real precondition on it. -/
+def Model.refused : Model :=
+  let returns := fun b => Flow.stop (.returned (.flag (.lit b)))
+  ⟨.branch overBudget (returns true) (.stop .outside), .stop .outside,
+    .branch (.test ⟨.var 0, .const 0⟩) (.stop (.fault 0)) (returns true), returns false⟩
+
+def Model.budgeted (m : Model) (cap : Nat := maxFormulaSize) : Model :=
+  if m.fits cap then m else .refused
+
 private def describe (ctx : Context) : Build Model := do
   let params ← liftExcept (inputBindings ctx.decl symbolic)
   let (inputs, locals) := boundedBindings params
@@ -350,7 +409,8 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       constants := (d.name.text, value) :: constants
     else
       let (model, work) ← named ((describe ctx).run {})
-      goals := goals.push {decl := d, model, sites := work.sites, tableProfile}
+      let sites := if model.fits then work.sites else #[Obligation.overBudgetSite]
+      goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile}
   if goals.isEmpty then throw "INDETERMINATE: aucune fonction à contrôler"
   return goals.toList
 
