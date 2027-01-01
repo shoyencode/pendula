@@ -214,9 +214,7 @@ def confirmWith (check : Obligation → Record → Control Bool)
 def notChecked (d : Decl Ty) (failure : Failure) : FunctionReport :=
   let finding := functionFinding d failure.issue.tag "check"
   { decl := d, verdict := .indeterminate, goals := [], classification := some "LIMIT"
-    diagnostics := [{finding with
-      issue := {finding.issue with detail := failure.issue.detail}
-      reason := some failure.issue.detail}] }
+    diagnostics := [{finding with issue := {finding.issue with detail := failure.issue.detail}}] }
 
 /-- A limit that concerns one function leaves that function alone not checked. -/
 def skipLimited (d : Decl Ty) (check : Control FunctionReport) (changes : List Change := []) :
