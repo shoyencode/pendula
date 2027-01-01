@@ -1,68 +1,68 @@
-# 5A — navigation locale expérimentale
+# 5A — experimental local navigation
 
-Ce dossier contient un serveur LSP Python 3 standard sur stdio et un adaptateur
-VS Code sans dépendance téléchargée. Il lit un rapport `verify` et une capture
-`.pds` **choisis explicitement** ; il ne lance ni Lean, ni `verify`, ni preuve,
-ne modifie pas les sources et n'effectue aucune requête réseau.
+This folder contains a standard Python 3 LSP server on stdio and a VS Code
+adapter without a downloaded dependency. It reads a `verify` report and a
+`.pds` capture **chosen explicitly**; it runs neither Lean, nor `verify`, nor a proof,
+does not change the sources and makes no network request.
 
-## Utilisation
+## Usage
 
-Sur un hôte d'extension Linux x86-64, ouvrir exactement un dossier local
-contenant le rapport, la capture et le dossier plat de sources. Avec un hôte
-VS Code Linux déjà disponible, ouvrir ce dossier dans une instance de
-développement de l'extension située ici :
+On a Linux x86-64 extension host, open exactly one local folder
+containing the report, the capture and the flat folder of sources. With a Linux
+VS Code host already available, open this folder in a development
+instance of the extension located here:
 
 ```sh
 code --extensionDevelopmentPath=/chemin/vers/Pendula/tools/editor /chemin/vers/espace
 ```
 
-Cette commande suppose un véritable hôte d'extension Linux ; le shim Windows
-de `code` ne démontre pas sa disponibilité. Aucune installation ni
-publication n'est nécessaire ou prévue par ce dossier.
+This command assumes a real Linux extension host; the Windows shim
+of `code` does not demonstrate its availability. No installation or
+publication is necessary or provided for by this folder.
 
-Exécuter **Pendula: charger un rapport verify local**, puis choisir le JSON,
-le `.pds` et le dossier de sources. Les trois sélections doivent être sous
-la racine ouverte. Les diagnostics situés apparaissent dans **Problèmes** ;
-survoler le nom d'une clause pour consulter les obligations de sa fonction,
-et, lorsqu'un diagnostic relie explicitement cette clause à une obligation,
-son état et son témoin. Les obligations listées pour une fonction ne sont pas
-attribuées automatiquement à chacune de ses clauses. Un site absent ne reçoit
-pas de position inventée. Un rapport `--verbose` ajoute les énoncés.
+Execute **Pendula: charger un rapport verify local**, then choose the JSON,
+the `.pds` and the source folder. All three selections must be under
+the opened root. The located diagnostics appear in **Problèmes**;
+hover over the name of a clause to consult the obligations of its function,
+and, when a diagnostic explicitly links this clause to an obligation,
+its state and witness. The obligations listed for a function are not
+automatically attributed to each of its clauses. An absent site does not receive
+an invented position. A `--verbose` report adds the statements.
 
-Les profils JSON pris en charge sont **1.0, 1.1 et 1.3**, avec les profils de
-preuve et de capture de cette révision et Lean 4.37.1 ; **1.2 est refusé**.
-Le rapport doit indiquer `verify`, `library`, une identité de sujet, un code
-cohérent avec son état et une capture dont le nom et les octets correspondent
-à `snapshot`. La forme des champs utilisés est contrôlée, sans prétendre
-implémenter intégralement JSON Schema. Le résumé doit aussi concorder avec
-les statuts des fonctions et des diagnostics ; une fonction `PROVED` doit
-indiquer les quatre obligations du profil strict comme établies.
+The JSON profiles supported are **1.0, 1.1 and 1.3**, with the proof
+and capture profiles of this revision and Lean 4.37.1; **1.2 is refused**.
+The report must state `verify`, `library`, a subject identity, a code
+consistent with its status and a capture whose name and bytes correspond
+to `snapshot`. The form of the fields used is checked, without claiming to
+implement JSON Schema in full. The summary must also agree with
+the statuses of the functions and diagnostics; a `PROVED` function must
+state the four obligations of the strict profile as established.
 
-La capture lie localement les octets de chaque entrée : inventaire fermé,
-imports inclus, fichiers et tampons ouverts comparés sans conversion des fins
-de ligne. Un changement, une disparition ou une lecture impossible retire les
-diagnostics et impose une nouvelle sélection après régénération de la capture
-et du rapport. Les notifications de l'éditeur et une vérification périodique
-de 500 ms déclenchent ce retrait ; ce mécanisme n'est pas une transaction
-atomique contre une modification concurrente. Liens symboliques et fichiers
-à plusieurs liens sont refusés ; accès bornés à la racine ouverte. Taille
-maximale de chaque fichier : 8 Mio ; 256 sources et 256 tampons suivis au plus.
-Lors d'un remplacement explicite, les anciens diagnostics sont retirés sans
-avertissement de péremption si la nouvelle sélection est fraîche.
+The capture binds locally the bytes of each input: closed inventory,
+imports included, files and open buffers compared without conversion of line
+endings. A change, a disappearance or an impossible read withdraws the
+diagnostics and imposes a new selection after regeneration of the capture
+and of the report. The editor's notifications and a periodic check
+every 500 ms trigger this withdrawal; this mechanism is not an
+atomic transaction against a concurrent modification. Symbolic links and files
+with several links are refused; accesses bounded to the opened root. Maximum
+size of each file: 8 MiB; at most 256 sources and 256 tracked buffers.
+On an explicit replacement, the old diagnostics are withdrawn without a
+staleness warning if the new selection is fresh.
 
-**Limite de confiance :** le statut et le code affichés sont ceux du JSON,
-pas le statut d'un processus observé par l'extension. La présence d'un sujet
-ne démontre pas qu'il a été recalculé depuis la capture ; un rapport fabriqué
-mais structurellement plausible ne peut pas être authentifié ici. La
-concordance locale ne constitue ni une preuve, ni une approbation, ni une
-attestation. `REFUTED` et `INDETERMINATE` restent tels quels. L'hôte affiché
-est celui déclaré dans le rapport.
+**Limit of trust:** the status and the code displayed are those of the JSON,
+not the status of a process observed by the extension. The presence of a subject
+does not demonstrate that it was recomputed from the capture; a fabricated
+but structurally plausible report cannot be authenticated here. The local
+agreement constitutes neither a proof, nor an approval, nor an
+attestation. `REFUTED` and `INDETERMINATE` stay as they are. The host displayed
+is the one declared in the report.
 
-## Essais Linux
+## Linux trials
 
-Les tests prennent en entrée les données locales J5 existantes, sans les
-modifier. La seconde variable désigne les rapports 1.1/1.3 produits dans
-une copie Linux propre ; leur dossier parent contient les sources associées.
+The tests take as input the existing local J5 data, without changing
+it. The second variable designates the 1.1/1.3 reports produced in
+a clean Linux copy; their parent folder contains the associated sources.
 
 ```sh
 PENDULA_5A_FIXTURES=/chemin/vers/pendula-j5-reference \
@@ -70,6 +70,6 @@ PENDULA_5A_ADDITIONAL=/chemin/vers/evidence-records-tables \
 python3 tools/editor/test_editor.py
 ```
 
-Sans ces données, les tests correspondants sont signalés comme ignorés.
-Les cas Unicode hors BMP et CRLF incluent une fixture synthétique distincte
-des rapports produits par le projet.
+Without this data, the corresponding tests are reported as skipped.
+The Unicode cases outside the BMP and CRLF include a synthetic fixture distinct
+from the reports produced by the project.
