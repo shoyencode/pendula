@@ -133,8 +133,8 @@ no partial favorable report is published.
    inputs and searches separately for an allowed answer.
 4. **Inert certificate.** Versioned canonical JSON, identities of the package and
    of the subject, then one record per function. Each answer contains
-   naturals describing an assignment or weights per branch, or an
-   unknown marker. No script, plugin, module path, axiom or
+   naturals describing an assignment, weights per branch or a
+   [case split](#case-splits), or an unknown marker. No script, plugin, module path, axiom or
    free Lean term is accepted. The clause labels and the diagnostics
    are rebuilt, not copied from an answer of the producer.
 5. **Check.** To exclude a branch, the weights produce an impossible
@@ -162,6 +162,30 @@ trusted. There is no general proof of the fidelity of the front end,
 of the concrete evaluator or of a binary. An empty list of axioms does not
 make them infallible. The same kernel is used on both hosts.
 
+## Case splits
+
+A proof by expansion writes every path of a formula out. A certificate may
+instead split on one inequality at a time. It gives the shape of the split,
+as a string of `N` (node) and `L` (leaf) in preorder, and one list of weights
+for each path that the split leaves. It names no inequality: each node takes
+the first one left in the formula, and a path on which the formula is already
+false needs no weights. The [split theorem](Pendula/Proof/Split.lean)
+concludes that the formula is empty when the weights close every path.
+
+A certificate that holds a split has the format of its library followed by
+`:splits`, for example
+`pendula-proof/2.1:library:strict:axioms=none:splits`. The other certificates
+keep their format. `prove` does not produce splits yet.
+
+The trees of one function, all questions together, have at most 8,192 nodes
+(in `diff` and `mutations`, each compared question counts by itself). Listing
+the paths of one question may walk at most 10,000,000 formula nodes. A file
+in which a single tree has more than 8,192 nodes is refused when it is read, with
+`CERT_REJECTED`. When the trees pass that limit only together, or when the walk
+passes its own limit, the check ends with `BRANCH_LIMIT`. The limits of 8,192 formula
+nodes, 256 branches and 96 inequalities per branch below bear on expansion,
+not on splits. The limit of 256 on the sum of the weights holds for each path.
+
 ## Records and proof versions
 
 Libraries that declare a `record` use profile 2.2
@@ -185,9 +209,12 @@ after the payload. Reserve two distinct output blocks, each of at least
 two slots. Per question: 8,192 formula
 nodes for the expansion, 256 branches and 96 inequalities per branch.
 Elimination limits the products of bounds to 1,024 per variable and the
-checker limits the sum of the weights to 256 per branch. Maximum size of the
-certificate: 1 MiB. Each checked declaration has a budget of 20,000,000
-internal heartbeats and a depth of 4,096. These bounds are neither
+checker limits the sum of the weights to 256 per branch. A function with a
+formula of more than 5,000,000 nodes is not built: its questions stay open with
+`BRANCH_LIMIT`. Maximum size of the certificate: 1 MiB. Each checked function
+has a budget of 20,000,000 internal heartbeats and a depth of 4,096, and all
+the checks of a run together 1,000,000,000 allocations: past that, the run
+ends with `KERNEL_STEPS` and no result. These bounds are neither
 a guarantee of duration nor a memory ceiling for the whole process.
 
 ## Bounded tables and profile 2.3
