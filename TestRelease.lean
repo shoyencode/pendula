@@ -138,6 +138,7 @@ private def receive (out : FilePath) (peer : Option FilePath) : IO Unit := do
   let start ← IO.monoMsNow
   let reader := peer.isSome
   for file in ["Main.lean", "Pendula/Proof/Search.lean", "Pendula/Proof/Comparison.lean",
+      "Pendula/Proof/ComparisonCore.lean",
       ".lake/build/lib/lean/Pendula/Proof/Search.olean"] do
     check ((← FilePath.pathExists file) != reader) s!"INSTALL_ROLE: {file}"
   let doctor ← cli "doctor" #[] 0
