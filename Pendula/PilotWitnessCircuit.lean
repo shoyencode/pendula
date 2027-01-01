@@ -11,7 +11,7 @@ namespace Pendula.Proof.Pilot.Witness
 
 open Pendula.Front Pendula.Proof.Pilot
 
-def etat (pc val atom : Int) : Value :=
+def stateValue (pc val atom : Int) : Value :=
   .record "KernelOpcodes::State" [("pc", .num pc), ("value", .num val), ("request", .num atom)]
 
 /-- The state of the circuit: position, register and requested atom. -/
@@ -39,8 +39,8 @@ def step (code : Array Int) : State → State
           else if (op < 8196 ∧ val = 0) ∨ (8196 ≤ op ∧ val = 1) then (destination, val, -1)
           else (pc + 1, -1, -1)
 
-theorem invalide_spec {v : Value} (h : Fn prt "KernelCircuit::invalide" [] v) : v = etat (-1) (-1) (-1) := by
-  open_fn h "KernelCircuit::invalide"
+theorem invalid_spec {v : Value} (h : Fn prt "KernelCircuit::invalid" [] v) : v = stateValue (-1) (-1) (-1) := by
+  open_fn h "KernelCircuit::invalid"
   exact h
 
 theorem atomIndex_spec {code : Int} {v : Value}
@@ -50,7 +50,7 @@ theorem atomIndex_spec {code : Int} {v : Value}
 
 theorem request_spec {pc code : Int} {v : Value}
     (h : Fn prt "KernelOpcodes::request" [.num pc, .num code] v) :
-    v = etat (pc + 1) (-1) (-1 - code) := by
+    v = stateValue (pc + 1) (-1) (-1 - code) := by
   open_fn h "KernelOpcodes::request"
   obtain ⟨_, ⟨_, ⟨_, ⟨_, atom, rfl⟩, rfl⟩, rfl⟩, _, ordered, rfl⟩ := h
   cases atomIndex_spec atom
@@ -60,7 +60,7 @@ theorem request_spec {pc code : Int} {v : Value}
 
 theorem stack_spec {pc code val : Int} {v : Value}
     (h : Fn prt "KernelOpcodes::stack" [.num pc, .num code, .num val] v) :
-    v = etat (pc + 1) (if code = 2 then 1 - val else code) (-1) := by
+    v = stateValue (pc + 1) (if code = 2 then 1 - val else code) (-1) := by
   open_fn h "KernelOpcodes::stack"
   obtain ⟨_, ⟨_, ⟨x, chosen, rfl⟩, rfl⟩, _, ordered, rfl⟩ := h
   have value : x = .num (if code = 2 then 1 - val else code) := by
@@ -99,8 +99,8 @@ theorem jumps_spec {code val : Int} {v : Value}
 theorem branch_spec {pc destination val length : Int} {taken : Bool} {v : Value}
     (h : Fn prt "KernelOpcodes::branch"
       [.num pc, .num destination, .num val, .num length, .truth taken] v) :
-    v = if destination ≤ pc ∨ length < destination then etat (-1) (-1) (-1)
-      else if taken then etat destination val (-1) else etat (pc + 1) (-1) (-1) := by
+    v = if destination ≤ pc ∨ length < destination then stateValue (-1) (-1) (-1)
+      else if taken then stateValue destination val (-1) else stateValue (pc + 1) (-1) (-1) := by
   open_fn h "KernelOpcodes::branch"
   rcases h with ⟨out, rfl⟩ | ⟨above, within, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
   · rw [ite_eq_left (by omega : destination ≤ pc ∨ length < destination)]
@@ -111,10 +111,10 @@ theorem branch_spec {pc destination val length : Int} {taken : Bool} {v : Value}
     rfl
 
 theorem step_spec {code : Array Int} {pc val atom : Int} {v : Value}
-    (h : Fn prt "KernelCircuit::step" [.vector code, etat pc val atom] v) :
-    v = etat (step code (pc, val, atom)).1 (step code (pc, val, atom)).2.1
+    (h : Fn prt "KernelCircuit::step" [.vector code, stateValue pc val atom] v) :
+    v = stateValue (step code (pc, val, atom)).1 (step code (pc, val, atom)).2.1
       (step code (pc, val, atom)).2.2 := by
-  unfold etat at h
+  unfold stateValue at h
   open_fn h "KernelCircuit::step"
   unfold step
   by_cases stopped : pc < 0 ∨ pc = code.size ∨ 0 ≤ atom
@@ -150,20 +150,20 @@ theorem step_spec {code : Array Int} {pc val atom : Int} {v : Value}
         · injection yes with yes
           exact .inr (by simpa using yes)
         · exact .inl other
-      rw [ite_eq_left invalid, invalide_spec stuck]
+      rw [ite_eq_left invalid, invalid_spec stuck]
       rfl
     · rw [ite_eq_right (by omega : ¬ ((-1 : Int) ≠ -1 ∨ op < -8192)), request_spec asked]
   rw [ite_eq_right (by omega : ¬ op < 0)]
   rcases h with ⟨small, h⟩ | ⟨large, h⟩
   · rw [ite_eq_left small]
     rcases h with ⟨full, stuck⟩ | ⟨rfl, pushed⟩
-    · rw [ite_eq_left full, invalide_spec stuck]
+    · rw [ite_eq_left full, invalid_spec stuck]
       rfl
     · rw [ite_eq_right (by omega : ¬ (-1 : Int) ≠ -1), stack_spec pushed,
         ite_eq_right (by omega : ¬ op = 2)]
   rw [ite_eq_right (by omega : ¬ op < 2)]
   rcases h with ⟨empty, stuck⟩ | ⟨full, h⟩
-  · rw [ite_eq_left empty, invalide_spec stuck]
+  · rw [ite_eq_left empty, invalid_spec stuck]
     rfl
   rw [ite_eq_right full]
   rcases h with ⟨two, negated⟩ | ⟨other, h⟩
@@ -171,7 +171,7 @@ theorem step_spec {code : Array Int} {pc val atom : Int} {v : Value}
   rw [ite_eq_right other]
   rcases h with ⟨high, stuck⟩ | ⟨jump, args, ⟨_, ⟨target, aimed, _, ⟨_, ⟨_, ⟨taken, jumped, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩,
     branched⟩
-  · rw [ite_eq_left high, invalide_spec stuck]
+  · rw [ite_eq_left high, invalid_spec stuck]
     rfl
   rw [ite_eq_right (by omega : ¬ 16388 < op)]
   cases target_spec aimed
@@ -194,14 +194,14 @@ def steps (code : Array Int) : Nat → State → State
 /-- A successful `proceed` is some number of steps of `step`, and ends at a valid position. -/
 theorem proceed_spec {code : Array Int} {pc val size : Int} {w : Value}
     (h : Fn prt "KernelCircuit::proceed" [.vector code, .num pc, .num val, .num size] (.success w)) :
-    ∃ count, w = etat (steps code count (pc, val, -1)).1 (steps code count (pc, val, -1)).2.1
+    ∃ count, w = stateValue (steps code count (pc, val, -1)).1 (steps code count (pc, val, -1)).2.1
       (steps code count (pc, val, -1)).2.2 ∧ 0 ≤ (steps code count (pc, val, -1)).1 := by
   open_fn h "KernelCircuit::proceed"
   obtain ⟨_, _, _, _, _, ⟨n, _, _, loop⟩, position, ⟨owner, fields, shape, found⟩, p, rfl,
     valid⟩ := h
-  have reached : w = etat (steps code n.toNat (pc, val, -1)).1
+  have reached : w = stateValue (steps code n.toNat (pc, val, -1)).1
       (steps code n.toNat (pc, val, -1)).2.1 (steps code n.toNat (pc, val, -1)).2.2 := by
-    refine Iter.invariant (P := fun k x => x = etat (steps code k (pc, val, -1)).1
+    refine Iter.invariant (P := fun k x => x = stateValue (steps code k (pc, val, -1)).1
       (steps code k (pc, val, -1)).2.1 (steps code k (pc, val, -1)).2.2) loop rfl ?_
     rintro k a b _ rfl turn
     exact step_spec turn
