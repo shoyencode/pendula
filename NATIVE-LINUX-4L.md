@@ -84,7 +84,7 @@ le fichier inspecté. Les appels directs relatifs de `run` visent tous
 le symbole local `fail` à `0x1229` ; ils ne passent pas par la PLT.
 Ce rapprochement est binaire et local, pas une preuve de l'éditeur de liens.
 
-Le [contrat interne](NATIVE-LINUX.md#frontière-lowered-et-convention-dappel-c)
+Le [contrat interne](NATIVE-LINUX.md#lowered-boundary-and-c-calling-convention)
 et le C (`pilot.c:15`, appel à la ligne 118) donnent la signature ; les
 sauvegardes aux adresses `0x1257` à `0x1265` confirment l'ordre et les
 largeurs de l'appel **SysV AMD64** dans `run` :
