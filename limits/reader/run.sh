@@ -38,6 +38,8 @@ difftest() {
   for mode in join named; do
     "$bin" "$mode" 2000 "$work"/repo/*/*.pds | tail -8 | cut -c1-600
   done
+  echo "== planted bugs, each must give differences"
+  (cd "$copy" && python3 -I "$here/mutate.py" "$work")
 }
 
 measure() {
@@ -49,6 +51,7 @@ measure() {
     for d in "$here"/programs/*/ "$root"/examples-realistic/*/; do
       name="$(basename "$d")"
       snap="$(snapshot "$d" "$work/snap/$mode-$name" 2>/dev/null)" || continue
+      rm -f "$work/$mode-$name.pcert"
       python3 -I "$here/time.py" "$mode $name" "$copy" "$snap" "$d" "$work/$mode-$name.pcert"
     done
   done

@@ -216,14 +216,15 @@ else:
     names = "true" if mode in ("named", "nums") else "false"
     if mode == "nums":
         text = sub(text, "if !w.names || (within f 7).isSome then return f", "if true then return f")
-    # Room to read the old way too, so that only the kernel limit is compared.
-    text = sub(text, "  tableProfile : Bool := false\n\n-- The mark", "  tableProfile : Bool := false\n  extra : Nat := 0\n\n-- The mark")
+    # Only named values add slots: `join` and `fallback` leave the rest of the checker as it is.
+    names_slots = mode in ("named", "nums")
+    if names_slots:
+        text = sub(text, "  tableProfile : Bool := false\n\n-- The mark", "  tableProfile : Bool := false\n  extra : Nat := 0\n\n-- The mark")
+        text = sub(text, "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile}",
+                   "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile, extra := work.uppers.size}")
     text = sub(text, "      let (model, work) ← named ((describe ctx).run {})\n",
                f"      let (model, work) ← named ((describe ctx).run {{joins := true, names := {names}, base := d.totalSlots}})\n"
                "      dbg_trace s!\"READ {d.name.text} steps={maxSymbolicSteps - work.fuel} named={work.uppers.size}\"\n")
-    text = sub(text, "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile}",
-               "goals := goals.push {decl := d, model := model.budgeted, sites, tableProfile, extra := work.uppers.size}")
-    text = sub(text, "import Pendula.Proof.Reader\n", "import Pendula.Proof.Reader\nimport Pendula.Proof.Split\n")
     if mode == "fallback":
         # The current reading first: the new one only where the current one stops.
         old = text[text.index("      let (model, work) ← named ((describe ctx).run {joins"):]
@@ -232,6 +233,7 @@ else:
         | .error e => if e == "SYMBOLIC_LIMIT" then (describe ctx).run {joins := true, base := d.totalSlots} else .error e
         | x => x)
 """)
+    text = sub(text, "import Pendula.Proof.Reader\n", "import Pendula.Proof.Reader\nimport Pendula.Proof.Split\n")
     (root / "Pendula/Proof/Semantics.lean").write_text(text)
 
     def patch(file, old, new):
@@ -242,6 +244,7 @@ else:
         assert s.count(old) == 1, (file, old)
         p.write_bytes(s.replace(old, new).encode())
 
-    patch("Pendula/Proof/Certificate.lean", "def Obligation.slots (o : Obligation) := o.decl.totalSlots",
-          "def Obligation.slots (o : Obligation) := o.decl.totalSlots + o.extra")
-    patch("Pendula/Proof/Certificate.lean", "def maxSlots := 32", "def maxSlots := 512")
+    if names_slots:
+        patch("Pendula/Proof/Certificate.lean", "def Obligation.slots (o : Obligation) := o.decl.totalSlots",
+              "def Obligation.slots (o : Obligation) := o.decl.totalSlots + o.extra")
+        patch("Pendula/Proof/Certificate.lean", "def maxSlots := 32", "def maxSlots := 512")
