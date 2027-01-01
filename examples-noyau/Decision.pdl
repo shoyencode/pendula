@@ -1,23 +1,23 @@
-module NoyauDecision;
+module KernelDecision;
 
-fn strict(domaine: Bool, execution: Bool, definition: Bool, unicite: Bool) -> Bool
-  ensures exact: result = (domaine and execution and definition and unicite);
+fn strict(domain: Bool, execution: Bool, definition: Bool, uniqueness: Bool) -> Bool
+  ensures exact: result = (domain and execution and definition and uniqueness);
 {
-  domaine and execution and definition and unicite
+  domain and execution and definition and uniqueness
 }
 
-fn droite(requisePour: Bool, gauche: Bool) -> Bool
-  ensures exact: result = (gauche = requisePour);
+fn right(requiredFor: Bool, left: Bool) -> Bool
+  ensures exact: result = (left = requiredFor);
 {
-  gauche = requisePour
+  left = requiredFor
 }
 
-fn nie(valeur: Bool) -> Bool
-  ensures exact: result = (not valeur);
-{ not valeur }
+fn negated(value: Bool) -> Bool
+  ensures exact: result = (not value);
+{ not value }
 
-fn branche(biaisStrict: Bool, coefficientsDominants: Bool) -> Bool
-  ensures exact: result = (biaisStrict and coefficientsDominants);
+fn branch(strictBias: Bool, dominantCoefficients: Bool) -> Bool
+  ensures exact: result = (strictBias and dominantCoefficients);
 {
-  biaisStrict and coefficientsDominants
+  strictBias and dominantCoefficients
 }
