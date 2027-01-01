@@ -366,6 +366,23 @@ private def testRoom (tmp : FilePath) : IO Unit := do
   check ((← proved f maxCertificateBytes 0) ==
     ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
 
+-- Giving up splits takes no counterexample, from the function itself or from another one.
+private def testKept (tmp : FilePath) : IO Unit := do
+  let chain := " ".intercalate ((List.range 16).map fun _ => "if b then true else")
+  let free := s!"fn w(x:I32, b:Bool) -> Result<I32, E1> ensures a: {chain} true; \{ok(x)}"
+  let f ← capture tmp "kept" s!"module M; {free} {excluded 12 "good" "x"}"
+  check ((← proved f) == ["REFUTED", "PROVED"]) "a counterexample is lost beside a split"
+  check ((← proved f maxCertificateBytes 0) == ["INDETERMINATE", "INDETERMINATE"])
+    "something is added past the allocations of a run"
+  -- The same when the whole comparison is done again.
+  let g ← capture tmp "compared" s!"module M; fn a(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let checks : IO Comparison.Checks := pure (fun _ r => do
+    if r.hasSplit then block "KERNEL_STEPS"
+    return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.fitted fun attempt =>
+    Comparison.analyzeWith checks g g false attempt)) == ["REFUTED"])
+    "a counterexample is lost in a comparison"
+
 -- `diff` and `mutations` compare again without splits what a kernel limit ended. The checks
 -- here stop where the test wants them to.
 private def testAgain (tmp : FilePath) : IO Unit := do
@@ -415,6 +432,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testBounds tmp
   testHeavy tmp
   testRoom tmp
+  testKept tmp
   testAgain tmp
   testShared tmp
   IO.println "split certificates: OK"

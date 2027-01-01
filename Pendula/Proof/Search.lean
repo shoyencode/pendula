@@ -85,6 +85,8 @@ structure Room where
   nodes : Nat := maxTreeNodes
   work : Nat := maxSearchWork
   terms : Nat := maxSearchTerms
+  /-- Whether a split that closes a goal is the answer. A counterexample always is. -/
+  keep : Bool := true
 
 private def pathCost (path : List Row) (weights : List Nat) : Nat :=
   (path.zip weights).foldl (init := 0) fun total (row, copies) =>
@@ -141,12 +143,14 @@ private def splitSearch (width : Nat) (goal : Formula) (room : Room) : Evidence 
     if w.stopped then (.unknown, some "BRANCH_LIMIT")
     else if w.limited then (.unknown, some "ELIMINATION_LIMIT")
     else if w.pending then (.unknown, some "NO_DERIVATION")
+    else if !room.keep then (.unknown, some "BRANCH_LIMIT")
     else (.split tree w.weights.toList, none)
 
 -- What the answer to `goal` leaves of `room` to the next goals of the function.
 def Room.after (room : Room) (goal : Formula) : Evidence → Room
   | .split tree weights =>
-    { nodes := (tree.charge room.nodes).getD 0
+    { room with
+      nodes := (tree.charge room.nodes).getD 0
       work := (splitWork tree goal room.work).getD 0
       terms := room.terms -
         (((Split.paths [] goal tree).getD []).zip weights).foldl (init := 0)
@@ -208,8 +212,12 @@ def recordWithReasons (o : Obligation) (start : Room := {}) : Record × List (St
 
 def record (o : Obligation) : Record := (recordWithReasons o).1
 
-/-- A room without a node: no goal is split, and a goal over the limits of `closed` stays open. -/
-def noSplits : Room := {nodes := 0}
+/-- The goals are searched as usual, but no split is the answer: a goal that only a split
+closes stays open. -/
+def noSplits : Room := {keep := false}
+
+/-- A room without a node: a goal over the limits of `closed` is not looked at. -/
+def noSearch : Room := {nodes := 0}
 
 def generate (f : Snapshot.Frozen) : IO Certificate := do
   let tasks ← IO.ofExcept (obligations f)
