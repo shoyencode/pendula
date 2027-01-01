@@ -219,9 +219,10 @@ def notChecked (d : Decl Ty) (failure : Failure) : FunctionReport :=
       reason := some failure.issue.detail}] }
 
 /-- A limit that concerns one function leaves that function alone not checked. -/
-def skipLimited (d : Decl Ty) (check : Control FunctionReport) : Control FunctionReport :=
+def skipLimited (d : Decl Ty) (check : Control FunctionReport) (changes : List Change := []) :
+    Control FunctionReport :=
   tryCatch check fun failure =>
-    if failure.oneFunction then pure (notChecked d failure) else throw failure
+    if failure.oneFunction then pure {notChecked d failure with changes} else throw failure
 
 def replayWith (prepare : IO (Obligation → Record → Control Bool))
     (f : Frozen) (cert : Certificate) : Control Report := do

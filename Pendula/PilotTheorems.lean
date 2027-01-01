@@ -112,7 +112,7 @@ private theorem accepted_of_confirm {check : Obligation → Record → Control B
 
 /-- A function left unchecked is not `proved`: a `proved` report comes from its check. -/
 theorem checked_of_skip {d : Decl Ty} {check : Control FunctionReport} {facts : FunctionReport}
-    (h : Returns (skipLimited d check) facts) (proved : facts.verdict = .proved) :
+    {changes : List Change} (h : Returns (skipLimited d check changes) facts) (proved : facts.verdict = .proved) :
     Returns check facts := by
   obtain ⟨before, after, h⟩ := h
   refine ⟨before, ?_⟩

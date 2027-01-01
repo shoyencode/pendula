@@ -600,16 +600,15 @@ def ownLimit (left : Budget) (failure : Failure) : Bool :=
   !(failure.issue.detail == "PRIMITIVE_CALLS" && left.calls < maxPilotWorkItems)
 
 /-- `check` with its own budget, charged to the budget of the run. A failed check does not say
-what it had used, so it is charged the whole of it; a size refusal comes before any large work. -/
+what it had used, so it is charged the whole of it. -/
 def budgeted {α : Type} (run : IO.Ref Budget) (check : IO.Ref Budget → Control α) : Control α := do
   let left ← run.get
   let own := ownBudget left
   let remaining ← IO.mkRef own
   let result : Except Failure α ← (check remaining).run
-  let after ← remaining.get
-  let after : Budget := match result with
-    | .error failure => if failure.issue.detail == "VECTOR_LIMIT" then after else ⟨0, 0⟩
-    | .ok _ => after
+  let after : Budget ← match result with
+    | .error _ => pure ⟨0, 0⟩
+    | .ok _ => remaining.get
   run.set {calls := left.calls - (own.calls - after.calls),
            steps := left.steps - (own.steps - after.steps)}
   match result with
