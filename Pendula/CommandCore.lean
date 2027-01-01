@@ -59,6 +59,14 @@ private def tooLarge (detail : String) : Option Front.Issue := do
   let at_ : Front.Token := ⟨path, ← line.toNat?, ← column.toNat?, short⟩
   some { tag := "SYMBOLIC_LIMIT", location := some at_, detail := "SYMBOLIC_LIMIT", owner := some name }
 
+-- "file:line:column: TAG: text", as the reader writes what it does not support yet.
+private def unsupported (detail : String) : Option Front.Issue :=
+  ["READER_VECTOR_UNSUPPORTED", "READER_ITERATE_UNSUPPORTED"].findSome? fun tag => do
+    let [place, text] := detail.splitOn (": " ++ tag ++ ": ") | none
+    let column :: line :: file := (place.splitOn ":").reverse | none
+    let at_ : Front.Token := ⟨String.intercalate ":" file.reverse, ← line.toNat?, ← column.toNat?, ""⟩
+    some { tag, location := some at_, detail := text }
+
 private def externalError (command : String) (e : IO.Error) : Failure :=
   let detail := e.toString
   let key := (detail.takeWhile (fun c => c.isUpper || c == '_')).toString
@@ -66,10 +74,10 @@ private def externalError (command : String) (e : IO.Error) : Failure :=
     "SNAPSHOT_NONCANONICAL", "PROFILE_CHANGED", "AUTHORITY_UNAVAILABLE", "AUTHORITY_EXPIRED",
     "AUTHORITY_CHANGED", "REFERENCE_MISMATCH", "SIGNATURE_REJECTED", "INDETERMINATE",
     "SOURCE_NAME", "SOURCE_ROOT", "NOT_REGULAR", "UTF8", "TOOLCHAIN_UNAVAILABLE", "SYMBOLIC_LIMIT",
-    "INPUT_LIMIT"]
+    "INPUT_LIMIT", "READER_VECTOR_UNSUPPORTED", "READER_ITERATE_UNSUPPORTED"]
   let tag := if known.contains key then key else "IO"
   let code := if ["prove","verify","diff","mutations"].contains command then 2 else 1
-  {issue := (tooLarge detail).getD {tag, detail}, exitCode := code}
+  {issue := (tooLarge detail <|> unsupported detail).getD {tag, detail}, exitCode := code}
 
 def withProofUnit {α : Type} (unit : Front.UnitK) (action : Control α) : Control α :=
   if unit.tables.isEmpty then action else ExceptT.mk do
