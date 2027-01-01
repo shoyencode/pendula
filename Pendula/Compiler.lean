@@ -181,7 +181,7 @@ private partial def lower (ctx : Context) (raw : Raw) : Check K := do
     let x ← lower ctx a
     let y ← lower ctx b
     requireType y x.ty
-    if x.ty.hasVector then
+    if (symbol == "=" || symbol == "!=") && x.ty.hasVector then
       throw (t.issue "VECTOR_SCOPE" "égalité vectorielle non prise en charge")
     if ["and", "or", "implies"].contains symbol then requireType x .bool
     else if symbol != "=" && symbol != "!=" then numeric x
@@ -219,7 +219,9 @@ private partial def lower (ctx : Context) (raw : Raw) : Check K := do
       return build .vector values
     let expected := if op == .vectorLength then [.vector]
       else if op == .vectorSet then [.vector, .i32, .i32] else [.vector, .i32]
-    unless types == expected do throw (t.issue "TYPE" op.render)
+    unless types.length == expected.length do
+      throw (Issue.mismatch "ARITY" (toString expected.length) (toString types.length) (some t))
+    for value in values, ty in expected do requireType value ty
     return build (if op == .vectorPush || op == .vectorSet then .vector else .i32) values
   | .success, [arg] =>
     let .outcome payload _ := ctx.output

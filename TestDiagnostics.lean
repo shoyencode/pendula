@@ -217,7 +217,9 @@ private def testVectorMessages : IO Unit := do
   for (tag, code, detail) in [("VECTOR_INDEX", "P1801", "indice hors vecteur"),
       ("ITERATE_COUNT", "P1802", "nombre d'itérations négatif"), ("VECTOR_LIMIT", "P1803", "Vec[I32]"),
       ("VECTOR_SCOPE", "P1804", "égalité vectorielle non prise en charge"),
-      ("ITERATE_SCOPE", "P1804", "iterate réservé au corps d'une fonction")] do
+      ("ITERATE_SCOPE", "P1804", "iterate réservé au corps d'une fonction"),
+      ("READER_VECTOR_UNSUPPORTED", "P1805", "vecteur expérimental"),
+      ("READER_ITERATE_UNSUPPORTED", "P1805", "parcours expérimental")] do
     for language in [Language.fr, Language.en] do
       let m := message {language} tag
       check (m.code == code && m.category != "infrastructure") s!"{tag} sans entrée au catalogue"
@@ -226,8 +228,51 @@ private def testVectorMessages : IO Unit := do
     let some item := ds[0]? | throw <| IO.userError "diagnostic JSON manquant"
     check (item.getObjValD "detail" != toJson detail || detail == "Vec[I32]") s!"{tag} : détail resté en français"
 
+/-- The error of a program that the compiler refuses, or of a call that `run` refuses. -/
+private def refusal (body : String) (args : List String := []) : IO Issue := do
+  let source := "module V; fn f(v: Vec[I32]) -> I32 { " ++ body ++ " }"
+  let result := do (← build [← parseSource "V.pdl" source]).run "V::f" args
+  let .error issue := result | throw <| IO.userError s!"accepté : {body}"
+  return issue
+
+private def testVectorRefusals : IO Unit := do
+  for (body, tag, expected, actual) in [("vec_length[1]", "TYPE", "Vec[I32]", "I32"),
+      ("vec_get[v]", "ARITY", "2", "1"), ("vec_get[v, true]", "TYPE", "I32", "Bool")] do
+    let e ← refusal body
+    check (e.tag == tag && e.expected == some expected && e.actual == some actual) s!"{body} : {e.tag}"
+  check ((← refusal "if v < v then 1 else 0").tag == "TYPE") "ordre sur des vecteurs"
+  check ((← refusal "if v = v then 1 else 0").tag == "VECTOR_SCOPE") "égalité de vecteurs"
+  check ((← refusal "0" ["[1,2]"]).tag == "ARGUMENT") "argument vectoriel mal écrit"
+  let long := "vec[" ++ String.intercalate "," (List.replicate (maxVectorItems + 1) "0") ++ "]"
+  check ((← refusal "0" [long]).tag == "VECTOR_LIMIT") "argument vectoriel trop long"
+
+/-- `prove` on a valid program that the official checker does not support yet. -/
+private def testUnsupportedProof (tmp : System.FilePath) : IO Unit := do
+  for (name, kind, body) in [("vector", "READER_VECTOR_UNSUPPORTED", "fn f(v: Vec[I32]) -> I32 { vec_length[v] }"),
+      ("iterate", "READER_ITERATE_UNSUPPORTED", "fn f() -> I32 { iterate[2, 0, i, s, s + i] }")] do
+    let root := tmp / name
+    IO.FS.createDirAll (root / "sources")
+    IO.FS.createDirAll (root / "out")
+    IO.FS.writeFile (root / "sources" / "V.pdl") ("module V;\n" ++ body ++ "\n")
+    let path ← capture (root / "sources") (root / "out")
+    let output ← IO.mkRef ({} : IO.FS.Stream.Buffer)
+    let previous ← IO.setStdout (IO.FS.Stream.ofBuffer output)
+    let code ← try
+        Command.run "prove" ["--format", "json", "--lang", "en"] fun _ => do
+          discard <| Search.generate (← reopen path)
+          return .plain "accepted"
+      finally discard <| IO.setStdout previous
+    let json ← IO.ofExcept (Json.parse (String.fromUTF8! (← output.get).data))
+    let ds ← IO.ofExcept (json.getObjValAs? (Array Json) "diagnostics")
+    let some item := ds[0]? | throw <| IO.userError "diagnostic JSON manquant"
+    check (code == 2 && item.getObjValD "kind" == toJson kind && item.getObjValD "code" == toJson "P1805" &&
+      item.getObjValD "category" == toJson "proof" && item.getObjValD "status" == toJson "INDETERMINATE" &&
+      (item.getObjValD "detail").compress.contains "not supported") s!"{name} : {json.compress}"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testVectorMessages
+  testVectorRefusals
+  testUnsupportedProof tmp
   testOptions
   testViews tmp
   testComparisons tmp
