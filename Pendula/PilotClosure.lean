@@ -145,19 +145,19 @@ private def args' (lhs rhs weights : List Nat) (strict : Bool) : Work (List Valu
 private theorem compareColumn_eq (unit : UnitK) (lhs rhs weights : List Nat) (strict : Bool) :
     compareColumn unit lhs rhs weights strict = (do
       let args ← args' lhs rhs weights strict
-      match ← called unit "NoyauColonnes::comparer" args with
+      match ← called unit "KernelColumns::compare" args with
       | .success (.truth result) => return result
       | .failure _ => throw "WEIGHTS_SHAPE"
       | _ => throw "NAT_DIGIT_RESULT") := by
   rfl
 
 private theorem comparer_calls {args : List Value} {v : Value} {budget left : Budget}
-    (h : (called pilotUnit "NoyauColonnes::comparer" args).run budget = .ok (v, left)) :
-    Calls runtime "NoyauColonnes::comparer" args v := by
+    (h : (called pilotUnit "KernelColumns::compare" args).run budget = .ok (v, left)) :
+    Calls runtime "KernelColumns::compare" args v := by
   obtain ⟨d, fuel, rest, found, ran⟩ := called_ok h
   have both : ∃ d', pilotUnit.program.find?
-        (fun d => !d.constant && d.name.text == "NoyauColonnes::comparer") = some d' ∧
-      pilotUnit.program.find? (·.name.text == "NoyauColonnes::comparer") = some d' :=
+        (fun d => !d.constant && d.name.text == "KernelColumns::compare") = some d' ∧
+      pilotUnit.program.find? (·.name.text == "KernelColumns::compare") = some d' :=
     ⟨_, rfl, rfl⟩
   obtain ⟨d', filtered, named⟩ := both
   cases found.symm.trans filtered

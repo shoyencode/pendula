@@ -1,0 +1,10 @@
+module KernelScaling;
+import KernelNat;
+
+fn scaleDigit(digit: I32, weight: I32, carry: I32) -> Result<KernelNat::Nat60, Invalid> {
+  if digit < 0 or digit >= KernelNat::Base or weight < 0 or weight > 256 or carry < 0 or carry > 256
+  then error(Invalid)
+  else
+    ok(iterate[weight, KernelNat::Nat60 { low: carry, high: 0 }, i, acc,
+      KernelNat::nextWeight(digit, acc)])
+}

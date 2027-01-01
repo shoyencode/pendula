@@ -1,35 +1,35 @@
-module NoyauCircuit;
-import NoyauOpcodes;
+module KernelCircuit;
+import KernelOpcodes;
 
-fn invalide() -> NoyauOpcodes::Etat {
-  NoyauOpcodes::Etat { pc: -1, valeur: -1, demande: -1 }
+fn invalide() -> KernelOpcodes::State {
+  KernelOpcodes::State { pc: -1, value: -1, request: -1 }
 }
 
-fn pas(code: Vec[I32], acc: NoyauOpcodes::Etat) -> NoyauOpcodes::Etat {
+fn step(code: Vec[I32], acc: KernelOpcodes::State) -> KernelOpcodes::State {
   bind n = vec_length[code];
-  if acc.pc < 0 or acc.pc = n or acc.demande >= 0 then acc
+  if acc.pc < 0 or acc.pc = n or acc.request >= 0 then acc
   else
     bind op = vec_get[code, acc.pc];
     if op < 0 then
-      if acc.valeur != -1 or op < NoyauOpcodes::AtomMin then invalide()
-      else NoyauOpcodes::demande(acc.pc, op)
+      if acc.value != -1 or op < KernelOpcodes::AtomMin then invalide()
+      else KernelOpcodes::request(acc.pc, op)
     else if op < 2 then
-      if acc.valeur != -1 then invalide()
-      else NoyauOpcodes::pile(acc.pc, op, acc.valeur)
-    else if acc.valeur = -1 then invalide()
-    else if op = 2 then NoyauOpcodes::pile(acc.pc, op, acc.valeur)
-    else if op > NoyauOpcodes::JumpMax then invalide()
+      if acc.value != -1 then invalide()
+      else KernelOpcodes::stack(acc.pc, op, acc.value)
+    else if acc.value = -1 then invalide()
+    else if op = 2 then KernelOpcodes::stack(acc.pc, op, acc.value)
+    else if op > KernelOpcodes::JumpMax then invalide()
     else
-      NoyauOpcodes::branche(acc.pc, NoyauOpcodes::cible(acc.pc, op), acc.valeur, n,
-        NoyauOpcodes::saute(op, acc.valeur))
+      KernelOpcodes::branch(acc.pc, KernelOpcodes::target(acc.pc, op), acc.value, n,
+        KernelOpcodes::jumps(op, acc.value))
 }
 
-fn avancer(code: Vec[I32], pc: I32, valeur: I32, taille: I32) -> Result<NoyauOpcodes::Etat, Invalid> {
+fn proceed(code: Vec[I32], pc: I32, value: I32, size: I32) -> Result<KernelOpcodes::State, Invalid> {
   bind n = vec_length[code];
-  if pc < 0 or pc > n or valeur < -1 or valeur > 1 then error(Invalid)
-  else if taille < 0 or taille > 32 or taille > n - pc or (taille = 0 and pc < n) then error(Invalid)
+  if pc < 0 or pc > n or value < -1 or value > 1 then error(Invalid)
+  else if size < 0 or size > 32 or size > n - pc or (size = 0 and pc < n) then error(Invalid)
   else
-    bind final = iterate[taille, NoyauOpcodes::Etat { pc: pc, valeur: valeur, demande: -1 },
-      i, acc, pas(code, acc)];
+    bind final = iterate[size, KernelOpcodes::State { pc: pc, value: value, request: -1 },
+      i, acc, step(code, acc)];
     if final.pc < 0 then error(Invalid) else ok(final)
 }
