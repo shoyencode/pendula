@@ -28,7 +28,7 @@ private def prove (pkg output root : System.FilePath) : Control Output := do
   let f ← reopen pkg
   Pendula.Command.withProofUnit f.unit do
     requireCurrent f root
-    let c ← Pendula.Proof.Search.generate f
+    let c ← Pendula.Proof.generate f
     let text := c.encode
     if text.utf8ByteSize > Pendula.Proof.maxCertificateBytes then
       block "INDETERMINATE" "CERT_SIZE"

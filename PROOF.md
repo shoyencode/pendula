@@ -175,7 +175,15 @@ concludes that the formula is empty when the weights close every path.
 A certificate that holds a split has the format of its library followed by
 `:splits`, for example
 `pendula-proof/2.1:library:strict:axioms=none:splits`. The other certificates
-keep their format. `prove` does not produce splits yet.
+keep their format.
+
+The search splits only a question that is over the limits of expansion below.
+The splits of a function can still be too heavy for the official checker's
+kernel limit. So `prove` asks that checker first: it keeps the splits of a
+function only if they are accepted within the limit, and if the run and the
+certificate stay within theirs. Otherwise those questions stay open. `diff` and
+`mutations` do the same by comparing again without splits. `verify` on a
+certificate that it is given is unchanged.
 
 The trees of one function, all questions together, have at most 8,192 nodes
 (in `diff` and `mutations`, each compared question counts by itself). Listing
