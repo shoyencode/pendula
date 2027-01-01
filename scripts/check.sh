@@ -61,6 +61,10 @@ start release release
 start kernel-budget lake env lean -DwarningAsError=true --run TestKernelBudget.lean
 start guard-code lake env lean -DwarningAsError=true TestGuardCode.lean
 
+# The verdicts of realistic programs. It runs the compiled command in processes of its own, so it
+# goes beside the tests below too.
+start realistic lake env lean -DwarningAsError=true --run TestRealisticPrograms.lean
+
 # The acceptance tests, each by name: a missing file fails the check.
 lake env lean -DwarningAsError=true --run TestProof.lean
 lake env lean -DwarningAsError=true --run TestTables.lean
@@ -79,6 +83,7 @@ lake env lean -DwarningAsError=true --run TestEditorExtension.lean # Needs node.
 
 finish release
 finish kernel-budget
+finish realistic
 
 # The guards, then K/2. TestGuardCode.lean is waited for first: the files that import Pendula can only be
 # trusted once it has checked what Pendula adds to their syntax.

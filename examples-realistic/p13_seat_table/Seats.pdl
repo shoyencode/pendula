@@ -1,0 +1,19 @@
+module Seats;
+record Booking { quantite: I32, titulaire: I32 }
+table Plan[2] of Booking;
+fn book(plan: Plan, seat: I32, count: I32, holder: I32) -> Result<Plan, Invalid, Doublon, Pleine>
+  ensures bad: count <= 0 implies result = error(Invalid);
+  ensures inserted: count > 0 implies
+    (case table_insert[plan, seat, count, holder] {
+      ok(bind expected) => result = ok(expected);
+      error(Doublon) => result = error(Doublon);
+      error(Pleine) => result = error(Pleine);
+    });
+{
+  if count <= 0 then error(Invalid)
+  else case table_insert[plan, seat, count, holder] {
+    ok(bind updated) => ok(updated);
+    error(Doublon) => error(Doublon);
+    error(Pleine) => error(Pleine);
+  }
+}

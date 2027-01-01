@@ -215,7 +215,7 @@ For a `Result`, two errors of the same reason are equal independently of the
 unused slots of their payload.
 
 **Common limits.** The search is incomplete. Per operation:
-4,096 steps of symbolic expansion and counting, 32 slots
+65,536 steps of symbolic expansion and counting, 32 slots
 in total. Each I32 or Bool leaf occupies one slot in the order
 of the declared fields, depth first. A `Result` outcome adds a tag
 after the payload. Reserve two distinct output blocks, each of at least
