@@ -268,7 +268,9 @@ end
 
 private def readArg (ty : Ty) (s : String) : Except Issue Value := do
   if let .table .. := ty then return ← parseLiteral ty s
-  if ty == .vector then return ← parseLiteral ty s
+  if ty == .vector then
+    return ← (parseLiteral ty s).mapError fun e =>
+      if e.tag == "VECTOR_LIMIT" then e else Issue.mismatch "ARGUMENT" (toString ty) s
   if let .record .. := ty then
     return ← (parseLiteral ty s).mapError fun _ => Issue.mismatch "ARGUMENT" (toString ty) s
   if ty == .bool && (s == "true" || s == "false") then return .truth (s == "true")
