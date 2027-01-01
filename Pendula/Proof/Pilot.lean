@@ -606,9 +606,10 @@ def budgeted {α : Type} (run : IO.Ref Budget) (check : IO.Ref Budget → Contro
   let own := ownBudget left
   let remaining ← IO.mkRef own
   let result : Except Failure α ← (check remaining).run
-  let after : Budget ← match result with
-    | .error _ => pure ⟨0, 0⟩
-    | .ok _ => remaining.get
+  let unused ← remaining.get
+  let after : Budget := match result with
+    | .error _ => ⟨0, 0⟩
+    | .ok _ => unused
   run.set {calls := left.calls - (own.calls - after.calls),
            steps := left.steps - (own.steps - after.steps)}
   match result with
