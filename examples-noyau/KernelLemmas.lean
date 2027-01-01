@@ -2,7 +2,7 @@ import Pendula.Proof.Logic
 
 set_option autoImplicit false
 
-namespace NoyauModele
+namespace KernelModel
 
 def base : Nat := 1073741824
 
@@ -444,15 +444,15 @@ theorem productDigitsSpec (bits : List Bool) (term total : List Nat)
     cases b <;>
       simp [next, bitValue, summed.1, Nat.mul_add, Nat.add_mul, Nat.two_mul] <;> ac_rfl
 
-end NoyauModele
+end KernelModel
 
-#print axioms NoyauModele.addDigitExact
-#print axioms NoyauModele.digitOrderExact
-#print axioms NoyauModele.combineDigit
-#print axioms NoyauModele.addDigitsExact
-#print axioms NoyauModele.productDigitsSpec
-#print axioms NoyauModele.scaledDigitsSpec
-#print axioms NoyauModele.compareDigitsLe
-#print axioms NoyauModele.branchRule
-#print axioms NoyauModele.excludeByColumns
-#print axioms NoyauModele.circuitValue
+#print axioms KernelModel.addDigitExact
+#print axioms KernelModel.digitOrderExact
+#print axioms KernelModel.combineDigit
+#print axioms KernelModel.addDigitsExact
+#print axioms KernelModel.productDigitsSpec
+#print axioms KernelModel.scaledDigitsSpec
+#print axioms KernelModel.compareDigitsLe
+#print axioms KernelModel.branchRule
+#print axioms KernelModel.excludeByColumns
+#print axioms KernelModel.circuitValue

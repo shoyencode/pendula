@@ -2,8 +2,8 @@ import Pendula.PilotWitnessDigits
 
 /-!
 What the arithmetic of the pilot computes when it succeeds: the sum of two digit
-vectors (`sumDigits`), their order (`infOuEgal`) and the product of a digit
-vector by a bit vector (`produit`), all of `NoyauSomme`.
+vectors (`sumDigits`), their order (`lessOrEqual`) and the product of a digit
+vector by a bit vector (`product`), all of `KernelSum`.
 -/
 
 set_option autoImplicit false
@@ -26,19 +26,19 @@ theorem read_or_zero {items : Array Int} {i : Nat} {v : Value}
 /-! ### One digit -/
 
 theorem addDigit_spec {a b c : Int} {v : Value}
-    (h : Fn prt "NoyauNat::addDigit" [.num a, .num b, .num c] (.success v)) :
-    ∃ low high : Int, v = .record "NoyauNat::Nat60" [("low", .num low), ("high", .num high)] ∧
+    (h : Fn prt "KernelNat::addDigit" [.num a, .num b, .num c] (.success v)) :
+    ∃ low high : Int, v = .record "KernelNat::Nat60" [("low", .num low), ("high", .num high)] ∧
       low + 1073741824 * high = a + b + c ∧ (high = 0 ∨ high = 1) := by
-  open_fn h "NoyauNat::addDigit"
+  open_fn h "KernelNat::addDigit"
   rcases h with ⟨_, ⟨_, rfl⟩ | ⟨_, rfl⟩⟩
   · exact ⟨_, _, rfl, by omega, .inr rfl⟩
   · exact ⟨_, _, rfl, by omega, .inl rfl⟩
 
-theorem ordreSuivant_spec {a b p : Int} {v : Value}
-    (h : Fn prt "NoyauNat::ordreSuivant" [.num a, .num b, .num p] (.success v)) :
+theorem nextOrder_spec {a b p : Int} {v : Value}
+    (h : Fn prt "KernelNat::nextOrder" [.num a, .num b, .num p] (.success v)) :
     (0 ≤ a ∧ a < 1073741824) ∧ (0 ≤ b ∧ b < 1073741824) ∧
       v = .num (if a < b then -1 else if b < a then 1 else p) := by
-  open_fn h "NoyauNat::ordreSuivant"
+  open_fn h "KernelNat::nextOrder"
   obtain ⟨⟨x, ⟨y, first, second⟩, rfl, high⟩, result⟩ := h
   have middle : y = .truth false ∧ 0 ≤ b := by
     rcases second with ⟨rfl, ⟨n, _⟩ | ⟨_, bad⟩⟩ | ⟨_, ⟨_, bad⟩ | ⟨_, bad⟩⟩
@@ -58,15 +58,15 @@ theorem ordreSuivant_spec {a b p : Int} {v : Value}
 /-! ### Sum -/
 
 def sumState (digits : Array Int) (carry : Int) (valid : Bool) : Value :=
-  .record "NoyauSomme::Etat"
+  .record "KernelSum::State"
     [("digits", .vector digits), ("carry", .num carry), ("valid", .truth valid)]
 
 theorem sum_step {x y c : Int} {d : Array Int} {ok : Bool} {v : Value}
-    (h : Fn prt "NoyauSomme::avance" [.num x, .num y, sumState d c ok] v) :
+    (h : Fn prt "KernelSum::advance" [.num x, .num y, sumState d c ok] v) :
     ∃ d' c' ok', v = sumState d' c' ok' ∧ (ok' = true → ok = true ∧
       ∃ low, d' = d.push low ∧ low + 1073741824 * c' = x + y + c ∧ (c' = 0 ∨ c' = 1)) := by
   unfold sumState at h
-  open_fn h "NoyauSomme::avance"
+  open_fn h "KernelSum::advance"
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨w, added, z, ⟨_, ⟨low, ⟨_, lows, shapeLow, lookLow⟩, rfl⟩,
     _, ⟨high, ⟨_, highs, shapeHigh, lookHigh⟩, rfl⟩, rfl⟩, _, ordered, rfl⟩ | ⟨_, _, _, rfl⟩⟩
   · exact ⟨d, c, false, rfl, fun bad => by cases bad⟩
@@ -81,9 +81,9 @@ theorem sum_step {x y c : Int} {d : Array Int} {ok : Bool} {v : Value}
   · exact ⟨d, c, false, rfl, fun bad => by cases bad⟩
 
 theorem sumDigits_spec {a b : Array Int} {v : Value}
-    (h : Fn prt "NoyauSomme::sumDigits" [.vector a, .vector b] (.success v)) :
+    (h : Fn prt "KernelSum::sumDigits" [.vector a, .vector b] (.success v)) :
     ∃ r : Array Int, v = .vector r ∧ value r.toList = value a.toList + value b.toList := by
-  open_fn h "NoyauSomme::sumDigits"
+  open_fn h "KernelSum::sumDigits"
   obtain ⟨count, longest, final, ⟨n, _, rfl, loop⟩, ⟨_, fields, shape, isValid⟩, result⟩ := h
   have most : a.size ≤ n.toNat ∧ b.size ≤ n.toNat := by
     rcases longest with ⟨_, same⟩ | ⟨_, same⟩ <;> injection same with same <;> omega
@@ -141,7 +141,7 @@ theorem sumDigits_spec {a b : Array Int} {v : Value}
 def order (x y : Int) : Int := if x < y then -1 else if y < x then 1 else 0
 
 def orderState (sign : Int) (valid : Bool) : Value :=
-  .record "NoyauSomme::Ordre" [("signe", .num sign), ("valid", .truth valid)]
+  .record "KernelSum::Order" [("sign", .num sign), ("valid", .truth valid)]
 
 /-- One more digit above numbers below the base power decides the order, unless equal. -/
 private theorem order_step {p u w x y : Int} (positive : 0 < p) (lowU : 0 ≤ u) (highU : u < p)
@@ -168,10 +168,10 @@ private theorem bounded_step {p u x : Int} (positive : 0 < p) (lowU : 0 ≤ u) (
   have := Int.mul_le_mul_of_nonneg_left (show x ≤ 1073741823 by omega) (Int.le_of_lt positive)
   omega
 
-theorem infOuEgal_spec {a b : Array Int} {v : Value}
-    (h : Fn prt "NoyauSomme::infOuEgal" [.vector a, .vector b] (.success v)) :
+theorem lessOrEqual_spec {a b : Array Int} {v : Value}
+    (h : Fn prt "KernelSum::lessOrEqual" [.vector a, .vector b] (.success v)) :
     v = .truth (decide (value a.toList ≤ value b.toList)) := by
-  open_fn h "NoyauSomme::infOuEgal"
+  open_fn h "KernelSum::lessOrEqual"
   obtain ⟨count, longest, final, ⟨n, _, rfl, loop⟩, ⟨_, _, shape, isValid⟩, sign,
     ⟨_, _, shape', look⟩, s, rfl, rfl⟩ := h
   have most : a.size ≤ n.toNat ∧ b.size ≤ n.toNat := by
@@ -203,7 +203,7 @@ theorem infOuEgal_spec {a b : Array Int} {v : Value}
       cases same
       simp [List.lookup] at lookSign
       subst lookSign
-      obtain ⟨⟨lowX, highX⟩, ⟨lowY, highY⟩, rfl⟩ := ordreSuivant_spec compared
+      obtain ⟨⟨lowX, highX⟩, ⟨lowY, highY⟩, rfl⟩ := nextOrder_spec compared
       refine ⟨_, true, rfl, fun _ => ?_⟩
       obtain ⟨⟨lowA, highA⟩, ⟨lowB, highB⟩, rfl⟩ := holds isValid
       have positive : (0 : Int) < 1073741824 ^ i := Int.pow_pos (by decide)
@@ -232,15 +232,15 @@ theorem infOuEgal_spec {a b : Array Int} {v : Value}
 /-! ### Product -/
 
 def productState (total term : Array Int) (valid : Bool) : Value :=
-  .record "NoyauSomme::ProduitEtat"
-    [("total", .vector total), ("terme", .vector term), ("valid", .truth valid)]
+  .record "KernelSum::ProductState"
+    [("total", .vector total), ("term", .vector term), ("valid", .truth valid)]
 
 /-- The next term is the double of this one, when there is a next turn. -/
-theorem prochain_spec {t u : Array Int} {more : Bool} {v : Value}
-    (h : Fn prt "NoyauSomme::prochain" [.vector t, .vector u, .truth more] v) :
+theorem following_spec {t u : Array Int} {more : Bool} {v : Value}
+    (h : Fn prt "KernelSum::following" [.vector t, .vector u, .truth more] v) :
     ∃ u' ok, v = productState t u' ok ∧
       (ok = true → more = true → value u'.toList = 2 * value u.toList) := by
-  open_fn h "NoyauSomme::prochain"
+  open_fn h "KernelSum::following"
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨_, doubled, rfl⟩ | ⟨_, _, _, rfl⟩⟩
   · exact ⟨u, true, rfl, fun _ bad => by cases bad⟩
   · obtain ⟨r, rfl, twice⟩ := sumDigits_spec doubled
@@ -248,27 +248,27 @@ theorem prochain_spec {t u : Array Int} {more : Bool} {v : Value}
   · exact ⟨u, false, rfl, fun bad _ => by cases bad⟩
 
 theorem product_step {t u : Array Int} {bit : Int} {more ok : Bool} {v : Value}
-    (h : Fn prt "NoyauSomme::pasProduit" [productState t u ok, .num bit, .truth more] v) :
+    (h : Fn prt "KernelSum::productStep" [productState t u ok, .num bit, .truth more] v) :
     ∃ t' u' ok', v = productState t' u' ok' ∧ (ok' = true → ok = true ∧
       value t'.toList = value t.toList + bit * value u.toList ∧
       (more = true → value u'.toList = 2 * value u.toList)) := by
   unfold productState at h
-  open_fn h "NoyauSomme::pasProduit"
+  open_fn h "KernelSum::productStep"
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, ⟨rfl, next⟩ | ⟨_, ⟨rfl, ⟨_, added, next⟩ | ⟨_, _, _, rfl⟩⟩ |
     ⟨_, rfl⟩⟩⟩
   · exact ⟨t, u, false, rfl, fun bad => by cases bad⟩
-  · obtain ⟨u', ok', rfl, doubled⟩ := prochain_spec next
+  · obtain ⟨u', ok', rfl, doubled⟩ := following_spec next
     exact ⟨t, u', ok', rfl, fun good => ⟨rfl, by simp, doubled good⟩⟩
   · obtain ⟨r, rfl, sum⟩ := sumDigits_spec added
-    obtain ⟨u', ok', rfl, doubled⟩ := prochain_spec next
+    obtain ⟨u', ok', rfl, doubled⟩ := following_spec next
     exact ⟨r, u', ok', rfl, fun good => ⟨rfl, by omega, doubled good⟩⟩
   · exact ⟨t, u, false, rfl, fun bad => by cases bad⟩
   · exact ⟨t, u, false, rfl, fun bad => by cases bad⟩
 
-theorem produit_spec {a b : Array Int} {v : Value}
-    (h : Fn prt "NoyauSomme::produit" [.vector a, .vector b] (.success v)) :
+theorem product_spec {a b : Array Int} {v : Value}
+    (h : Fn prt "KernelSum::product" [.vector a, .vector b] (.success v)) :
     ∃ r : Array Int, v = .vector r ∧ value r.toList = value a.toList * bits b.toList := by
-  open_fn h "NoyauSomme::produit"
+  open_fn h "KernelSum::product"
   obtain ⟨_, final, ⟨n, _, rfl, loop⟩, ⟨_, _, shape, isValid⟩, _, _, shape', look⟩ := h
   have kept : ∃ t u ok, final = productState t u ok ∧ (ok = true →
       value t.toList = value a.toList * bits (b.toList.take b.size) ∧
