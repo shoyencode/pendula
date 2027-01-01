@@ -81,6 +81,59 @@ private theorem dotLe (a b v : List Nat) (h : dominates a b = true) :
 def exceeds (a b : Lin) : Bool :=
   if b.bias < a.bias then dominates a.coeff b.coeff else false
 
+private theorem plusWidth (xs ys : List Nat) :
+    (plus xs ys).length = max xs.length ys.length := by
+  induction xs generalizing ys with
+  | nil => simp [plus]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [plus]
+    | cons y ys =>
+      simp only [plus, List.length_cons, ih, Nat.succ_max_succ]
+
+private theorem plusColumn (xs ys : List Nat) (i : Nat) :
+    (plus xs ys)[i]?.getD 0 = xs[i]?.getD 0 + ys[i]?.getD 0 := by
+  induction xs generalizing ys i with
+  | nil => simp [plus]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [plus]
+    | cons y ys => cases i <;> simp [plus, ih]
+
+private theorem dominatesColumns (xs ys : List Nat) :
+    dominates xs ys = true ↔ ys.length ≤ xs.length ∧
+      ∀ i < ys.length, ys[i]?.getD 0 ≤ xs[i]?.getD 0 := by
+  induction ys generalizing xs with
+  | nil => simp [dominates]
+  | cons y ys ih =>
+    cases xs with
+    | nil => simp [dominates]
+    | cons x xs =>
+      by_cases h : y ≤ x
+      · simp only [dominates, ite_eq_left h, List.length_cons, Nat.succ_le_succ_iff, ih]
+        constructor
+        · intro ⟨width, columns⟩
+          refine ⟨width, ?_⟩
+          intro i inside
+          cases i with
+          | zero => simpa using h
+          | succ i => simpa using columns i (Nat.lt_of_succ_lt_succ inside)
+        · intro ⟨width, columns⟩
+          refine ⟨width, ?_⟩
+          intro i inside
+          simpa using columns (i + 1) (Nat.succ_lt_succ inside)
+      · rw [dominates, ite_eq_right h]
+        constructor
+        · intro impossible
+          contradiction
+        · intro ⟨_, columns⟩
+          exact False.elim (h (by simpa using columns 0 (Nat.zero_lt_succ _)))
+
+private theorem exceedsColumns (a b : Lin) :
+    a.exceeds b = true ↔ b.bias < a.bias ∧ b.coeff.length ≤ a.coeff.length ∧
+      ∀ i < b.coeff.length, b.coeff[i]?.getD 0 ≤ a.coeff[i]?.getD 0 := by
+  by_cases h : b.bias < a.bias <;> simp [exceeds, dominatesColumns, h]
+
 theorem impossible (a b : Lin) (v : Assignment) (h : a.exceeds b = true) :
     ¬ a.eval v ≤ b.eval v := by
   unfold exceeds at h
@@ -263,6 +316,103 @@ def check : Branches → Weights → Bool
   | rs :: rest, ns :: more =>
     let r := combination rs ns
     if r.lhs.exceeds r.rhs then check rest more else false
+
+private def activeRows (rs : Branch) (ns : List Nat) : List (Row × Nat) :=
+  (rs.zip ns).filter fun (_, n) => n != 0
+
+private def columnSum (rows : List (Row × Nat)) (f : Row → Nat) : Nat :=
+  rows.foldr (fun (r, n) total => n * f r + total) 0
+
+private def columnWidth (rows : List (Row × Nat)) (side : Row → Lin) : Nat :=
+  rows.foldr (fun (r, _) width => max (side r).coeff.length width) 0
+
+private theorem copiesSum (r acc : Row) (n : Nat) (f : Row → Nat)
+    (add : ∀ a b, f ⟨a.lhs.add b.lhs, a.rhs.add b.rhs⟩ = f a + f b) :
+    f (addCopies r acc n) = n * f r + f acc := by
+  induction n with
+  | zero => simp [addCopies]
+  | succ n ih =>
+    simp only [addCopies, add, ih, Nat.succ_mul]
+    ac_rfl
+
+private theorem copiesWidth (r acc : Row) (n : Nat) (side : Row → Lin)
+    (add : ∀ a b, side ⟨a.lhs.add b.lhs, a.rhs.add b.rhs⟩ = (side a).add (side b)) :
+    (side (addCopies r acc n)).coeff.length =
+      if n = 0 then (side acc).coeff.length else max (side r).coeff.length (side acc).coeff.length := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change (side ⟨r.lhs.add (addCopies r acc n).lhs, r.rhs.add (addCopies r acc n).rhs⟩).coeff.length = _
+    rw [add]
+    change (Lin.plus (side r).coeff (side (addCopies r acc n)).coeff).length = _
+    rw [Lin.plusWidth, ih]
+    cases n <;> simp [← Nat.max_assoc]
+
+private theorem combinationSum (rs : Branch) (ns : List Nat) (f : Row → Nat)
+    (add : ∀ a b, f ⟨a.lhs.add b.lhs, a.rhs.add b.rhs⟩ = f a + f b)
+    (empty : f zero = 0) :
+    f (combination rs ns) = columnSum (activeRows rs ns) f := by
+  induction rs generalizing ns with
+  | nil => simp [combination, columnSum, activeRows, empty]
+  | cons r rs ih =>
+    cases ns with
+    | nil => simp [combination, columnSum, activeRows, empty]
+    | cons n ns =>
+      rw [combination, copiesSum r _ n f add, ih]
+      cases n <;> simp [activeRows, columnSum]
+
+private theorem combinationWidth (rs : Branch) (ns : List Nat) (side : Row → Lin)
+    (add : ∀ a b, side ⟨a.lhs.add b.lhs, a.rhs.add b.rhs⟩ = (side a).add (side b))
+    (empty : (side zero).coeff = []) :
+    (side (combination rs ns)).coeff.length = columnWidth (activeRows rs ns) side := by
+  induction rs generalizing ns with
+  | nil => simp [combination, columnWidth, activeRows, empty]
+  | cons r rs ih =>
+    cases ns with
+    | nil => simp [combination, columnWidth, activeRows, empty]
+    | cons n ns =>
+      rw [combination, copiesWidth r _ n side add, ih]
+      cases n <;> simp [activeRows, columnWidth]
+
+private def closesByColumns (rs : Branch) (ns : List Nat) : Prop :=
+  let rows := activeRows rs ns
+  columnSum rows (·.rhs.bias) < columnSum rows (·.lhs.bias) ∧
+    columnWidth rows Row.rhs ≤ columnWidth rows Row.lhs ∧
+    ∀ i < columnWidth rows Row.rhs,
+      columnSum rows (fun r => r.rhs.coeff[i]?.getD 0) ≤
+        columnSum rows (fun r => r.lhs.coeff[i]?.getD 0)
+
+theorem checkSingletonColumns (rs : Branch) (ns : List Nat) :
+    check [rs] [ns] = true ↔ closesByColumns rs ns := by
+  have single : check [rs] [ns] = (combination rs ns).lhs.exceeds (combination rs ns).rhs := by
+    simp [check]
+  rw [single, Lin.exceedsColumns, closesByColumns]
+  have leftBias := combinationSum rs ns (·.lhs.bias) (by intros; rfl) rfl
+  have rightBias := combinationSum rs ns (·.rhs.bias) (by intros; rfl) rfl
+  have leftWidth := combinationWidth rs ns Row.lhs (by intros; rfl) rfl
+  have rightWidth := combinationWidth rs ns Row.rhs (by intros; rfl) rfl
+  have leftAt (i : Nat) := combinationSum rs ns (fun r => r.lhs.coeff[i]?.getD 0)
+    (fun a b => Lin.plusColumn a.lhs.coeff b.lhs.coeff i) rfl
+  have rightAt (i : Nat) := combinationSum rs ns (fun r => r.rhs.coeff[i]?.getD 0)
+    (fun a b => Lin.plusColumn a.rhs.coeff b.rhs.coeff i) rfl
+  rw [leftBias, rightBias, leftWidth, rightWidth]
+  simp only [leftAt, rightAt]
+
+theorem checkColumns (xs : Branches) (ws : Weights) :
+    check xs ws = true ↔ xs.length = ws.length ∧
+      ∀ p ∈ xs.zip ws, closesByColumns p.1 p.2 := by
+  induction xs generalizing ws with
+  | nil => cases ws <;> simp [check]
+  | cons rs xs ih =>
+    cases ws with
+    | nil => simp [check]
+    | cons ns ws =>
+      have first : closesByColumns rs ns ↔ (combination rs ns).lhs.exceeds (combination rs ns).rhs = true := by
+        rw [← checkSingletonColumns]
+        simp [check]
+      by_cases h : (combination rs ns).lhs.exceeds (combination rs ns).rhs = true
+      · simp [check, h, ih, first]
+      · simp [check, h, first]
 
 private theorem excluded (xs : Branches) (ws : Weights) (v : Assignment)
     (ok : check xs ws = true) : ¬ SomeBranch v xs := by
