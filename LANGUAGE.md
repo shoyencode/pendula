@@ -145,6 +145,25 @@ execution and capture establish no proof. `diff` and `mutations`
 refuse libraries with tables; signed references are not
 activated for this profile. No connection to the stock is made.
 
+## Vectors and bounded iteration
+
+`Vec[I32]` is a list of at most 8192 `I32` values, indexed from 0.
+`vec[1, 2]` builds one, `vec_length[v]` counts its items,
+`vec_get[v, i]` reads one, and `vec_push[v, x]` and `vec_set[v, i, x]`
+return a new vector: none changes `v`. An index outside the vector and a
+vector that is too large are errors. Vectors cannot be compared with
+`=` or `!=`. On the command line of `run`, an argument is written
+`vec[1,2]`.
+
+`iterate[count, initial, index, state, step]` starts with `state` equal
+to `initial`, evaluates `step` once for each `index` from 0 to
+`count - 1`, each time taking the result as the new `state`, and returns
+the last one. A negative `count` is an error. The evaluation limit applies.
+
+Vector operations and `iterate` are allowed only in function bodies, not
+in clauses or constants. The proof does not support them yet: `prove`,
+`diff` and `mutations` answer `P1805` for a library that uses them.
+
 ## Contracts and computation
 
 `requires` is a precondition of the call, `ensures` a postcondition. A
