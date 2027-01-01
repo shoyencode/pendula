@@ -189,11 +189,24 @@ def searchBuilt (built : Bool) (width : Nat) (goal : Formula) (room : Room := {}
     Evidence × Option String :=
   if built then search width goal room else (.unknown, some "BRANCH_LIMIT")
 
+/-- The splits of earlier goals leave a later one less than the `start` of the function. A goal
+that a limit leaves open then is still searched for a counterexample with all of `start`, which
+charges nothing: a split never costs a counterexample. -/
+def withCounterexample (start room : Room) (decide : Room → Evidence × Option String) :
+    Evidence × Option String :=
+  let found := decide room
+  -- Every split takes nodes, so with as many as at the start, nothing was taken.
+  if found.2 != some "BRANCH_LIMIT" || room.nodes == start.nodes then found else
+  match decide {start with keep := false} with
+  | (.witness v, why) => (.witness v, why)
+  | _ => found
+
 -- Search limits explain an open goal in a live comparison. They are not
 -- evidence and must not be taken from a producer's certificate.
 def recordWithReasons (o : Obligation) (start : Room := {}) : Record × List (String × String) :=
   -- The splits of all the goals of a function share one budget, in the order of `Record.answers`.
-  let decideGoal := fun goal room => searchBuilt (!o.notBuilt) o.slots goal room
+  let decideGoal := fun goal room =>
+    withCounterexample start room (searchBuilt (!o.notBuilt) o.slots goal ·)
   let (domain, d) := decideGoal o.model.domain start
   let room := start.after o.model.domain domain
   let (violation, v) := decideGoal o.model.violation room

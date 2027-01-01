@@ -449,6 +449,26 @@ private def testShared (tmp : FilePath) : IO Unit := do
     "the comparisons of a function do not share a bound"
   check (report.findings.all (·.reason == some "BRANCH_LIMIT")) "reason of a shared bound"
 
+-- The splits of an earlier goal use up the room that a later one shares. Its counterexample is
+-- still looked for, with the room that the function started with.
+private def testLater (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "later"
+    s!"module M; fn f(x:I32) -> I32 {many 35} ensures p: result=x or x<0; \{x}"
+  let o ← only f
+  check ((Search.recordWithReasons o Search.noSplits).1.ambiguous matches .witness _)
+    "the later goal no longer has a counterexample of its own"
+  let record := Search.record o
+  check (record.violation.isSplit && (record.ambiguous matches .witness _))
+    "a counterexample is lost after the split of an earlier goal"
+  -- The same between two comparisons. The smaller room stands for a larger function.
+  let version := fun (name body : String) => capture tmp name
+    s!"module M; fn f(x:I32) -> I32 {many 20} ensures same: result=({body}); \{{body}}"
+  let old ← version "older" "x"
+  let new ← version "newer" "if x<0 then 0 else x"
+  let checks : IO Comparison.Checks := pure (fun _ _ => return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.analyzeWith checks old new false fun compare =>
+    compare {terms := 14000})) == ["REFUTED"]) "a counterexample is lost after another comparison"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testShape
   testProgram tmp
@@ -460,6 +480,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testRoom tmp
   testKept tmp
   testBetween tmp
+  testLater tmp
   testAgain tmp
   testShared tmp
   IO.println "split certificates: OK"

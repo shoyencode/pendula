@@ -196,7 +196,7 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   -- The splits of all the comparisons of a function share one budget.
   let mut room := start
   for (id, q) in requests do
-    let found := searched id a b q room
+    let found := Search.withCounterexample start room (searched id a b q ·)
     room := room.after q found.1
     let (goal, finding, status) ← if id.startsWith "REVERSE" then
       evidence checkEvidence id b a current old q found
