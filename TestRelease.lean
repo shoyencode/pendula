@@ -216,7 +216,11 @@ private def compareReports (win linuxDir winReplay linuxReplay : FilePath) : IO 
   IO.println "2A Windows + Ubuntu: LOCAL_REPORTS_MATCH K/2 approval=unchecked publication=NO"
 
 def main : List String → IO Unit
-  | ["produce", out] => receive out none
+  | ["produce", out] => do
+    -- `scripts/check.sh` runs these tests in the repository: the package must carry them too.
+    for test in ["TestCertificateNumbers.lean", "TestClearMessages.lean"] do
+      unless ← System.FilePath.pathExists test do throw <| IO.userError s!"package: {test} is missing"
+    receive out none
   | ["replay", peer, out] => receive out (some peer)
   | ["compare", w, l, wr, lr] => compareReports w l wr lr
   | _ => throw <| IO.userError "produce OUT | replay PEER OUT | compare WIN LINUX WIN_REPLAY LINUX_REPLAY"
