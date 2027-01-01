@@ -97,6 +97,7 @@ def fromSlots {α : Type} (leaf : Ty → Nat → Except String α)
     let i ← get
     set (i + 1)
     liftExcept (leaf ty i)
+  | .vector => throw "READER_VECTOR_UNSUPPORTED"
 where
   readFields : List (String × Ty) → StateT Nat (Except String) (List (String × α))
     | [] => pure []

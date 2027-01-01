@@ -94,7 +94,13 @@ private def qualifiedIdent : P String := do
 private def valueType : P Ty := do
   if ← accept "I32" then return .i32
   if ← accept "Bool" then return .bool
-  return .record (← qualifiedIdent) []
+  let name ← qualifiedIdent
+  if name == "Vec" then
+    if ← accept "[" then
+      expect "I32"
+      expect "]"
+      return .vector
+  return .record name []
 
 private def fields {α : Type} (readField : Token → P α) : P (List (Token × α)) := do
   expect "{"
@@ -222,6 +228,31 @@ private partial def atom : P Raw := do
   if t.text == "-" || t.text.toList.head?.any Char.isDigit then
     return node t (.number (← number))
   let name ← qualifiedIdent
+  let vectorOp := [("vec", Op.vectorLiteral), ("vec_length", .vectorLength),
+    ("vec_get", .vectorGet), ("vec_push", .vectorPush), ("vec_set", .vectorSet)].lookup name
+  if let some op := vectorOp then
+    if ← accept "[" then
+      let mut args := #[]
+      unless ← accept "]" do
+        repeat
+          if args.size >= maxVectorItems then throw (t.issue "VECTOR_LIMIT" name)
+          args := args.push (← expr)
+          if ← accept "]" then break
+          expect ","
+      return node t op args.toList
+  if name == "iterate" then
+    if ← accept "[" then
+      let count ← expr
+      expect ","
+      let initial ← expr
+      expect ","
+      let index ← ident
+      expect ","
+      let state ← ident
+      expect ","
+      let step ← expr
+      expect "]"
+      return node t (.iterate index state) [count, initial, step]
   if name == "table_empty" then
     if ← accept "[" then
       let table ← qualifiedIdent
@@ -340,6 +371,17 @@ private partial def literal (ty : Ty) : P Value := do
     if ← accept "true" then return .truth true
     expect "false"
     return .truth false
+  | .vector =>
+    expect "vec"
+    expect "["
+    let mut items := #[]
+    unless ← accept "]" do
+      repeat
+        if items.size >= maxVectorItems then throw (t.issue "VECTOR_LIMIT" "Vec[I32]")
+        items := items.push (← number)
+        if ← accept "]" then break
+        expect ","
+    return .vector items
   | .record name layout =>
     let id ← qualifiedIdent
     unless id == name || (name.splitOn "::").getLast? == some id do failAt t name
