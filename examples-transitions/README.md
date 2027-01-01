@@ -1,58 +1,58 @@
-# 2B — projection d'une transition unitaire
+# 2B — projection of a unit transition
 
-[Transitions.pdl](Transitions.pdl) fixe une interface expérimentale avec les
-types et opérations K/2 de 2A, sans nouvelle syntaxe. `Etat` contient le
-disponible, le total, la réservation visée par `id` et celle lue pour `observe`.
-Les compteurs et les deux lectures doivent provenir du même état avant : si
-`id = observe`, les deux lectures sont identiques. Pour observer un autre
-identifiant, on garde le même état avant, la même cible, la même opération et
-les mêmes arguments métier ; seuls `observe` et la lecture qu'il désigne
-changent. A et B peuvent être observés dans le même appel. K/2 ne contrôle pas
-la cohérence avec un état sous-jacent et deux observations indépendantes ne
-prouvent pas la préservation globale. La projection ne fixe pas de capacité
-de stockage.
+[Transitions.pdl](Transitions.pdl) fixes an experimental interface with the
+K/2 types and operations of 2A, without new syntax. `Etat` contains the
+available amount, the total, the reservation targeted by `id` and the one read for `observe`.
+The counters and the two reads must come from the same before state: if
+`id = observe`, the two reads are identical. To observe another
+identifier, one keeps the same before state, the same target, the same operation and
+the same business arguments; only `observe` and the read it designates
+change. A and B can be observed in the same call. K/2 does not check
+consistency with an underlying state and two independent observations do not
+prove global preservation. The projection fixes no storage
+capacity.
 
-Les quantités sont des `I32`. Les identifiants et titulaires sont codés en
-I32 **pour l'appel** : le même identifiant a le même code et deux identifiants
-distincts comparés ont des codes différents. Les codes de titulaires sont
-également sans collision pour les titulaires de l'appel ; ils sont recopiés,
-ni ordonnés ni calculés. Ce ne sont ni des identités persistantes ni un
-format de stockage. `presente` distingue une réservation absente ; la
-suppression rend la forme `false, 0, 0`.
+Quantities are `I32`. Identifiers and holders are encoded in
+I32 **for the call**: the same identifier has the same code and two distinct
+identifiers compared have different codes. The holder codes are
+also collision-free for the holders of the call; they are copied,
+neither ordered nor computed. They are neither persistent identities nor a
+storage format. `presente` distinguishes an absent reservation; the
+removal gives back the form `false, 0, 0`.
 
-`ok(etat)` remplace la projection avant par la projection retournée.
-`error(motif)` n'apporte aucun état de remplacement : l'appelant conserve
-son état intégral. La réservation décide dans l'ordre quantité non positive,
-identifiant pris, stock insuffisant ; à égalité avec le disponible, elle
-réussit. L'annulation restitue la quantité lue avant l'appel ou signale
-l'absence.
+`ok(etat)` replaces the before projection with the returned projection.
+`error(motif)` brings no replacement state: the caller keeps
+their whole state. The reservation decides in the order non-positive quantity,
+identifier taken, insufficient stock; when equal to the available amount, it
+succeeds. The cancellation restores the quantity read before the call or reports
+absence.
 
-Les clauses `res_*` et `ann_*` fixent les six issues et, en cas de succès,
-tous les champs de la projection. Leurs calculs de quantité utilisent
-`as_int` ; le corps reste en I32 contrôlé. La disposition K/2 de `reserver`
-occupe 12 emplacements d'entrée et 9 par issue candidate, soit 30 avec
-deux candidates ; `annuler` en occupe 28. Cela respecte la borne de largeur
-du [profil 2.2](../PROOF.md), sans garantir ses autres budgets.
+The clauses `res_*` and `ann_*` fix the six outcomes and, in case of success,
+all the fields of the projection. Their quantity computations use
+`as_int`; the body stays in checked I32. The K/2 layout of `reserver`
+occupies 12 input slots and 9 per candidate outcome, that is 30 with
+two candidates; `annuler` occupies 28 of them. This respects the width bound
+of [profile 2.2](../PROOF.md), without guaranteeing its other budgets.
 
-La règle d'état validée le 23 décembre 2026 conserve `I32` : le disponible
-et les quantités réservées sont non négatifs, et leur somme exacte sur toutes
-les réservations présentes ne dépasse pas le total, représentable en I32.
-Ce n'est ni une précondition publique ni un nouveau motif métier.
+The state rule validated on 23 December 2026 keeps `I32`: the available amount
+and the reserved quantities are non-negative, and their exact sum over all
+the reservations present does not exceed the total, representable in I32.
+It is neither a public precondition nor a new business reason.
 
-Pour une réservation présente, le théorème conditionnel
-`Pendula.Transitions.ann_succes_no_overflow` suppose le disponible et la
-quantité visée non négatifs, leur somme au plus égale au total et le total
-au plus égal à `2147483647`. Il établit que la somme est comprise entre zéro
-et le total et que le contrôle `Front.fitsI32` l'accepte. La projection ne
-voit pas la somme globale : elle utilise cette conséquence locale sans
-établir la validité générale de l'état ni sa préservation (lot 2C).
-Sans filtre ajouté, un enregistrement brut hors des états valides peut
-encore produire `OVERFLOW`, une faute d'évaluation et non un refus métier.
-Aucun verdict strict 2B n'est établi. L'interface ne stocke pas de collection
-ni d'état partagé et ne définit ni loi entre appels ni théorème général de cadre.
+For a reservation present, the conditional theorem
+`Pendula.Transitions.ann_succes_no_overflow` assumes the available amount and the
+targeted quantity non-negative, their sum at most equal to the total and the total
+at most equal to `2147483647`. It establishes that the sum is between zero
+and the total and that the check `Front.fitsI32` accepts it. The projection does not
+see the global sum: it uses this local consequence without
+establishing the general validity of the state or its preservation (batch 2C).
+Without an added filter, a raw record outside the valid states can
+still produce `OVERFLOW`, an evaluation fault and not a business refusal.
+No strict 2B verdict is established. The interface stores no collection
+or shared state and defines neither a law between calls nor a general frame theorem.
 
-Depuis la racine, avec la chaîne locale configurée comme dans le
-[guide](../README.md) :
+From the root, with the local toolchain configured as in the
+[guide](../README.md):
 
 ```text
 lake --no-cache build +Pendula.Eval +Pendula.Proof.Comparison
@@ -61,10 +61,10 @@ lake --no-cache env lean -DwarningAsError=true --run TestTransitions.lean
 lake --no-cache env lean -DwarningAsError=true --run TestRecords.lean
 ```
 
-Lean doit indiquer que le théorème ne dépend d'aucun axiome.
-`TestTransitions.lean` contrôle les six issues, dont l'annulation qui atteint
-exactement `2147483647`. Il vérifie séparément que `ann_succes` rejette une
-issue candidate qui omet la restitution, et qu'une somme brute hors borne
-donne `OVERFLOW`. `TestRecords.lean` contrôle la non-régression des
-enregistrements de 2A. Ces essais ne prouvent ni le profil strict ni la
-validité générale de l'état.
+Lean must state that the theorem depends on no axiom.
+`TestTransitions.lean` checks the six outcomes, including the cancellation that reaches
+exactly `2147483647`. It separately checks that `ann_succes` rejects a
+candidate outcome that omits the restitution, and that a raw sum out of bounds
+gives `OVERFLOW`. `TestRecords.lean` checks the non-regression of the
+records of 2A. These trials prove neither the strict profile nor the
+general validity of the state.
