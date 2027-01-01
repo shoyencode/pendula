@@ -125,3 +125,34 @@ private def limited (name detail : String) : IO (Obligation → Record → Contr
       else record o r, evidence)
   expect "diff" (← verdicts (Comparison.analyzeWith checks old f false))
     "M::w=PROVED M::good=INDETERMINATE M::bad=REFUTED"
+
+/-! ### What a tool reads of an unchecked function -/
+
+-- The VS Code extension's server, which refuses a report whose statuses disagree.
+private def editorReads (report : System.FilePath) (snapshot : System.FilePath) : IO String := do
+  let read := "import importlib.util, json, pathlib, sys\n" ++
+    "spec = importlib.util.spec_from_file_location('lsp', 'tools/editor/pendula_lsp.py')\n" ++
+    "lsp = importlib.util.module_from_spec(spec)\n" ++
+    "spec.loader.exec_module(lsp)\n" ++
+    "path = pathlib.Path(sys.argv[2])\n" ++
+    "lsp.validate(json.loads(pathlib.Path(sys.argv[1]).read_text()), path.read_bytes(), path)\n" ++
+    "print('read')"
+  let out ← IO.Process.output
+    {cmd := "python3", args := #["-B", "-c", read, report.toString, snapshot.toString]}
+  return if out.exitCode == 0 then out.stdout.trimAscii.toString else out.stderr
+
+#eval IO.FS.withTempDir fun tmp => do
+  -- Two correct functions, one of them over a limit.
+  let f ← capture tmp "sound" ("module M; fn good(x:I32) -> I32 ensures same: result=x; {x} " ++
+    "fn other(x:I32) -> I32 ensures same: result=x; {x}")
+  let c ← certificate f
+  let .ok report ← (replayWith (limited "M::good" "EVAL_LIMIT") f c).run
+    | throw <| IO.userError "report"
+  let json := Pendula.Diagnostics.reportJson {} "verify" report
+  let statuses := ((json.getObjValD "diagnostics").getArr?.toOption.getD #[]).toList.map
+    fun (d : Lean.Json) => (d.getObjValD "status").compress
+  expect "diagnostic status" ((json.getObjValD "status").compress ++ " " ++ " ".intercalate statuses)
+    "\"INDETERMINATE\" \"INDETERMINATE\""
+  IO.FS.writeFile (tmp / "report.json") json.compress
+  expect "editor" (← editorReads (tmp / "report.json") (tmp / "pds" / s!"{f.id}.pds")) "read"
+
