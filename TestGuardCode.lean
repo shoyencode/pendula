@@ -238,7 +238,8 @@ private def codeFailures (env : Environment) : Array String := Id.run do
 private def officialTheorems : List Name := [
   `Pendula.Proof.Flow.evalQuery, `Pendula.Proof.Model.inhabited, `Pendula.Proof.Model.correct,
   `Pendula.Proof.Model.defined, `Pendula.Proof.Model.unique, `Pendula.Proof.Model.strict,
-  `Pendula.Proof.Lin.evalAdd, `Pendula.Proof.Lin.impossible, `Pendula.Proof.Formula.closed]
+  `Pendula.Proof.Lin.evalAdd, `Pendula.Proof.Lin.impossible, `Pendula.Proof.Formula.closed,
+  `Pendula.Proof.Split.closed]
 
 private def publicNames (env : Environment) : Array String := Id.run do
   let mut names := #[]

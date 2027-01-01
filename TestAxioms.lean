@@ -1,5 +1,6 @@
 import Lean
 import Pendula.Proof.Model
+import Pendula.Proof.Split
 
 /-!
 Guard on the axioms of the official checker's theorems. It fails when one of them
@@ -23,7 +24,8 @@ run_cmd do
     `Pendula.Proof.Model.strict,
     `Pendula.Proof.Lin.evalAdd,
     `Pendula.Proof.Lin.impossible,
-    `Pendula.Proof.Formula.closed]
+    `Pendula.Proof.Formula.closed,
+    `Pendula.Proof.Split.closed]
   let mut failures : Array String := #[]
   for name in theorems do
     match (← getEnv).find? name with
