@@ -1,0 +1,159 @@
+import Pendula.PilotReport
+import Pendula.PilotComparisonVerdict
+import VerifyPendula
+
+/-!
+What K/2's theorems say, written out. The axiom guards check what a theorem rests
+on, not what it says: with `PilotFacts` or `Model.Unique` replaced by `True`, every
+proof still passes. Each equation below is checked by `rfl`, so a definition that
+is weakened no longer matches, and a change of meaning has to be written here too.
+
+This file trusts the syntax of the modules it imports: `TestGuardCode.lean` runs
+first and checks it.
+
+It does not write out what the statements speak about: the evaluator, the reader,
+`obligations`, `replayWith`, `verifyWith` and `analyzeWith`.
+-/
+
+set_option autoImplicit false
+
+open Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Comparison
+  Pendula.Proof.Pilot Pendula.PilotCommand
+open System Lean Elab Term
+
+local elab "comparison_private% " n:ident : term => do
+  mkConstWithLevelParams
+    (mkPrivateNameCore `Pendula.Proof.ComparisonCore (`Pendula.Proof.Comparison ++ n.getId))
+
+/-! ### The official meaning of a formula and of an obligation -/
+
+example : Formula.Empty = fun (f : Formula) => ∀ v, f.eval v = false := rfl
+
+example : Model.domain = fun (m : Model) => m.entry.query fun e => .lit e.accepted := rfl
+
+example : Model.violation = fun (m : Model) =>
+    .either (m.entry.query fun e => .lit e.failed)
+      (.both m.domain (m.checkedBody.query fun e => .lit (!e.accepted))) := rfl
+
+example : Model.undefinedPost = fun (m : Model) =>
+    .both m.domain (m.left.query fun e => .lit e.failed) := rfl
+
+example : Model.ambiguous = fun (m : Model) =>
+    .both m.domain (m.left.query fun a => m.right.query a.different) := rfl
+
+example : Model.InhabitedDomain = fun (m : Model) => ∃ v, (m.entry.run v).accepted = true := rfl
+
+example : Model.Correct = fun (m : Model) => ∀ v, (m.entry.run v).failed = false ∧
+    ((m.entry.run v).accepted = true → ∃ out, m.checkedBody.run v = .returned out) := rfl
+
+example : Model.Defined = fun (m : Model) =>
+    ∀ v, (m.entry.run v).accepted = true → (m.left.run v).failed = false := rfl
+
+example : Model.Unique = fun (m : Model) => ∀ v, (m.entry.run v).accepted = true →
+    ((m.left.run v).different (m.right.run v)).eval v = false := rfl
+
+example : Model.Strict = fun (m : Model) =>
+    m.InhabitedDomain ∧ m.Correct ∧ m.Defined ∧ m.Unique := rfl
+
+/-! ### K/2's theorems -/
+
+example {α : Type} : @Pilot.Returns α = fun (action : Control α) (value : α) =>
+    ∃ before after, action.run before = .ok (.ok value) after := rfl
+
+example : Accepts = fun (o : Obligation) (r : Record) =>
+    ∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) true := rfl
+
+example : PilotSound = ∀ (o : Obligation) (r : Record), Accepts o r → o.model.Strict := rfl
+
+example : Established = fun (q : Formula) (e : Evidence) =>
+    match e with
+    | .witness values => q.eval values = true
+    | .closed _ => q.Empty
+    | .unknown => True := by
+  funext q e
+  cases e <;> rfl
+
+example : PilotFacts = ∀ (o : Obligation) (r : Record) (strict : Bool),
+    (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
+    (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
+    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
+    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
+    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
+    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
+    (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) := rfl
+
+example : PilotVerdict = ∀ (f : Frozen) (cert : Certificate) (report : Report) (before after),
+    (replayWith (preparePilot pilotUnit) f cert).run before = .ok (.ok report) after →
+    report.verdict = .proved →
+    ∃ tasks, obligations f = .ok tasks ∧ ∀ o ∈ tasks, o.model.Strict := rfl
+
+example : PilotSound := pilotSound
+example : PilotFacts := pilotFacts
+example : PilotVerdict := pilotVerdict
+
+example : ∀ unit, Returns loadPilot unit → unit = pilotUnit := pilotLoaded
+
+example : ∀ (pkg cert root : FilePath) (report : Report),
+    Returns (verifyWith (preparePilot pilotUnit) pkg cert root) report →
+    report.verdict = .proved →
+    ∃ tasks, obligations report.current = .ok tasks ∧ ∀ o ∈ tasks, o.model.Strict :=
+  pilotVerified
+
+example : ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
+    tasks.map (·.decl.name.text) = (f.unit.program.filter (!·.constant)).map (·.name.text) :=
+  inventory
+
+/-! ### `diff` and `mutations` -/
+
+example : lostDomain = fun (a b : Model) =>
+    .both a.domain (b.entry.query fun e => .lit (!e.accepted)) := rfl
+
+example : lostGuarantee = fun (a b : Model) =>
+    .both a.domain (.both ((comparison_private% permitted) b)
+      (a.left.query fun e => .lit (!e.accepted))) := rfl
+
+example : (comparison_private% differentBody) = fun (a b : Model) =>
+    .both a.domain (.both b.domain
+      ((comparison_private% differentPaths) a.checkedBody b.checkedBody)) := rfl
+
+example : (comparison_private% sameSignature) = fun (a b : Decl Ty) =>
+    let params := fun (d : Decl Ty) => d.params.map fun (t, ty) => (t.text, ty)
+    params a == params b && a.output == b.output := rfl
+
+example : Preserved = fun (mutation : Bool) (a b : Obligation) =>
+    (∀ o, o = a ∨ o = b → o.model.InhabitedDomain ∧ o.model.Correct ∧ o.model.Defined) ∧
+    (lostDomain a.model b.model).Empty ∧ (lostGuarantee a.model b.model).Empty ∧
+    (mutation = true → (lostDomain b.model a.model).Empty ∧
+      (lostGuarantee b.model a.model).Empty ∧
+      ((comparison_private% differentBody) a.model b.model).Empty) := rfl
+
+example : PilotComparisonVerdict =
+    ∀ (old current : Frozen) (mutation : Bool) (report : Report),
+    Returns (analyzeWith (pilotChecks pilotUnit) old current mutation) report →
+    report.verdict = .proved →
+    ∃ before after, obligations old = .ok before ∧ obligations current = .ok after ∧
+      ∀ a ∈ before, ∃ b ∈ after, a.decl.name.text = b.decl.name.text ∧
+        (comparison_private% sameSignature) a.decl b.decl = true ∧ Preserved mutation a b := rfl
+
+example : PilotComparisonVerdict := pilotComparisonVerdict
+
+example : ∀ (baseline proposal : FilePath) (mutation : Bool) (report : Report),
+    Returns (compareFilesWith (pilotChecks pilotUnit) baseline proposal mutation) report →
+    report.verdict = .proved →
+    ∃ old, Returns (liftM (reopen baseline)) old ∧ report.baseline = some old ∧
+      ∃ before after, obligations old = .ok before ∧ obligations report.current = .ok after ∧
+        ∀ a ∈ before, ∃ b ∈ after, a.decl.name.text = b.decl.name.text ∧
+          (comparison_private% sameSignature) a.decl b.decl = true ∧ Preserved mutation a b :=
+  pilotCompared
+
+/-! ### The command -/
+
+example : @main = fun (args : List String) =>
+    match args with
+    | command :: rest => run command rest
+    | [] => run "" [] := by
+  funext args
+  cases args <;> rfl
