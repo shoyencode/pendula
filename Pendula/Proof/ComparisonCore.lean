@@ -109,10 +109,16 @@ def bodiesFit (a b : Model) (cap : Nat := maxFormulaSize) : Bool := Option.isSom
 private def comparedBody (a b : Model) : Formula :=
   if bodiesFit a b then differentBody a b else overBudget
 
+-- The comparison of two bodies over the budget is not searched.
+private def searched (id : String) (a b : Obligation) (q : Formula) (room : Search.Room := {}) :
+    Evidence × Option String :=
+  Search.searchBuilt (id != "BEHAVIOR" || bodiesFit a.model b.model) a.slots q room
+
 private def evidence (check : Nat → Formula → Evidence → Control Unit) (id : String) (a b : Obligation)
-    (before after : UnitK) (q : Formula) : Control (Goal × Option Finding × Verdict) := do
-  let built := id != "BEHAVIOR" || bodiesFit a.model b.model
-  let (answer, reason) := Search.searchBuilt built a.slots q
+    (before after : UnitK) (q : Formula)
+    (found : Evidence × Option String := searched id a b q) :
+    Control (Goal × Option Finding × Verdict) := do
+  let (answer, reason) := found
   let reverse := id.startsWith "REVERSE"
   let isDomain := id == "COMP-1" || id == "REVERSE-1"
   if let .unknown := answer then
@@ -148,10 +154,10 @@ private def evidence (check : Nat → Formula → Evidence → Control Unit) (id
 
 private def compareFunction (checkRecord : Obligation → Record → Control Bool)
     (checkEvidence : Nat → Formula → Evidence → Control Unit) (a b : Obligation)
-    (old current : UnitK) (mutation : Bool) : Control FunctionReport := do
+    (old current : UnitK) (mutation : Bool) (start : Search.Room := {}) : Control FunctionReport := do
   let changes := contractChanges a.decl b.decl
-  let (oldRecord, oldReasons) := Search.recordWithReasons a
-  let (newRecord, newReasons) := Search.recordWithReasons b
+  let (oldRecord, oldReasons) := Search.recordWithReasons a start
+  let (newRecord, newReasons) := Search.recordWithReasons b start
   let oldFacts ← confirmWith checkRecord old a oldRecord
   let newFacts ← confirmWith checkRecord current b newRecord
   let oldStatus := prerequisiteVerdict oldRecord
@@ -187,10 +193,14 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   if mutation then
     requests := requests ++ [("REVERSE-1", lostDomain b.model a.model),
       ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", comparedBody a.model b.model)]
+  -- The splits of all the comparisons of a function share one budget.
+  let mut room := start
   for (id, q) in requests do
+    let found := Search.withCounterexample start room (searched id a b q ·)
+    room := room.after q found.1
     let (goal, finding, status) ← if id.startsWith "REVERSE" then
-      evidence checkEvidence id b a current old q
-    else evidence checkEvidence id a b old current q
+      evidence checkEvidence id b a current old q found
+    else evidence checkEvidence id a b old current q found
     goals := goals.push goal
     if let some f := finding then findings := findings.push f
     if status == .refuted && result != .refuted then
@@ -218,8 +228,11 @@ private def requireComparable (f : Frozen) : Control Unit := do
 
 abbrev Checks := (Obligation → Record → Control Bool) × (Nat → Formula → Evidence → Control Unit)
 
-def analyzeWith (prepareChecks : IO Checks) (old current : Frozen) (mutation : Bool) :
-    Control Report := do
+/-- How the comparison of one function is run: with which room for splits, and again or not. -/
+abbrev Attempt := (Search.Room → Control FunctionReport) → Control FunctionReport
+
+def analyzeWith (prepareChecks : IO Checks) (old current : Frozen) (mutation : Bool)
+    (attempt : Attempt := fun run => run {}) : Control Report := do
   requireComparable old
   requireComparable current
   let original ← liftM (IO.ofExcept (obligations old) : IO (List Obligation))
@@ -232,7 +245,9 @@ def analyzeWith (prepareChecks : IO Checks) (old current : Frozen) (mutation : B
     match matchName with
     | some b =>
       if sameSignature a.decl b.decl then
-        functions := functions.push (← compareFunction checkRecord checkEvidence a b old.unit current.unit mutation)
+        functions := functions.push
+          (← attempt fun room =>
+            compareFunction checkRecord checkEvidence a b old.unit current.unit mutation room)
       else functions := functions.push (structural a.decl (some b.decl))
     | none => functions := functions.push (structural a.decl none)
   let added := proposed.filterMap fun o =>
@@ -243,7 +258,7 @@ def analyzeWith (prepareChecks : IO Checks) (old current : Frozen) (mutation : B
     baseline := some old, changes := contextChanges old current ++ added }
 
 def compareFilesWith (prepareChecks : IO Checks) (baseline proposal : System.FilePath)
-    (mutation : Bool) : Control Report := do
+    (mutation : Bool) (attempt : Attempt := fun run => run {}) : Control Report := do
   let old ← reopen baseline
   requireComparable old
   let current ← if mutation then do
@@ -251,7 +266,7 @@ def compareFilesWith (prepareChecks : IO Checks) (baseline proposal : System.Fil
     | .ok f => pure f
     | .error issue => throw {issue, classification := some "COMPILE_ERROR"}
   else liftM (reopen proposal)
-  let report ← analyzeWith prepareChecks old current mutation
+  let report ← analyzeWith prepareChecks old current mutation attempt
   requirePackage old baseline
   if mutation then requireCurrent current proposal else requirePackage current proposal
   return report

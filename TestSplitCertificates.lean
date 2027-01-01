@@ -5,7 +5,8 @@ import Pendula.PilotCommand
 import Pendula.PilotSoundness
 
 -- Issue #66: both checkers accept a certificate that splits cases, and refuse a false or altered
--- one. Nothing produces splits yet, so the test builds them itself.
+-- one; the test builds these itself. Issue #67: the search produces them, for a goal over the
+-- limits of `closed` only.
 open System Lean Elab Term Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Pilot
 
 local elab "comparison_private% " n:ident : term => do
@@ -122,8 +123,7 @@ private def testProgram (tmp : FilePath) : IO Unit := do
   let good ← capture tmp "good" (program "x")
   let o ← only good
   -- Without a split this program stays open.
-  let (_, reasons) := Search.recordWithReasons o
-  check (reasons.contains ("execution", "BRANCH_LIMIT")) "the program closes without a split"
+  check (!o.model.violation.bounded) "the program closes without a split"
   let record ← proofs o
   let honest ← certificate good [record]
   check (honest.format == formatVersion ++ ":splits") "format of a certificate with a split"
@@ -280,9 +280,207 @@ private def testRefutations (tmp : FilePath) : IO Unit := do
     f.diagnostics.any (fun d => d.issue.tag == "CONTRADICTORY_POST" || d.issue.tag == "NO_RESULT"))
     "a split alternative is not reported as impossible"
 
+/-! ### The search (issue 67) -/
+
+private def many (n : Nat) : String :=
+  " ".intercalate ((List.range n).map fun i => s!"requires r{i}: x<{2*i} or x>{2*i};")
+
+private def excluded (n : Nat) (name body : String) : String :=
+  s!"fn {name}(x:I32) -> I32 {many n} ensures same: result=x; \{{body}}"
+
+private def testSearch (tmp : FilePath) : IO Unit := do
+  -- Proved, and refuted with a counterexample, over the limits of `closed`.
+  let good ← capture tmp "found" (program "x")
+  let c ← Search.generate good
+  check (c.records.any Record.hasSplit && c.format == formatVersion ++ ":splits")
+    "the search does not split a goal over the limits"
+  both "the search's splits" good c "PROVED" "PROVED"
+  let bad ← capture tmp "wrong" (program "99")
+  let c ← Search.generate bad
+  check (c.records.any fun r => r.violation matches .witness _)
+    "no counterexample over the limits"
+  both "a counterexample over the limits" bad c "REFUTED" "REFUTED"
+  -- A domain that is empty, over the limits.
+  let empty ← capture tmp "none"
+    s!"module M; fn f(x:I32) -> I32 requires r: {conditions} and x<0 and x>0; ensures same: result=x; \{x}"
+  check (!(← only empty).model.domain.bounded) "the empty domain is within the limits"
+  let c ← Search.generate empty
+  check (c.records.any fun r => r.domain matches .split ..) "no split of an empty domain"
+  both "an empty domain over the limits" empty c "REFUTED" "REFUTED"
+  -- A goal within the limits is closed as before.
+  let small ← capture tmp "small" "module M; fn f(x:I32) -> I32 ensures same: result=x; {x}"
+  let c ← Search.generate small
+  check (!c.records.any Record.hasSplit && c.format == formatVersion) "a split within the limits"
+
+-- The splits of all the goals of a function share the bounds of the search.
+private def testBounds (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "bounds" s!"module M; {excluded 35 "big" "x"}"
+  let (record, reasons) := Search.recordWithReasons (← only f)
+  check (record.violation.isSplit && reasons == [("unique", "BRANCH_LIMIT")])
+    "the splits of a function are not bounded together"
+  -- A large formula behind two inequalities: two nodes walk it twice.
+  let test := fun (a b : Nat) => Formula.test ⟨.const a, .add (.var 0) (.const b)⟩
+  let large := fun (depth : Nat) =>
+    (List.range depth).foldl (fun f _ => Formula.both f f) (test 0 0)
+  let goal := fun (depth : Nat) =>
+    Formula.both (.test ⟨.var 0, .const 0⟩) (.both (test 1 0) (large depth))
+  check (Search.search 1 (goal 18)).1.isSplit "a split within the work of the search"
+  check ((Search.search 1 (goal 20)).2 == some "BRANCH_LIMIT") "the work of a search is not bounded"
+
+-- A price ladder of `steps` on `y`, with `n` excluded values of `x`: its split is within the
+-- bounds of the search and over the kernel limit of the official checker (issue 67, review).
+private def ladder (n steps : Nat) : String :=
+  let chain := (List.range steps).foldr
+    (fun i rest => s!"if y<{10*i} then {i} else {rest}") (toString steps)
+  s!"fn f(x:I32,y:I32) -> I32 {many n} ensures same: result=({chain}); \{{chain}}"
+
+private def bad : String := "fn bad(x:I32) -> I32 ensures same: result=x; {99}"
+
+private def verdicts (action : Control Report) : IO (List String) := do
+  let .ok report ← action.run | return ["the run ended"]
+  return report.functions.map (·.verdict.label)
+
+-- What `prove` writes, as the official checker reads it.
+private def proved (f : Frozen) (bytes : Nat := maxCertificateBytes)
+    (allocations : Nat := maxRunAllocations) : IO (List String) := do
+  let .ok c ← (Pendula.Proof.generate f bytes allocations).run
+    | throw <| IO.userError "no certificate"
+  verdicts (replay f c)
+
+private def testHeavy (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "heavy" s!"module M; {ladder 16 6} {bad}"
+  let [big, _] ← IO.ofExcept (obligations f) | throw <| IO.userError "two functions expected"
+  check (Search.record big).hasSplit "the search no longer splits the heavy function"
+  check ((← proved f) == ["INDETERMINATE", "REFUTED"]) "a heavy function hides the other one"
+
+-- The file and the run have limits too: the splits that would pass them are left out.
+private def testRoom (tmp : FilePath) : IO Unit := do
+  let fn := fun (name : String) =>
+    s!"fn {name}(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let f ← capture tmp "room" s!"module M; {fn "a"} {fn "b"} {bad}"
+  check ((← proved f) == ["PROVED", "PROVED", "REFUTED"]) "splits within the limits"
+  let whole ← IO.ofExcept ((← (Pendula.Proof.generate f).run).mapError (·.issue.tag))
+  -- Room for the splits of one function only.
+  check ((← proved f (whole.encode.utf8ByteSize - 100)) ==
+    ["PROVED", "INDETERMINATE", "REFUTED"]) "splits past the size of a certificate"
+  check ((← proved f maxCertificateBytes 0) ==
+    ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
+
+-- Giving up splits takes no counterexample, from the function itself or from another one.
+private def testKept (tmp : FilePath) : IO Unit := do
+  let chain := " ".intercalate ((List.range 16).map fun _ => "if b then true else")
+  let free := s!"fn w(x:I32, b:Bool) -> Result<I32, E1> ensures a: {chain} true; \{ok(x)}"
+  let f ← capture tmp "kept" s!"module M; {free} {excluded 12 "good" "x"}"
+  check ((← proved f) == ["REFUTED", "PROVED"]) "a counterexample is lost beside a split"
+  check ((← proved f maxCertificateBytes 0) == ["INDETERMINATE", "INDETERMINATE"])
+    "something is added past the allocations of a run"
+  -- The same when the whole comparison is done again.
+  let g ← capture tmp "compared" s!"module M; fn a(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let checks : IO Comparison.Checks := pure (fun _ r => do
+    if r.hasSplit then block "KERNEL_STEPS"
+    return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.fitted fun attempt =>
+    Comparison.analyzeWith checks g g false attempt)) == ["REFUTED"])
+    "a counterexample is lost in a comparison"
+
+-- The two steps in between: `prove` adds a counterexample where the splits do not fit, and a
+-- run over its limit is done again without splits before the search is given up.
+private def testBetween (tmp : FilePath) : IO Unit := do
+  let wrong := s!"fn a(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let f ← capture tmp "between" s!"module M; {wrong}"
+  let o ← only f
+  let lighter := (Search.recordWithReasons o Search.noSplits).1
+  check ((lighter.violation matches .witness _) && (Search.record o).hasSplit)
+    "the function no longer has both a counterexample and a split"
+  -- Room for the counterexample, not for the splits beside it.
+  let room := (← certificate f [lighter]).encode.utf8ByteSize + ":splits".length
+  check ((← proved f room) == ["REFUTED"]) "a counterexample waits for the splits"
+  let split := s!"fn b(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let g ← capture tmp "again-run" s!"module M; {wrong} {split}"
+  -- Once a split has been checked, the run is over its limit.
+  let seen ← IO.mkRef false
+  let checks : IO Comparison.Checks := do
+    seen.set false
+    return (fun _ r => do
+      if r.hasSplit then seen.set true
+      if ← seen.get then block "KERNEL_STEPS"
+      return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.fitted fun attempt =>
+    Comparison.analyzeWith checks g g false attempt)) == ["REFUTED", "INDETERMINATE"])
+    "a counterexample is lost when the run is done again"
+
+-- `diff` and `mutations` compare again without splits what a kernel limit ended. The checks
+-- here stop where the test wants them to.
+private def testAgain (tmp : FilePath) : IO Unit := do
+  let split := fun (name : String) =>
+    s!"fn {name}(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{x}"
+  let f ← capture tmp "again" s!"module M; {excluded 1 "a" "x"} {split "b"} {split "c"}"
+  let proves := fun (r : Record) =>
+    r.violation.isClosed && r.undefinedPost.isClosed && r.ambiguous.isClosed
+  -- `start` runs when the checks are made, once for each run.
+  let run := fun (start : IO Unit) (ends : Record → IO Bool) => do
+    let checks : IO Comparison.Checks := do
+      start
+      return (fun _ r => do
+        if ← ends r then block "KERNEL_STEPS"
+        return proves r, fun _ _ _ => pure ())
+    verdicts (Comparison.fitted fun attempt => Comparison.analyzeWith checks f f false attempt)
+  -- One function is too heavy with its splits: the others keep theirs.
+  check ((← run (pure ()) fun r => pure (r.name == "M::b" && r.hasSplit)) ==
+    ["PROVED", "INDETERMINATE", "PROVED"]) "a function over its limit takes from the others"
+  -- The run is too heavy once a split has been checked: only a run without any split passes.
+  let seen ← IO.mkRef false
+  check ((← run (seen.set false) fun r => do
+    if r.hasSplit then seen.set true
+    seen.get) == ["PROVED", "INDETERMINATE", "INDETERMINATE"]) "a run over its limit is not done again"
+  -- A limit that does not come from a split still ends the run.
+  check ((← run (pure ()) fun _ => pure true) == ["the run ended"]) "a limit is hidden"
+
+-- The comparisons of one function share that bound too. The checks accept everything here:
+-- only what the search leaves open is looked at.
+private def testShared (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "shared" s!"module M; {excluded 25 "f" "x"}"
+  let o ← only f
+  let checks : IO Comparison.Checks := pure (fun _ _ => pure true, fun _ _ _ => pure ())
+  let .ok report ← (Comparison.analyzeWith checks f f true).run
+    | throw <| IO.userError "comparison"
+  let open_ := report.functions.flatMap fun g => g.goals.filter (·.status == "INDETERMINATE")
+  check (!open_.isEmpty && open_.all fun g => (Search.search o.slots g.formula).2.isNone)
+    "the comparisons of a function do not share a bound"
+  check (report.findings.all (·.reason == some "BRANCH_LIMIT")) "reason of a shared bound"
+
+-- The splits of an earlier goal use up the room that a later one shares. Its counterexample is
+-- still looked for, with the room that the function started with.
+private def testLater (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "later"
+    s!"module M; fn f(x:I32) -> I32 {many 35} ensures p: result=x or x<0; \{x}"
+  let o ← only f
+  check ((Search.recordWithReasons o Search.noSplits).1.ambiguous matches .witness _)
+    "the later goal no longer has a counterexample of its own"
+  let record := Search.record o
+  check (record.violation.isSplit && (record.ambiguous matches .witness _))
+    "a counterexample is lost after the split of an earlier goal"
+  -- The same between two comparisons. The smaller room stands for a larger function.
+  let version := fun (name body : String) => capture tmp name
+    s!"module M; fn f(x:I32) -> I32 {many 20} ensures same: result=({body}); \{{body}}"
+  let old ← version "older" "x"
+  let new ← version "newer" "if x<0 then 0 else x"
+  let checks : IO Comparison.Checks := pure (fun _ _ => return false, fun _ _ _ => pure ())
+  check ((← verdicts (Comparison.analyzeWith checks old new false fun compare =>
+    compare {terms := 14000})) == ["REFUTED"]) "a counterexample is lost after another comparison"
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testShape
   testProgram tmp
   testRefutations tmp
   testWork tmp
+  testSearch tmp
+  testBounds tmp
+  testHeavy tmp
+  testRoom tmp
+  testKept tmp
+  testBetween tmp
+  testLater tmp
+  testAgain tmp
+  testShared tmp
   IO.println "split certificates: OK"
