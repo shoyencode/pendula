@@ -69,19 +69,30 @@ example : Established = fun (q : Formula) (e : Evidence) =>
     match e with
     | .witness values => q.eval values = true
     | .closed _ => q.Empty
-    | .unknown => True := by
+    | .unknown => True
+    | .split _ _ => q.Empty := by
   funext q e
+  cases e <;> rfl
+
+-- Which evidence claims that a formula is empty: the statements below speak through it.
+example : Evidence.isClosed = fun (e : Evidence) =>
+    match e with
+    | .closed _ => true
+    | .split _ _ => true
+    | .witness _ => false
+    | .unknown => false := by
+  funext e
   cases e <;> rfl
 
 example : PilotFacts = ∀ (o : Obligation) (r : Record) (strict : Bool),
     (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
     (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
-    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
-    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (r.domain.isClosed = true → o.model.domain.Empty) ∧
+    (r.violation.isClosed = true → o.model.Correct) ∧
     (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
-    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (r.undefinedPost.isClosed = true → o.model.Defined) ∧
     (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
-    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (r.ambiguous.isClosed = true → o.model.Unique) ∧
     (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
     (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) := rfl
 
@@ -92,6 +103,16 @@ example : PilotVerdict = ∀ (f : Frozen) (cert : Certificate) (report : Report)
 
 example : PilotSound := pilotSound
 example : PilotFacts := pilotFacts
+-- What the statements said before certificates could hold splits still follows.
+example (facts : PilotFacts) (o : Obligation) (r : Record) (strict : Bool)
+    (ran : ∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) :
+    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
+    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (∀ w, r.ambiguous = .closed w → o.model.Unique) := by
+  obtain ⟨_, domain, violation, _, defined, _, unique, _⟩ := facts o r strict ran
+  exact ⟨fun _ h => domain (h ▸ rfl), fun _ h => violation (h ▸ rfl),
+    fun _ h => defined (h ▸ rfl), fun _ h => unique (h ▸ rfl)⟩
 example : PilotVerdict := pilotVerdict
 
 example : ∀ unit, Returns loadPilot unit → unit = pilotUnit := pilotLoaded

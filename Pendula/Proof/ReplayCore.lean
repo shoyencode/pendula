@@ -105,8 +105,10 @@ private def evidenceStatus (domain : Evidence) : Evidence → String
     | .witness _ => "PROVED"
     | .closed _ => "VACUOUS"
     | .unknown => "CONDITIONAL"
+    | .split .. => "VACUOUS"
   | .witness _ => "REFUTED"
   | .unknown => "INDETERMINATE"
+  | .split .. => "INDETERMINATE" -- never asked: see `Record.reported`
 
 def openGoal (d : Decl Ty) (key : String) (goal : Formula) (width : Nat) : Finding :=
   let why := if width > maxSlots then "INPUT_LIMIT"
@@ -136,7 +138,7 @@ private def explain (unit : UnitK) (o : Obligation) (r : Record) (strict : Bool)
     verdict := .refuted
     domain := "EMPTY_DOMAIN"
     diagnostics := diagnostics.push (clauseFinding d domain "domain" true none)
-  | .unknown => pure ()
+  | .unknown | .split .. => pure ()
   if let .witness v := r.violation then
     verdict := .refuted
     let w ← inputs d v
@@ -155,7 +157,7 @@ private def explain (unit : UnitK) (o : Obligation) (r : Record) (strict : Bool)
     | some (.closed _) =>
       let tag := match r.undefinedPost with | .closed _ => "CONTRADICTORY_POST" | _ => "NO_RESULT"
       diagnostics := diagnostics.push (clauseFinding d tag "alternative" false (some w))
-    | some .unknown => finding := {finding with reason := some "ALTERNATIVE_UNKNOWN"}
+    | some .unknown | some (.split ..) => finding := {finding with reason := some "ALTERNATIVE_UNKNOWN"}
     | none => pure ()
     diagnostics := diagnostics.push finding
   if let .witness v := r.undefinedPost then
@@ -199,15 +201,18 @@ private def explain (unit : UnitK) (o : Obligation) (r : Record) (strict : Bool)
 def confirmWith (check : Obligation → Record → Control Bool)
     (unit : UnitK) (o : Obligation) (r : Record) :
     Control FunctionReport := do
-  if o.tableProfile && o.slots ≤ maxSlots then validateTableWitnesses o r
-  let strict ← check o r
-  match explain unit o r strict with
-  | .error reason => block "EVALUATOR_DISAGREEMENT" s!"{r.name}: {reason}"
-  | .ok facts => return facts
+  -- A function that was not built has no goal to split, whatever a checker would make of
+  -- the formulas that stand for it.
+  if o.notBuilt && r.hasSplit then block "BRANCH_LIMIT" r.name else
+    if o.tableProfile && o.slots ≤ maxSlots then validateTableWitnesses o r
+    let strict ← check o r
+    match explain unit o r.reported strict with
+    | .error reason => block "EVALUATOR_DISAGREEMENT" s!"{r.name}: {reason}"
+    | .ok facts => return facts
 
 def replayWith (prepare : IO (Obligation → Record → Control Bool))
     (f : Frozen) (cert : Certificate) : Control Report := do
-  unless cert.format == formatFor f && cert.snapshot == f.id do
+  unless cert.format == certificateFormat (formatFor f) cert.records && cert.snapshot == f.id do
     rejectCertificate "SNAPSHOT_OR_PROFILE"
   let subject ← sha256 f.unit.render
   unless subject == cert.subject do rejectCertificate "K_SUBJECT"

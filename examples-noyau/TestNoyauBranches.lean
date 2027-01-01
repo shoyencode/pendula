@@ -31,16 +31,19 @@ private def mul (unit : UnitK) (a b : Nat) : Work Nat := do
   let bits := bitsLE (b.log2 + 1) b
   computeNat unit "KernelSum::product" [vectorArg (digits a), vectorArg bits]
 
-private def check (unit : UnitK) (f : Formula) (weights : Formula.Weights) :
+private def checkRows (unit : UnitK) (rows : Formula.Branches) (weights : Formula.Weights) :
     Work Nat := do
-  unless f.bounded do throw "BRANCH_LIMIT"
-  let rows := f.branches true
   unless admissibleWeights rows weights do throw "WEIGHTS_SHAPE"
   for (branch, ws) in rows.zip weights do
     let actual ← closeBranch unit branch ws
     unless actual == Formula.check [branch] [ws] do throw "LEAN_DISAGREEMENT"
     unless actual do throw "CLOSURE_REJECTED"
   return rows.length
+
+private def check (unit : UnitK) (f : Formula) (weights : Formula.Weights) :
+    Work Nat := do
+  unless f.bounded do throw "BRANCH_LIMIT"
+  checkRows unit (f.branches true) weights
 
 private def limits (unit : UnitK) : IO Unit := do
   for (args, expected) in [
@@ -191,6 +194,7 @@ private def evidenceState : Evidence → Int
   | .unknown => 0
   | .witness _ => 1
   | .closed _ => 2
+  | .split _ _ => 2
 
 private def checked {α : Type} (action : Control α) : IO α := do
   match ← action.run with
@@ -229,6 +233,11 @@ private def compare (unit : UnitK) (args : List String) : IO Unit := do
       match e with
       | .closed weights =>
         match trial (check unit q weights) with
+        | .ok n => closures := closures + 1; branches := branches + n
+        | .error reason => throw <| IO.userError s!"{r.name}: {reason}"
+      | .split tree weights =>
+        let some rows := Split.paths [] q tree | throw <| IO.userError s!"{r.name}: SPLIT_SHAPE"
+        match trial (checkRows unit rows weights) with
         | .ok n => closures := closures + 1; branches := branches + n
         | .error reason => throw <| IO.userError s!"{r.name}: {reason}"
       | .witness values =>
