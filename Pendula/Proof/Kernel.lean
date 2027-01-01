@@ -9,8 +9,25 @@ namespace Pendula.Proof.Kernel
 open Lean
 
 -- Each import maps compacted regions for the lifetime of the process.
--- Share only the pristine model, never the declarations of a proof.
-private initialize modelBase : Std.Mutex (Option (SearchPath × Environment)) ← Std.Mutex.new none
+-- Share only the pristine model, never the declarations of a proof. Beside it, Lean's
+-- small allocations made by the checks of the current run; `environment` starts a run.
+private initialize modelBase : Std.Mutex (Option (SearchPath × Environment) × Nat) ←
+  Std.Mutex.new (none, 0)
+
+-- The kernel counts `maxKernelSteps` per thread and never resets that count: a check
+-- on a thread of its own gets the whole limit, whatever was checked before. The run
+-- stays bounded: past `maxRunAllocations` it ends, at most one check later, and its
+-- KERNEL_STEPS drops every result of the run.
+private def isolated {α : Type} (check : Control α) : Control α := do
+  let task ← IO.asTask (prio := .dedicated) do
+    let before ← IO.getNumHeartbeats
+    let result ← check.run
+    return (result, (← IO.getNumHeartbeats) - before)
+  let (result, used) ← liftM (IO.ofExcept task.get : IO (Except Failure α × Nat))
+  let value ← ExceptT.mk (pure result)
+  let total ← modelBase.atomically (modifyGet fun (base, n) => (n + used, (base, n + used)))
+  if total > maxRunAllocations then block "KERNEL_STEPS"
+  return value
 
 def environment : IO Environment := do
   unless Lean.versionString == "4.37.1" &&
@@ -25,7 +42,8 @@ def environment : IO Environment := do
   let build := if interpreter then cwd / ".lake" / "build" else buildDir
   let paths := (← Lean.getBuiltinSearchPath sysroot) ++ [build / "lib" / "lean"]
   modelBase.atomically do
-    if let some (roots, base) ← get then
+    modify fun (cached, _) => (cached, 0)
+    if let some (roots, base) := (← get).1 then
       unless roots == paths do throw <| IO.userError "INDETERMINATE: TOOLCHAIN_CHANGED"
       return base
     let previous ← Lean.searchPathRef.get
@@ -33,7 +51,7 @@ def environment : IO Environment := do
       -- Neither the candidate nor its directory participates in import resolution.
       Lean.searchPathRef.set paths
       let base ← Lean.importModules #[{module := `Pendula.Proof.Model}] {} (trustLevel := 0)
-      set (some (paths, base))
+      set (some (paths, base), 0)
       return base
     finally
       Lean.searchPathRef.set previous
@@ -73,12 +91,12 @@ private def establish (env : Environment) (name : Name) (width : Nat)
 
 -- For comparisons the caller reconstructs the relation between the two models.
 def compareEvidence (base : Environment) (width : Nat) (q : Formula) (e : Evidence) :
-    Control Unit := do
+    Control Unit := isolated do
   discard <| establish base `comparisonEvidence width q (toExpr q) e
 
 -- The four roots and their polarities come exclusively from the local model.
 -- A witness of a violation is useful evidence, but never a proof of correctness.
-def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := do
+def replay (base : Environment) (o : Obligation) (r : Record) : Control Bool := isolated do
   if o.tableProfile && o.slots > maxSlots then
     let .unknown := r.domain | block "INPUT_LIMIT" r.name
     let .unknown := r.violation | block "INPUT_LIMIT" r.name

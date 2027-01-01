@@ -43,7 +43,8 @@ def maxBranches := 256
 def maxRows := 96
 def maxFormulaNodes := 8192
 def maxBoundPairs := 1024
-def maxKernelSteps := 20000000
+def maxKernelSteps := 20000000 -- for each function checked
+def maxRunAllocations := 1000000000 -- for all the checks of a run together
 def maxKernelDepth := 4096
 
 def Certificate.encode (c : Certificate) : String := (Lean.toJson c).compress
