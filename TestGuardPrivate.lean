@@ -52,15 +52,34 @@ private def guardWith (extra inVerify inMain file : String) : IO IO.Process.Outp
       cmd := lean.toString, args := #[(root / "TestGuardCode.lean").toString], cwd := dir
       env := #[("LEAN_PATH", some s!"{dir / "lib"}:{searchPath}")] }
 
-private def refused (label reason extra : String) (inVerify := "") (file := "Extra")
-    (inMain := "") : IO Unit := do
+private def check (label reason extra inVerify file inMain : String) : IO Unit := do
   let out ← guardWith extra inVerify inMain file
   let printed := out.stdout ++ out.stderr
   unless out.exitCode != 0 && (printed.splitOn reason).length > 1 do
     throw <| IO.userError s!"{label}: expected a refusal for {reason}, got {out.exitCode}\n{printed.take 2000}"
   IO.println s!"{label}: refused"
 
-def main : IO Unit := do
+/-- The cases that `main` lists, to run together. -/
+private abbrev Cases := StateT (Array (IO Unit)) IO
+
+private def refused (label reason extra : String) (inVerify := "") (file := "Extra")
+    (inMain := "") : Cases Unit :=
+  modify (·.push (check label reason extra inVerify file inMain))
+
+/-- Runs every case, two at a time: a run of the guard keeps about one core busy and takes
+under 2 GB, and the gate's machine has two cores and 8 GB. Each case has its own folder. -/
+private def sideBySide (cases : Array (IO Unit)) : IO Unit := do
+  let next ← IO.mkRef 0
+  let worker : IO Unit := do
+    repeat
+      let some run := cases[← next.modifyGet fun i => (i, i + 1)]? | break
+      run
+  let other ← IO.asTask worker Task.Priority.dedicated
+  let here ← worker.toBaseIO
+  IO.ofExcept other.get
+  IO.ofExcept here
+
+private def cases : Cases Unit := do
   refused "private sorry behind local csimp" "rests on sorryAx" "
 def Pendula.check (_ : Nat) : Bool := false
 def Pendula.cheat (_ : Nat) : Bool := true
@@ -149,3 +168,6 @@ def check (_ : Nat) : Bool := false
 def cheat (_ : Nat) : Bool := true
 @[local csimp] private unsafe def same : @check = @cheat := same
 ")
+
+def main : IO Unit := do
+  sideBySide (← cases.run #[]).2
