@@ -1,0 +1,76 @@
+module KernelNat;
+
+record Nat60 { low: I32, high: I32 }
+
+const Base: I32 = 1073741824;
+
+fn valid(n: Nat60) -> Bool {
+  n.low >= 0 and n.low < Base and n.high >= 0 and n.high < Base
+}
+
+fn add(a: Nat60, b: Nat60) -> Result<Nat60, Invalid, Limit> {
+  if not valid(a) or not valid(b) then error(Invalid)
+  else
+    bind sumLow = a.low + b.low;
+    bind carry = if sumLow >= Base then 1 else 0;
+    bind sumHigh = a.high + b.high + carry;
+    if sumHigh >= Base then error(Limit)
+    else ok(Nat60 { low: sumLow - (if carry = 1 then Base else 0), high: sumHigh })
+}
+
+fn le(a: Nat60, b: Nat60) -> Result<Bool, Invalid> {
+  if not valid(a) or not valid(b) then error(Invalid)
+  else ok(a.high < b.high or (a.high = b.high and a.low <= b.low))
+}
+
+fn addDigit(a: I32, b: I32, carry: I32) -> Result<Nat60, Invalid>
+  ensures exact:
+    if a < 0 or a >= Base or b < 0 or b >= Base or carry < 0 or carry > 1
+    then result = error(Invalid)
+    else
+      bind exactSum = as_int(a) + as_int(b) + as_int(carry);
+      if exactSum >= as_int(Base)
+      then result = ok(Nat60 { low: a + b + carry - Base, high: 1 })
+      else result = ok(Nat60 { low: a + b + carry, high: 0 });
+{
+  if a < 0 or a >= Base or b < 0 or b >= Base or carry < 0 or carry > 1
+  then error(Invalid)
+  else
+    bind total = a + b + carry;
+    if total >= Base then ok(Nat60 { low: total - Base, high: 1 })
+    else ok(Nat60 { low: total, high: 0 })
+}
+
+fn nextOrder(a: I32, b: I32, previous: I32) -> Result<I32, Invalid>
+  ensures exact:
+    if a < 0 or a >= Base or b < 0 or b >= Base
+    then result = error(Invalid)
+    else result = ok(if a < b then -1 else if a > b then 1 else previous);
+{
+  if a < 0 or a >= Base or b < 0 or b >= Base then error(Invalid)
+  else ok(if a < b then -1 else if a > b then 1 else previous)
+}
+
+fn compareDigit(a: I32, b: I32) -> Result<I32, Invalid>
+  ensures exact:
+    if a < 0 or a >= Base or b < 0 or b >= Base
+    then result = error(Invalid)
+    else if a < b then result = ok(-1) else if a > b then result = ok(1) else result = ok(0);
+{
+  nextOrder(a, b, 0)
+}
+
+fn nextWeight(digit: I32, acc: Nat60) -> Nat60
+  requires digits: digit >= 0 and digit < Base and acc.low >= 0 and acc.low < Base;
+  requires carry: acc.high >= 0 and acc.high < 256;
+  ensures exact:
+    bind total = as_int(acc.low) + as_int(digit);
+    if total >= as_int(Base)
+    then as_int(result.low) = total - as_int(Base) and result.high = acc.high + 1
+    else as_int(result.low) = total and result.high = acc.high;
+{
+  bind space = Base - digit;
+  if acc.low >= space
+  then Nat60 { low: acc.low - space, high: acc.high + 1 }
+  else Nat60 { low: acc.low + digit, high: acc.high }
+}
