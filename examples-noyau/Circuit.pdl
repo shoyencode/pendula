@@ -1,0 +1,35 @@
+module NoyauCircuit;
+import NoyauOpcodes;
+
+fn invalide() -> NoyauOpcodes::Etat {
+  NoyauOpcodes::Etat { pc: -1, valeur: -1, demande: -1 }
+}
+
+fn pas(code: Vec[I32], acc: NoyauOpcodes::Etat) -> NoyauOpcodes::Etat {
+  bind n = vec_length[code];
+  if acc.pc < 0 or acc.pc = n or acc.demande >= 0 then acc
+  else
+    bind op = vec_get[code, acc.pc];
+    if op < 0 then
+      if acc.valeur != -1 or op < NoyauOpcodes::AtomMin then invalide()
+      else NoyauOpcodes::demande(acc.pc, op)
+    else if op < 2 then
+      if acc.valeur != -1 then invalide()
+      else NoyauOpcodes::pile(acc.pc, op, acc.valeur)
+    else if acc.valeur = -1 then invalide()
+    else if op = 2 then NoyauOpcodes::pile(acc.pc, op, acc.valeur)
+    else if op > NoyauOpcodes::JumpMax then invalide()
+    else
+      NoyauOpcodes::branche(acc.pc, NoyauOpcodes::cible(acc.pc, op), acc.valeur, n,
+        NoyauOpcodes::saute(op, acc.valeur))
+}
+
+fn avancer(code: Vec[I32], pc: I32, valeur: I32, taille: I32) -> Result<NoyauOpcodes::Etat, Invalid> {
+  bind n = vec_length[code];
+  if pc < 0 or pc > n or valeur < -1 or valeur > 1 then error(Invalid)
+  else if taille < 0 or taille > 32 or taille > n - pc or (taille = 0 and pc < n) then error(Invalid)
+  else
+    bind final = iterate[taille, NoyauOpcodes::Etat { pc: pc, valeur: valeur, demande: -1 },
+      i, acc, pas(code, acc)];
+    if final.pc < 0 then error(Invalid) else ok(final)
+}
