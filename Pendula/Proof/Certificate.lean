@@ -28,13 +28,28 @@ instance : Lean.FromJson Split := ⟨fun j => do
   let some s := Split.ofCode (← j.getStr?) | throw "split"
   return s⟩
 
--- The only proof instructions are natural numbers: a valuation, or one
--- nonnegative combination of inequalities per branch. No Lean source or names.
+-- The only proof instructions are natural numbers and the shape of a case split: a valuation,
+-- one nonnegative combination of inequalities per branch, or a split and one combination per
+-- path that it leaves. No Lean source or names.
 inductive Evidence where
   | witness (values : Assignment)
   | closed (weights : Formula.Weights)
   | unknown
+  | split (tree : Split) (weights : Formula.Weights)
   deriving Lean.ToJson, Lean.FromJson, Inhabited
+
+/-- Whether this claims that the formula is empty, which a checker then has to prove. -/
+def Evidence.isClosed : Evidence → Bool
+  | .closed _ => true
+  | .split _ _ => true
+  | .witness _ => false
+  | .unknown => false
+
+def Evidence.isSplit : Evidence → Bool
+  | .split _ _ => true
+  | .closed _ => false
+  | .witness _ => false
+  | .unknown => false
 
 structure Record where
   name : String
@@ -44,6 +59,34 @@ structure Record where
   ambiguous : Evidence
   alternative : Option Evidence
   deriving Lean.ToJson, Lean.FromJson
+
+def Record.answers (r : Record) : List Evidence :=
+  [r.domain, r.violation, r.undefinedPost, r.ambiguous] ++ r.alternative.toList
+
+def Record.hasSplit (r : Record) : Bool := r.answers.any Evidence.isSplit
+
+/-- What a report reads of a claim that the checker has accepted: that the formula is empty,
+not how that was proven. -/
+def Evidence.reported : Evidence → Evidence
+  | .split _ _ => .closed []
+  | .closed w => .closed w
+  | .witness v => .witness v
+  | .unknown => .unknown
+
+def Record.reported (r : Record) : Record :=
+  { r with domain := r.domain.reported, violation := r.violation.reported
+           undefinedPost := r.undefinedPost.reported, ambiguous := r.ambiguous.reported
+           alternative := r.alternative.map Evidence.reported }
+
+/-- Whether the splits among `answers` share a budget of `room` nodes. -/
+def treesFit : List Evidence → (room : Nat := maxTreeNodes) → Bool
+  | [], _ => true
+  | .split s _ :: rest, room => match s.charge room with
+    | some left => treesFit rest left
+    | none => false
+  | .closed _ :: rest, room => treesFit rest room
+  | .witness _ :: rest, room => treesFit rest room
+  | .unknown :: rest, room => treesFit rest room
 
 /-- What is left of `room` formula nodes after splitting `f` along `s`, or `none` if that is
 more. Listing the paths of a split walks the formula at each node, before anything is
@@ -74,6 +117,10 @@ def tableFormatVersion := "pendula-proof/2.3:library:strict:tables:axioms=none"
 def formatFor (f : Snapshot.Frozen) : String :=
   if !f.unit.tables.isEmpty then tableFormatVersion
   else if f.unit.records.isEmpty then formatVersion else recordFormatVersion
+
+/-- A certificate that holds a split has a format of its own, for each profile. -/
+def certificateFormat (profile : String) (records : List Record) : String :=
+  if records.any Record.hasSplit then profile ++ ":splits" else profile
 
 def maxCertificateBytes := 1048576
 def maxCopies := 256
@@ -113,8 +160,9 @@ def Certificate.decode (text : String) (expected : Option String := none) : Exce
   if longNumber text then throw "CERT_NUMBER"
   let c : Certificate ← Lean.Json.parse text >>= Lean.fromJson?
   unless c.encode == text do throw "CERT_NONCANONICAL"
-  unless [formatVersion, recordFormatVersion, tableFormatVersion].contains c.format &&
-      expected.all (· == c.format) do throw "CERT_PROFILE"
+  unless [formatVersion, recordFormatVersion, tableFormatVersion].any (fun profile =>
+      certificateFormat profile c.records == c.format && expected.all (· == profile)) do
+    throw "CERT_PROFILE"
   return c
 
 def Obligation.slots (o : Obligation) := o.decl.totalSlots

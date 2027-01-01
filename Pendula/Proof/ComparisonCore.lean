@@ -42,9 +42,10 @@ private def sameSignature (a b : Decl Ty) : Bool :=
 -- Compare only the three checked prerequisites, not strict result uniqueness.
 private def prerequisiteVerdict (r : Record) : Verdict :=
   match r.domain, r.violation, r.undefinedPost with
-  | .closed _, _, _ | _, .witness _, _ | _, _, .witness _ => .refuted
-  | .witness _, .closed _, .closed _ => .proved
-  | _, _, _ => .indeterminate
+  | .closed _, _, _ | .split .., _, _ | _, .witness _, _ | _, _, .witness _ => .refuted
+  | .witness _, violation, defined =>
+    if violation.isClosed && defined.isClosed then .proved else .indeterminate
+  | .unknown, _, _ => .indeterminate
 
 private def prerequisiteProblems (facts : FunctionReport) (reasons : List (String × String))
     (baseline : Bool) : List Finding :=

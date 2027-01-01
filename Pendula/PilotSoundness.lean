@@ -55,18 +55,19 @@ def Established (q : Formula) : Evidence → Prop
   | .witness values => q.eval values = true
   | .closed _ => q.Empty
   | .unknown => True
+  | .split _ _ => q.Empty
 
 /-- What a normal return of `pilotCheck` establishes, whatever the Boolean. -/
 def PilotFacts : Prop :=
   ∀ (o : Obligation) (r : Record) (strict : Bool),
     (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
     (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
-    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
-    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (r.domain.isClosed = true → o.model.domain.Empty) ∧
+    (r.violation.isClosed = true → o.model.Correct) ∧
     (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
-    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (r.undefinedPost.isClosed = true → o.model.Defined) ∧
     (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
-    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (r.ambiguous.isClosed = true → o.model.Unique) ∧
     (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
     (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e)
 
@@ -197,6 +198,25 @@ private theorem check_of_rows (rows : Formula.Branches) (ws : Formula.Weights)
   have single := (Formula.checkColumns [p.1] [p.2]).mp (each p member)
   exact single.2 (p.1, p.2) (by simp)
 
+private theorem closed_paths {unit : UnitK} (link : ClosureLink unit)
+    {remaining : IO.Ref Budget} {label : String} {rows : Formula.Branches}
+    {weights : Formula.Weights} {out : Unit}
+    (h : Returns (closePaths unit remaining label rows weights) out) :
+    Formula.check rows weights = true := by
+  unfold closePaths at h
+  split at h
+  · rename_i admissible
+    have length : rows.length = weights.length := by
+      unfold admissibleWeights at admissible
+      simp at admissible
+      exact admissible.1
+    first
+      | exact check_of_rows _ _ length (closed_rows link _ h)
+      | (obtain ⟨_, loop, _⟩ := Returns.of_bind h
+         exact check_of_rows _ _ length (closed_rows link _ loop))
+  · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+    exact (not_reject bad).elim
+
 theorem evidence_sound {unit : UnitK} (witness : WitnessLink unit)
     (closure : ClosureLink unit) {remaining : IO.Ref Budget} {label : String} {q : Formula}
     {width : Nat} {e : Evidence} {out : Unit}
@@ -216,19 +236,28 @@ theorem evidence_sound {unit : UnitK} (witness : WitnessLink unit)
     unfold pilotEvidence at h
     dsimp only at h
     split at h
-    · split at h
-      · rename_i admissible
-        obtain ⟨_, loop, _⟩ := Returns.of_bind h
-        have each := closed_rows closure _ loop
-        have length : (q.branches true).length = weights.length := by
-          unfold admissibleWeights at admissible
-          simp at admissible
-          exact admissible.1
-        exact Formula.closed q weights (check_of_rows _ _ length each)
-      · obtain ⟨_, bad, _⟩ := Returns.of_bind h
-        exact (not_reject bad).elim
+    · exact Formula.closed q weights (closed_paths closure h)
     · obtain ⟨_, bad, _⟩ := Returns.of_bind h
       exact (not_block bad).elim
+  | split tree weights =>
+    unfold pilotEvidence at h
+    dsimp only at h
+    split at h
+    · split at h
+      · rename_i rows listed
+        exact Split.closed q tree rows weights listed (closed_paths closure h)
+      · exact (not_reject h).elim
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_block bad).elim
+
+/-- A claim that a formula is empty, whatever its form, is established as one. -/
+theorem Established.empty {q : Formula} {e : Evidence} (established : Established q e)
+    (claimed : e.isClosed = true) : q.Empty := by
+  cases e with
+  | closed _ => exact established
+  | split _ _ => exact established
+  | witness _ => cases claimed
+  | unknown => cases claimed
 
 private theorem loop_evidence {unit : UnitK} (witness : WitnessLink unit)
     (closure : ClosureLink unit) {remaining : IO.Ref Budget} {name : String} {width : Nat}
@@ -255,9 +284,7 @@ private theorem pilotSound_body {unit : UnitK} (decide : DecisionLink unit) {rem
     {o : Obligation} {r : Record} {rest : Control Bool}
     (rest_eq : rest = consume remaining (decision unit "strict"
       [match r.domain with | .witness _ => true | _ => false,
-       match r.violation with | .closed _ => true | _ => false,
-       match r.undefinedPost with | .closed _ => true | _ => false,
-       match r.ambiguous with | .closed _ => true | _ => false]))
+       r.violation.isClosed, r.undefinedPost.isClosed, r.ambiguous.isClosed]))
     (accepted : Returns rest true)
     (domain : Established o.model.domain r.domain)
     (violation : Established o.model.violation r.violation)
@@ -267,11 +294,8 @@ private theorem pilotSound_body {unit : UnitK} (decide : DecisionLink unit) {rem
   obtain ⟨budget, left, ran⟩ := of_consume accepted
   obtain ⟨d, v, u, a⟩ := decide _ _ _ _ _ _ ran
   cases hd : r.domain <;> rw [hd] at d domain <;> simp at d
-  cases hv : r.violation <;> rw [hv] at v violation <;> simp at v
-  cases hu : r.undefinedPost <;> rw [hu] at u undefinedPost <;> simp at u
-  cases ha : r.ambiguous <;> rw [ha] at a ambiguous <;> simp at a
-  exact o.model.strict (o.model.inhabited _ domain) (o.model.correct violation)
-    (o.model.defined undefinedPost) (o.model.unique ambiguous)
+  exact o.model.strict (o.model.inhabited _ domain) (o.model.correct (violation.empty v))
+    (o.model.defined (undefinedPost.empty u)) (o.model.unique (ambiguous.empty a))
 
 theorem pilotSound_of_links
     (decide : DecisionLink pilotUnit) (witness : WitnessLink pilotUnit)
@@ -287,7 +311,12 @@ theorem pilotSound_of_links
       | exact not_block (Returns.of_bind h).choose_spec.1
       | exact not_reject (Returns.of_bind h).choose_spec.1
       | split at h
-  · -- The loop over the four evidences, one turn at a time.
+  · -- Splits over the budget of the function only end in a refusal.
+    split at h
+    rotate_left
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_block bad).elim
+    -- The loop over the four evidences, one turn at a time.
     obtain ⟨_, loop, h⟩ := Returns.of_bind h
     have each := loop_evidence witness closure _ loop
     have domain := each ("domain_inhabited", o.model.domain, r.domain) (by simp)
@@ -312,23 +341,20 @@ private theorem facts_of {o : Obligation} {r : Record}
     (a : Established o.model.ambiguous r.ambiguous)
     (alt : ∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) :
     (∀ v, r.domain = .witness v → o.model.InhabitedDomain) ∧
-    (∀ w, r.domain = .closed w → o.model.domain.Empty) ∧
-    (∀ w, r.violation = .closed w → o.model.Correct) ∧
+    (r.domain.isClosed = true → o.model.domain.Empty) ∧
+    (r.violation.isClosed = true → o.model.Correct) ∧
     (∀ v, r.violation = .witness v → o.model.violation.eval v = true) ∧
-    (∀ w, r.undefinedPost = .closed w → o.model.Defined) ∧
+    (r.undefinedPost.isClosed = true → o.model.Defined) ∧
     (∀ v, r.undefinedPost = .witness v → o.model.undefinedPost.eval v = true) ∧
-    (∀ w, r.ambiguous = .closed w → o.model.Unique) ∧
+    (r.ambiguous.isClosed = true → o.model.Unique) ∧
     (∀ v, r.ambiguous = .witness v → o.model.ambiguous.eval v = true) ∧
     (∀ q e, o.alternative r.violation = some q → r.alternative = some e → Established q e) := by
-  refine ⟨fun x h => ?_, fun x h => ?_, fun x h => ?_, fun x h => ?_, fun x h => ?_,
-    fun x h => ?_, fun x h => ?_, fun x h => ?_, alt⟩
+  refine ⟨fun x h => ?_, d.empty, fun h => o.model.correct (v.empty h), fun x h => ?_,
+    fun h => o.model.defined (u.empty h), fun x h => ?_, fun h => o.model.unique (a.empty h),
+    fun x h => ?_, alt⟩
   · rw [h] at d; exact o.model.inhabited x d
-  · rw [h] at d; exact d
-  · rw [h] at v; exact o.model.correct v
   · rw [h] at v; exact v
-  · rw [h] at u; exact o.model.defined u
   · rw [h] at u; exact u
-  · rw [h] at a; exact o.model.unique a
   · rw [h] at a; exact a
 
 theorem pilotFacts_of_links (witness : WitnessLink pilotUnit) (closure : ClosureLink pilotUnit) :
@@ -346,10 +372,15 @@ theorem pilotFacts_of_links (witness : WitnessLink pilotUnit) (closure : Closure
       first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
     cases ha : r.ambiguous <;> rw [ha] at h <;> dsimp only at h <;>
       first | exact (not_block (Returns.of_bind h).choose_spec.1).elim | skip
-    refine ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp,
+    refine ⟨by simp, by simp [Evidence.isClosed], by simp [Evidence.isClosed], by simp,
+      by simp [Evidence.isClosed], by simp, by simp [Evidence.isClosed], by simp,
       fun q e hq _ => ?_⟩
     simp [Obligation.alternative] at hq
-  · obtain ⟨_, loop, h⟩ := Returns.of_bind h
+  · split at h
+    rotate_left
+    · obtain ⟨_, bad, _⟩ := Returns.of_bind h
+      exact (not_block bad).elim
+    obtain ⟨_, loop, h⟩ := Returns.of_bind h
     have each := loop_evidence witness closure _ loop
     have d := each ("domain_inhabited", o.model.domain, r.domain) (by simp)
     have v := each ("total_correctness", o.model.violation, r.violation) (by simp)

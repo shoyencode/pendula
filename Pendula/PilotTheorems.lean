@@ -91,7 +91,7 @@ private theorem accepted_of_confirm {check : Obligation → Record → Control B
     Returns (check o r) true := by
   unfold confirmWith at h
   have rest : ∀ strict, Returns (check o r) strict →
-      Returns (match replay_explain% unit o r strict with
+      Returns (match replay_explain% unit o r.reported strict with
         | .error reason => block "EVALUATOR_DISAGREEMENT" s!"{r.name}: {reason}"
         | .ok facts => pure facts) facts → Returns (check o r) true := by
     intro strict checked done
@@ -101,6 +101,8 @@ private theorem accepted_of_confirm {check : Obligation → Record → Control B
       cases Returns.of_pure done
       cases strict_of_explain _ answered proved
       exact checked
+  split at h
+  · exact (Returns.of_throw h).elim
   split at h
   · obtain ⟨_, _, h⟩ := Returns.of_bind h
     obtain ⟨strict, checked, h⟩ := Returns.of_bind h

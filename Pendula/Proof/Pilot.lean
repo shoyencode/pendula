@@ -506,6 +506,13 @@ def consume {α : Type} (remaining : IO.Ref Budget) (work : Work α) : Control �
   remaining.set left
   return value
 
+def closePaths (unit : UnitK) (remaining : IO.Ref Budget) (label : String)
+    (rows : Formula.Branches) (weights : Formula.Weights) : Control Unit := do
+  unless admissibleWeights rows weights do rejectCertificate "WEIGHTS_SHAPE"
+  for (branch, ws) in rows.zip weights do
+    unless ← consume remaining (closeBranch unit branch ws) do
+      rejectCertificate s!"K2_PILOT_CLOSURE {label}"
+
 def pilotEvidence (unit : UnitK) (remaining : IO.Ref Budget) (label : String)
     (q : Formula) (width : Nat) (e : Evidence) :
     Control Unit := do
@@ -513,11 +520,11 @@ def pilotEvidence (unit : UnitK) (remaining : IO.Ref Budget) (label : String)
   | .unknown => pure ()
   | .closed weights =>
     unless q.bounded do block "BRANCH_LIMIT"
-    let rows := q.branches true
-    unless admissibleWeights rows weights do rejectCertificate "WEIGHTS_SHAPE"
-    for (branch, ws) in rows.zip weights do
-      unless ← consume remaining (closeBranch unit branch ws) do
-        rejectCertificate s!"K2_PILOT_CLOSURE {label}"
+    closePaths unit remaining label (q.branches true) weights
+  | .split tree weights =>
+    unless treesFit [e] && (splitWork tree q maxSplitWork).isSome do block "BRANCH_LIMIT"
+    let some rows := Split.paths [] q tree | rejectCertificate "SPLIT_SHAPE"
+    closePaths unit remaining label rows weights
   | .witness values =>
     unless ← consume remaining (checkWitness unit q width values) do
       rejectCertificate s!"K2_PILOT_WITNESS {label}"
@@ -531,6 +538,7 @@ def pilotCheck (unit : UnitK) (remaining : IO.Ref Budget) (o : Obligation) (r : 
     let .unknown := r.ambiguous | block "INPUT_LIMIT" r.name
     unless r.alternative.isNone do rejectCertificate "ALTERNATIVE_SHAPE"
     return false
+  unless treesFit r.answers do block "BRANCH_LIMIT" r.name
   for (label, q, e) in [("domain_inhabited", o.model.domain, r.domain),
       ("total_correctness", o.model.violation, r.violation),
       ("postconditions_defined", o.model.undefinedPost, r.undefinedPost),
@@ -541,9 +549,8 @@ def pilotCheck (unit : UnitK) (remaining : IO.Ref Budget) (o : Obligation) (r : 
   | none, none => pure ()
   | _, _ => rejectCertificate "ALTERNATIVE_SHAPE"
   let inhabited := match r.domain with | .witness _ => true | _ => false
-  let closed := fun e : Evidence => match e with | .closed _ => true | _ => false
   consume remaining (decision unit "strict"
-    [inhabited, closed r.violation, closed r.undefinedPost, closed r.ambiguous])
+    [inhabited, r.violation.isClosed, r.undefinedPost.isClosed, r.ambiguous.isClosed])
 
 def preparePilot (unit : UnitK) (budget : Budget := {}) :
     IO (Obligation → Record → Control Bool) :=
