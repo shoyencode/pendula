@@ -26,6 +26,7 @@ import Pendula.TranslationTableUpdates
 import Pendula.TranslationClauses
 import Pendula.TranslationCall
 import Pendula.TranslationInduction
+import Pendula.TranslationConstants
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -99,6 +100,10 @@ run_cmd do
     `Pendula.Proof.clauses_sim,
     `Pendula.Proof.call_sim,
     `Pendula.Proof.simulates,
+    `Pendula.Proof.constant_translated,
+    `Pendula.Proof.Fixed.value,
+    `Pendula.Proof.Still.eval,
+    `Pendula.Proof.Leaves.run,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]
