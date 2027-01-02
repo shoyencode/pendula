@@ -5,6 +5,7 @@ import Pendula.PilotCauseTheorems
 import Pendula.PilotCauseReport
 import Pendula.PilotCauseEmpty
 import Pendula.ComparisonCauseEvidence
+import Pendula.ComparisonCauseTheorems
 import VerifyPendula
 
 /-!
@@ -313,6 +314,30 @@ example : ComparedEvidenceCauses = ∀ (check : Nat → Formula → Evidence →
       (r.2.2 = .refuted → ∃ f, r.2.1 = some f ∧ Shown id before a.decl after b.decl f) := rfl
 
 example : ComparedEvidenceCauses := comparedEvidenceCauses
+
+example : Compared = fun (old new : UnitK) (a b : Decl Ty) (f : Finding) =>
+    (∃ id ∈ ["COMP-1", "COMP-2", "BEHAVIOR"], Shown id old a new b f) ∨
+      (∃ id ∈ ["REVERSE-1", "REVERSE-2"], Shown id new b old a f) := rfl
+
+example : SideCause = fun (start : Search.Room) (old new : UnitK) (a b : Obligation)
+    (f : Finding) =>
+    (Cause old (Search.recordWithReasons a start).1.name a.decl
+      (Search.recordWithReasons a start).1 f ∨
+    Cause new (Search.recordWithReasons b start).1.name b.decl
+      (Search.recordWithReasons b start).1 f) := rfl
+
+example : ComparedFunctionCauses = ∀ (checkRecord : Obligation → Record → Control Bool)
+    (checkEvidence : Nat → Formula → Evidence → Control Unit) (a b : Obligation)
+    (old new : UnitK) (mutation : Bool) (start : Search.Room) (facts : FunctionReport),
+    Returns ((comparison_private% compareFunction) checkRecord checkEvidence a b old new
+      mutation start) facts →
+    (∀ f ∈ facts.diagnostics, f.witness = none ∨ f.issue.tag = "OPEN" ∨
+      Compared old new a.decl b.decl f ∨ SideCause start old new a b f) ∧
+    (facts.verdict = .refuted →
+      (∃ f ∈ facts.diagnostics, Compared old new a.decl b.decl f) ∨
+        ∃ f ∈ facts.diagnostics, f.issue.tag = "NOT_TOTAL") := rfl
+
+example : ComparedFunctionCauses := comparedFunctionCauses
 
 /-! ### The command -/
 
