@@ -247,7 +247,7 @@ theorem empty_sim (name : String) (typed : Typed s locals (.node t ty (.tableEmp
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty (.tableEmpty name) [])) := by
   cases typed with
-  | node shape _ =>
+  | node shape _ _ =>
     obtain ⟨table, _, rfl, rfl⟩ := shape
     rw [(semantics_unfolded% evaluate)] at h
     dsimp only at h
@@ -279,7 +279,7 @@ theorem get_sim (ih : ∀ d ≤ depth, Simulates v rt s d) (table key : K)
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty .tableGet [table, key])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨name, capacity, payload, record, tableTy, _, keyTy, rfl⟩ := shape
     have one : Typed s locals table := children (table, 0) (by simp)
     have two : Typed s locals key := children (key, 1) (by simp)

@@ -64,7 +64,7 @@ theorem number_sim (n : Int) (typed : Typed s locals (.node t ty (.number n) [])
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.number n) []) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty (.number n) [])) := by
   cases typed with
-  | node shape _ =>
+  | node shape _ _ =>
     obtain ⟨fits, rfl⟩ := shape
     rw [(semantics_unfolded% evaluate)] at h
     dsimp only at h
@@ -78,7 +78,7 @@ theorem boolean_sim (b : Bool) (typed : Typed s locals (.node t ty (.boolean b) 
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.boolean b) []) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty (.boolean b) [])) := by
   cases typed with
-  | node shape _ =>
+  | node shape _ _ =>
     obtain rfl : ty = .bool := shape
     rw [(semantics_unfolded% evaluate)] at h
     dsimp only at h
@@ -94,7 +94,7 @@ theorem ref_sim (name : String) (typed : Typed s locals (.node t ty (.ref name) 
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.ref name) []) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty (.ref name) [])) := by
   cases typed with
-  | node shape _ =>
+  | node shape _ _ =>
     have bound : ∃ x value,
         (((semantics% Context.locals) ctx).lookup name <|>
           ((semantics% Context.constants) ctx).lookup name) = some x ∧
@@ -128,7 +128,7 @@ theorem negate_sim (ih : Simulates v rt s depth) (a : K)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .negate [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .negate [a])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨bool, rfl⟩ := shape
     have child : Typed s locals a := children (a, 0) (by simp)
     rw [(semantics_unfolded% evaluate)] at h
@@ -153,7 +153,7 @@ theorem widen_sim (ih : Simulates v rt s depth) (a : K)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .widen [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .widen [a])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨small, rfl⟩ := shape
     have child : Typed s locals a := children (a, 0) (by simp)
     rw [(semantics_unfolded% evaluate)] at h
@@ -184,7 +184,7 @@ theorem bind_sim (ih : Simulates v rt s depth) (name : String) (first body : K)
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty (.bind name) [first, body])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain rfl : body.ty = ty := shape
     have one : Typed s locals first := children (first, 0) (by simp)
     have two : Typed s ((name, first.ty) :: locals) body := children (body, 1) (by simp)
@@ -208,7 +208,7 @@ theorem branch_sim (ih : Simulates v rt s depth) (guard yes no : K)
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty .branch [guard, yes, no])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨bool, same, other⟩ := shape
     have one : Typed s locals guard := children (guard, 0) (by simp)
     have two : Typed s locals yes := children (yes, 1) (by simp)
@@ -243,7 +243,7 @@ theorem field_sim (ih : Simulates v rt s depth) (name : String) (a : K)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.field name) [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty (.field name) [a])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨record, layout, kind, declared⟩ := shape
     have child : Typed s locals a := children (a, 0) (by simp)
     rw [(semantics_unfolded% evaluate)] at h
@@ -288,7 +288,7 @@ theorem success_sim (ih : Simulates v rt s depth) (a : K)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .success [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .success [a])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨payload, errors, rfl, output, same⟩ := shape
     have child : Typed s locals a := children (a, 0) (by simp)
     rw [(semantics_unfolded% evaluate)] at h
@@ -311,7 +311,7 @@ theorem failure_sim (reason : String) (typed : Typed s locals (.node t ty (.fail
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty (.failure reason) [])) := by
   cases typed with
-  | node shape _ =>
+  | node shape _ _ =>
     obtain ⟨payload, errors, rfl, _, member⟩ := shape
     rw [(semantics_unfolded% evaluate)] at h
     dsimp only at h

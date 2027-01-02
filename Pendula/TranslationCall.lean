@@ -21,27 +21,29 @@ namespace Pendula.Proof
 
 open Pendula.Front
 
-/-- The clauses and the body of `d` are typed against `program`, the declarations before it. -/
-structure Callee (records : List RecordDecl) (tables : List TableDecl) (declared program : Program)
-    (d : Decl Ty) : Prop where
-  earlier : Linked program declared
-  before : ∀ c ∈ d.clauses, c.pre = true →
-    Typed ⟨program, records, tables, d.output, false⟩
+/-- `d` was read against `before`, the declarations before it in `declared`. -/
+structure Callee (declared : Program) (before : Signature) (d : Decl Ty) : Prop where
+  earlier : Linked before.program declared
+  params : ∀ p ∈ d.params, Fine before.records p.2
+  before_ : ∀ c ∈ d.clauses, c.pre = true →
+    Typed ⟨before.program, before.records, before.tables, d.output, false⟩
       (d.params.map fun p => (p.1.text, p.2)) c.expr ∧ c.expr.ty = .bool
-  body : Typed ⟨program, records, tables, d.output, true⟩
+  body : Typed ⟨before.program, before.records, before.tables, d.output, true⟩
     (d.params.map fun p => (p.1.text, p.2)) d.body
   bodyTy : d.body.ty = d.output
   after : ∀ c ∈ d.clauses, c.pre = false →
-    Typed ⟨program, records, tables, d.output, false⟩
+    Typed ⟨before.program, before.records, before.tables, d.output, false⟩
       (("result", d.output) :: d.params.map fun p => (p.1.text, p.2)) c.expr ∧ c.expr.ty = .bool
 
-/-- Every function of `s.program` was read against an earlier part of that program, and so on. -/
+/-- The declarations of `s` have fine types, and every function of `s.program` was read against an
+earlier part of that program, and so on. -/
 inductive Checked : Signature → Prop
-  | mk {s : Signature} (before : String → Program)
+  | mk {s : Signature} (facts : Facts s) (before : String → Signature)
       (each : ∀ name d, s.program.find? (·.name.text == name) = some d → d.constant = false →
-        Callee s.records s.tables s.program (before name) d)
+        Callee s.program (before name) d)
       (deeper : ∀ name d, s.program.find? (·.name.text == name) = some d → d.constant = false →
-        Checked ⟨before name, s.records, s.tables, d.output, false⟩) : Checked s
+        Checked ⟨(before name).program, (before name).records, (before name).tables, d.output,
+          false⟩) : Checked s
 
 /-- The arguments of a call give the callee its names. -/
 private theorem params_env {v : Assignment} (params : List (Token × Ty)) {syms : List Sym}
@@ -104,31 +106,32 @@ private theorem Fails.called {α β : Type} (t : Token) {args : Nat → EvalM α
 
 /-- The translation of a called function does what `invoke` does on values that the arguments
 stand for. -/
-private theorem invoke_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
+private theorem invoke_sim {v : Assignment} {rt : Runtime} {depth : Nat}
     {ctx : semantics% Context} {d : Decl Ty} {site : Token} {syms : List Sym}
     {found : List Value} {w w' : semantics% Work} {out : Flow}
-    (ih : ∀ below ≤ depth, ∀ s' : Signature, Checked s' → s'.records = s.records →
-      s'.tables = s.tables → Simulates v rt s' below)
+    (ih : ∀ below ≤ depth, ∀ s' : Signature, Checked s' → Simulates v rt s' below)
     (callee : (semantics% Context.decl) ctx = d)
     (locals : (semantics% Context.locals) ctx = (d.params.map (·.1.text)).zip syms)
     (all : StandsAll v (d.params.map (·.2)) syms found)
-    {program : Program} (checked : Checked ⟨program, s.records, s.tables, d.output, false⟩)
-    (typed : Callee s.records s.tables s.program program d)
-    (constants : Constants v program ((semantics% Context.constants) ctx) rt.constants)
-    (translated : Linked program ((semantics% Context.program) ctx))
-    (evaluated : Linked program rt.program)
+    {declared : Program} {before : Signature}
+    (checked : Checked ⟨before.program, before.records, before.tables, d.output, false⟩)
+    (typed : Callee declared before d)
+    (constants : Constants v before.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked before.program ((semantics% Context.program) ctx))
+    (evaluated : Linked before.program rt.program)
     (h : (semantics% clauses) depth ctx ((semantics% pre) d) (some site)
       ((semantics% implementation) depth ctx) w = .ok (out, w')) :
     Sim v true d.output (out.run v) (fun below => invoke rt below site d found) := by
   have env := params_env d.params all
-  obtain ⟨_, before, body, bodyTy, after⟩ := typed
+  obtain ⟨_, _, pres, body, bodyTy, posts⟩ := typed
   have names : Env v (d.params.map fun p => (p.1.text, p.2))
       ((semantics% Context.locals) ctx) ((d.params.map (·.1.text)).zip found) := by
     rw [locals]
     exact env
-  have checkedBody : Checked ⟨program, s.records, s.tables, d.output, true⟩ := by
+  have checkedBody : Checked ⟨before.program, before.records, before.tables, d.output, true⟩ := by
     cases checked with
-    | mk earlier each deeper => exact .mk earlier each deeper
+    | mk facts earlier each deeper =>
+      exact .mk ⟨facts.records, facts.tables, facts.program, facts.output⟩ earlier each deeper
   have isPre : d.clauses.filter (·.pre == true) = (semantics% pre) d := by
     rw [(semantics_unfolded% pre)]
     exact List.filter_congr fun c _ => by cases c.pre <;> rfl
@@ -144,14 +147,14 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {s : Signature} {dept
     funext c
     simp only [checkOne, Bool.false_and, Bool.false_eq_true, ite_false]
   simp only [invoke.eq_def rt _ site d found, checkClauses_eq, isPre, isPost, siteless]
-  refine clauses_sim (s := ⟨program, s.records, s.tables, d.output, false⟩)
-    (fun below lt => ih below (Nat.le_of_lt lt) _ checked rfl rfl) rfl names constants translated
+  refine clauses_sim (s := ⟨before.program, before.records, before.tables, d.output, false⟩)
+    (fun below lt => ih below (Nat.le_of_lt lt) _ checked) rfl names constants translated
     evaluated (fun m m' u run => ?_) ((semantics% pre) d) depth w w' out (Nat.le_refl _)
     (fun c h => ?_) h
   rotate_left
   · rw [← isPre] at h
     obtain ⟨listed, is⟩ := member c true h
-    exact before c listed is
+    exact pres c listed is
   cases depth with
   | zero => rw [(semantics_unfolded% implementation)] at run; cases run
   | succ depth =>
@@ -159,7 +162,7 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {s : Signature} {dept
     dsimp only at run
     obtain ⟨result, m1, ran, run⟩ := started run
     rw [callee] at ran run
-    have sim := ih depth (by omega) _ checkedBody rfl rfl _ _ _ _ _ _ _ body names constants
+    have sim := ih depth (by omega) _ checkedBody _ _ _ _ _ _ _ body names constants
       translated evaluated ran
     rw [bodyTy] at sim
     have wrapped : Sim v true d.output (result.run v)
@@ -182,9 +185,9 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {s : Signature} {dept
     have bound : Env v (("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
         (("result", x) :: (semantics% Context.locals) ctx)
         (("result", value) :: (d.params.map (·.1.text)).zip found) := .cons stands names
-    refine clauses_sim (depth := depth) (s := ⟨program, s.records, s.tables, d.output, false⟩)
+    refine clauses_sim (depth := depth) (s := ⟨before.program, before.records, before.tables, d.output, false⟩)
       (locals := ("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
-      (fun below lt => ih below (Nat.le_succ_of_le (Nat.le_of_lt lt)) _ checked rfl rfl) rfl
+      (fun below lt => ih below (Nat.le_succ_of_le (Nat.le_of_lt lt)) _ checked) rfl
       ?locals ?constants ?translated evaluated (fun _ _ _ passed => ?passed)
       ((semantics% post) d) depth k k' z (Nat.le_refl _) (fun c h => ?typed) last
     case locals => exact bound
@@ -196,13 +199,12 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {s : Signature} {dept
     case typed =>
       rw [← isPost] at h
       obtain ⟨listed, is⟩ := member c false h
-      exact after c listed is
+      exact posts c listed is
 
 theorem call_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     {ctx : semantics% Context} {locals : List (String × Ty)} {values : Values} {t : Token}
     {ty : Ty} {w w' : semantics% Work} {out : Flow}
-    (ih : ∀ below ≤ depth, ∀ s' : Signature, Checked s' → s'.records = s.records →
-      s'.tables = s.tables → Simulates v rt s' below)
+    (ih : ∀ below ≤ depth, ∀ s' : Signature, Checked s' → Simulates v rt s' below)
     (checked : Checked s) (name : String) (args : List K)
     (typed : Typed s locals (.node t ty (.call name) args))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
@@ -213,7 +215,7 @@ theorem call_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty (.call name) args)) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨d, found, calls, function, rfl, argTys⟩ := shape
     have typed : ∀ a ∈ args, Typed s locals a := by
       intro a member
@@ -227,10 +229,10 @@ theorem call_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     simp only [evaluate.eq_def rt _ values (.node t d.output (.call name) args),
       evaluated _ _ found, List.mapM_subtype, List.unattach_attach, calls]
     cases checked with
-    | mk before each deeper =>
+    | mk facts before each deeper =>
       have here := each _ _ found function
       rcases arguments_sim names constants translated evaluated args depth [] _ _ _
-          (fun below lt => ih below (Nat.le_of_lt lt) s (.mk before each deeper) rfl rfl) typed h with
+          (fun below lt => ih below (Nat.le_of_lt lt) s (.mk facts before each deeper)) typed h with
         ⟨syms, values', m1, m2, u, all, gives, done, same⟩ | ⟨site, faulted, fails⟩
       · rw [List.reverse_nil, List.nil_append] at done
         rw [same]
