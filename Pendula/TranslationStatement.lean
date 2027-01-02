@@ -8,7 +8,8 @@ proves that the model says what the program does.
 
 `Faithful` is that link, input by input: on each assignment, the three flows of a
 model do what the evaluator of `Eval.lean` does on the inputs that the assignment
-stands for, and every well-typed input and result has its assignment. The
+stands for, every well-typed input and result has its assignment, and a model that
+accepts some assignment accepts one that stands for inputs. The
 evaluator gives the program its meaning here. `Translation` is what it is meant
 to give for a `PROVED` answer of `verify`: a strict model means a strict
 function. That `Faithful` gives `Translation`, and what it gives for claims of
@@ -139,17 +140,21 @@ def EntryAgrees (unit : UnitK) (d : Decl Ty) (args : List Value) : Exit → Prop
   | .fault _ => ∃ fuel e, readPre unit d args fuel = .error e ∧
       e.tag ≠ "PRECONDITION" ∧ e.tag ≠ "EVAL_LIMIT"
 
-/-- Running the function on `args` returns what the model returns, or stops where it stops. -/
+/-- Running the function on `args` returns what the model returns, a value of the return type, or
+stops where it stops. -/
 def BodyAgrees (unit : UnitK) (d : Decl Ty) (args : List Value) (v : Assignment) : Exit → Prop
   | .returned x => ∃ fuel result left,
       (invoke (runtime unit) fuel d.name d args).run fuel = .ok (result, left) ∧
-        Denotes v d.output x result
+        Denotes v d.output x result ∧ (evaluator_private% valueMatches) d.output result = true
   | _ => ∃ fuel e, (invoke (runtime unit) fuel d.name d args).run fuel = .error e ∧
       e.tag ≠ "EVAL_LIMIT"
 
-/-- Reading the postconditions on `args` and `result` does what the exit of the model says. -/
-def PostAgrees (unit : UnitK) (d : Decl Ty) (args : List Value) (result : Value) : Exit → Prop
-  | .returned _ => ∃ fuel left, readPost unit d args result fuel = .ok ((), left)
+/-- Reading the postconditions on `args` and `result` does what the exit of the model says. A value
+that the model returns stands for `result`. -/
+def PostAgrees (unit : UnitK) (d : Decl Ty) (args : List Value) (v : Assignment) (result : Value) :
+    Exit → Prop
+  | .returned x => (∃ fuel left, readPost unit d args result fuel = .ok ((), left)) ∧
+      Denotes v d.output x result
   | .outside => ∃ fuel e, readPost unit d args result fuel = .error e ∧ e.tag = "POSTCONDITION"
   | .fault _ => ∃ fuel e, readPost unit d args result fuel = .error e ∧
       e.tag ≠ "POSTCONDITION" ∧ e.tag ≠ "EVAL_LIMIT"
@@ -167,13 +172,14 @@ def PayloadInRange (d : Decl Ty) (v : Assignment) (right := false) : Prop :=
 /-- The model of `o` does on `v` what the evaluator does on `args`. `left` and `right` read the
 same postconditions, each on its own candidate result. -/
 structure Agrees (unit : UnitK) (o : Obligation) (v : Assignment) (args : List Value) : Prop where
+  typed : WellTyped o.decl args
   entry : EntryAgrees unit o.decl args (o.model.entry.run v)
   body : (o.model.entry.run v).accepted = true →
     BodyAgrees unit o.decl args v (o.model.checkedBody.run v)
   left : (o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v = .ok result →
-    PayloadInRange o.decl v → PostAgrees unit o.decl args result (o.model.left.run v)
+    PayloadInRange o.decl v → PostAgrees unit o.decl args v result (o.model.left.run v)
   right : (o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v true = .ok result →
-    PayloadInRange o.decl v true → PostAgrees unit o.decl args result (o.model.right.run v)
+    PayloadInRange o.decl v true → PostAgrees unit o.decl args v result (o.model.right.run v)
 
 /-- The link between the program and its models, input by input. -/
 def Faithful : Prop :=
@@ -185,7 +191,9 @@ def Faithful : Prop :=
         (evaluator_private% valueMatches) o.decl.output b = true →
         ∃ v w, inputs o.decl v = .ok w ∧ w.inputs.map (·.2) = args ∧
           candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b ∧
-          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true)
+          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true) ∧
+      (∀ v, (o.model.entry.run v).accepted = true →
+        ∃ v' w, inputs o.decl v' = .ok w ∧ (o.model.entry.run v').accepted = true)
 
 /-- The translation is right for `verify`: a strict model means a strict function. -/
 def Translation : Prop :=
