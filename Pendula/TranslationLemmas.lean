@@ -3,8 +3,9 @@ import Pendula.TranslationStatement
 /-!
 Two parts of `Translation` that hold of the ordinary definitions of `Semantics.lean`,
 on every assignment: sequencing (`next_run`), and the operators on numbers and
-Booleans (`binary_run`). Its file does not change: its private definitions are
-named from here.
+Booleans (`boolean_run`, `comparison_run`, `arithmetic_run`), but for `=`, `!=` and
+`implies`. The file of `Semantics.lean` does not change: its private definitions are named from
+here.
 -/
 
 set_option autoImplicit false
