@@ -12,12 +12,12 @@ stands for, every well-typed input and result has its assignment, and a model th
 accepts some assignment accepts one that stands for inputs. The
 evaluator gives the program its meaning here. `Translation` is what it is meant
 to give for a `PROVED` answer of `verify`: a strict model means a strict
-function. That `Faithful` gives `Translation`, and what it gives for claims of
-emptiness and for `diff`, is not proven either. The parser, the reader and the
+function, and `TranslationReduction.lean` proves that `Faithful` gives it. What
+`Faithful` gives for claims of emptiness and for `diff` is not proven. The parser, the reader and the
 compiler stay outside: there is no specification of the source text to compare
 them with.
 
-Neither statement is proven (issue #170). The functions that they speak about are all
+`Faithful` is not proven (issue #170). The functions that they speak about are all
 total, so that a proof can be written. `TranslationLemmas.lean` proves first parts of it.
 -/
 
