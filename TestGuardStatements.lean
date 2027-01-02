@@ -475,14 +475,16 @@ example : @PayloadInRange = fun (d : Decl Ty) (v : Assignment) (right : Bool) =>
           (d.inputSlots + if right then d.resultSlots else 0) = .ok x
     | _ => True := rfl
 
+example (d : Decl Ty) (v : Assignment) : PayloadInRange d v = PayloadInRange d v false := rfl
+
 example : ∀ (unit : UnitK) (o : Obligation) (v : Assignment) (args : List Value),
     Agrees unit o v args ↔
     WellTyped o.decl args ∧
     EntryAgrees unit o.decl args (o.model.entry.run v) ∧
     ((o.model.entry.run v).accepted = true →
       BodyAgrees unit o.decl args v (o.model.checkedBody.run v)) ∧
-    ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v = .ok result →
-      PayloadInRange o.decl v → PostAgrees unit o.decl args v result (o.model.left.run v)) ∧
+    ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v false = .ok result →
+      PayloadInRange o.decl v false → PostAgrees unit o.decl args v result (o.model.left.run v)) ∧
     ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v true = .ok result →
       PayloadInRange o.decl v true → PostAgrees unit o.decl args v result (o.model.right.run v)) :=
   fun _ _ _ _ => ⟨fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d, e⟩, fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d, e⟩⟩
@@ -494,8 +496,8 @@ example : Faithful = ∀ (f : Frozen) (tasks : List Obligation), obligations f =
         (evaluator_private% valueMatches) o.decl.output a = true →
         (evaluator_private% valueMatches) o.decl.output b = true →
         ∃ v w, inputs o.decl v = .ok w ∧ w.inputs.map (·.2) = args ∧
-          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b ∧
-          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true) ∧
+          candidate o.decl v false = .ok a ∧ candidate o.decl v true = .ok b ∧
+          PayloadInRange o.decl v false ∧ PayloadInRange o.decl v true) ∧
       (∀ v, (o.model.entry.run v).accepted = true →
         ∃ v' w, inputs o.decl v' = .ok w ∧ (o.model.entry.run v').accepted = true) := rfl
 
