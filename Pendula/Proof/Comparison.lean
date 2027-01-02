@@ -64,7 +64,8 @@ says about the other functions. So each function first gets the record without i
 its counterexamples, then its splits, only if the official checker accepts them within its
 kernel limit, and while the run and the file stay within theirs. A split that is left out
 proves nothing; only past `maxDiscardedWork` is another function's split not tried, and never a
-counterexample: such functions are returned beside the certificate. The kernel's count is the same
+counterexample. A function that it keeps from a proof is returned beside the certificate: one
+that the split left out could have proved. The kernel's count is the same
 wherever it runs; the run's count also has Lean's own allocations, so this stops a tenth
 short of its limit. -/
 def generateNoting (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
@@ -95,7 +96,10 @@ def generateNoting (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
     for o in tasks, r in better do
       let kept := records[i]?.map text
       if kept != some (text r) && r.hasSplit && discarded ≥ discards then
-        untried := untried.push r.name
+        let proves := fun (e : Evidence) => e.isClosed || e.isSplit
+        if r.domain matches .witness _ then
+          if [r.violation, r.undefinedPost, r.ambiguous].all proves then
+            untried := untried.push r.name
       else if kept != some (text r) then
         let longer := length - (kept.getD "").utf8ByteSize + (text r).utf8ByteSize
         if longer ≤ bytes then
@@ -120,8 +124,8 @@ def generate (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
     Control Certificate :=
   Prod.fst <$> generateNoting f bytes allocations discards
 
-/-- In the report of `prove`, a goal left open over the limits, in a function whose split was not
-tried, names that bound and not the limit of the formula: the function may well be proved in a
+/-- In the report of `prove`, a goal left open over the limits, in a function that the bound keeps
+from a proof, names that bound and not the limit of the formula: the function may be proved in a
 smaller source folder. The certificate does not say it, so `verify` cannot. -/
 def nameUntried (untried : List String) (report : Report) : Report :=
   {report with functions := report.functions.map fun f =>

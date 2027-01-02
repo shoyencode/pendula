@@ -185,8 +185,8 @@ certificate stay within theirs. Otherwise those questions stay open. A split
 that is thrown away this way has still cost its check. `prove` adds up this
 work, and past half the allocations of a run, where a check that ends on the
 kernel limit counts for a sixteenth of a run, it tries no other split: those
-questions stay open with `SPLIT_BUDGET`, and counterexamples are still looked
-for. `diff` and
+questions stay open, and counterexamples are still looked for. A function that a
+split left out this way could have proved says so with `SPLIT_BUDGET`. `diff` and
 `mutations` do the same by comparing again without splits. `verify` on a
 certificate that it is given is unchanged.
 

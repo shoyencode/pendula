@@ -250,6 +250,8 @@ that can be reconstructed or the absence of justification, without guessing why 
 producer stopped. One case differs in the report of `prove`: `SPLIT_BUDGET`
 says that the split of a function was not tried because too much work had
 already been thrown away on these sources, and that the function may be proved in
-a smaller source folder. `verify` on the same certificate says `BRANCH_LIMIT`.
+a smaller source folder. It is said only of a function that the split left out
+could have proved: not of a refuted one, nor of one with a question that the
+search could not settle. `verify` on the same certificate says `BRANCH_LIMIT`.
 Codes 0, 1, 2 and 3 refer to the check **requested**: preservation
 for `diff`, equivalence for `mutations`. No correction rate is deduced from them.

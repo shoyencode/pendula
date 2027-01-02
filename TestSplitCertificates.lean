@@ -369,15 +369,21 @@ private def testRoom (tmp : FilePath) : IO Unit := do
 -- A split that is thrown away costs its check: past `maxDiscardedWork`, `prove` tries no other
 -- (issue 143). The counterexamples are still looked for.
 private def testDiscarded (tmp : FilePath) : IO Unit := do
-  let f ← capture tmp "discarded" s!"module M; {ladder 16 6} {excluded 9 "small" "x"} {bad}"
+  -- Of the three after it, only `small` could have been proved: `wrong` is refuted, and a goal of
+  -- `big` is over the bounds of the search in any folder.
+  let wrong := s!"fn wrong(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let f ← capture tmp "discarded"
+    s!"module M; {ladder 16 6} {wrong} {excluded 35 "big" "x"} {excluded 9 "small" "x"} {bad}"
   let .ok (c, untried) ← (Pendula.Proof.generateNoting f (discards := 1)).run
     | throw <| IO.userError "no certificate"
-  check ((← verdicts (replay f c)) == ["INDETERMINATE", "INDETERMINATE", "REFUTED"])
+  check ((← verdicts (replay f c)) ==
+    ["INDETERMINATE", "REFUTED", "INDETERMINATE", "INDETERMINATE", "REFUTED"])
     "a split is tried after too much work was thrown away"
   let .ok report ← (replay f c).run | throw <| IO.userError "no report"
   let named := (Pendula.Proof.nameUntried untried report).functions.map fun r =>
     r.diagnostics.any (·.reason == some "SPLIT_BUDGET")
-  check (named == [false, true, false]) "the bound is not named on the function it left unsettled"
+  check (named == [false, false, false, true, false])
+    "the bound is not named on exactly the function that it keeps from a proof"
 
 -- Splits that no longer fit in the run are thrown away at little cost each: nine of them must not
 -- keep a smaller one, which fits, from being tried (issue 143, review).
