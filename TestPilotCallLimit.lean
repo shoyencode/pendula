@@ -1,11 +1,13 @@
 import Pendula.PilotCommand
 
 /-!
-K/2's limit for each call. It was 100,000 visits, which refused answers that the official
-checker accepts. A call above the new limit is still refused.
+K/2's limits. For each call it was 100,000 visits, which refused answers that the official
+checker accepts; a call above the new limit is still refused. A counterexample to a formula
+too large for the circuit is checked (issue 133), and a function over a limit is the only one
+left unchecked.
 -/
 
-open Pendula.Proof Pendula.Proof.Pilot
+open Pendula.Front Pendula.Snapshot Pendula.Proof Pendula.Proof.Pilot
 
 private def large : Nat := 2 ^ 60 - 1
 
@@ -33,3 +35,124 @@ private def expect (name got wanted : String) : IO Unit :=
   let f : Formula := .test ⟨⟨0, List.replicate maxSlots large⟩, Lin.const 0⟩
   expect "above" (answer (checkWitness pilotUnit f maxSlots
     (List.replicate maxSlots 4294967295))) "EVAL_LIMIT"
+
+/-! ### Formulas larger than the circuit -/
+
+private def yes : Formula := .test ⟨Lin.const 0, Lin.const 1⟩
+private def no : Formula := .test ⟨Lin.const 1, Lin.const 0⟩
+
+-- `leaf` on every side, `2 ^ (depth + 1) - 1` nodes.
+private def tree (op : Formula → Formula → Formula) (leaf : Formula) : Nat → Formula
+  | 0 => leaf
+  | n + 1 => op (tree op leaf n) (tree op leaf n)
+
+#eval do
+  -- 8,191 nodes go to the circuit, 8,193 and more are walked: the same answers.
+  -- Literals keep the test light; one comparison on the side still goes through the program.
+  let off := Formula.lit false
+  for big in [tree Formula.either off 12, Formula.neg (Formula.neg (tree Formula.either off 12)),
+      Formula.either (tree Formula.either off 12) no] do
+    for (q, wanted) in [(big, "false"), (Formula.neg big, "true"), (Formula.either big yes, "true"),
+        (Formula.both yes big, "false"), (Formula.both (Formula.neg big) (Formula.lit true), "true")] do
+      expect "large formula" (answer (checkWitness pilotUnit q 0 [])) wanted
+      expect "same as Lean" (toString (q.eval [])) wanted
+  -- Deeper than the circuit follows.
+  let deep := (List.range 20000).foldl (fun f _ => Formula.either f (Formula.lit false)) yes
+  expect "deep formula" (answer (checkWitness pilotUnit deep 0 [])) "true"
+
+/-! ### Whole programs -/
+
+private def capture (tmp : System.FilePath) (name source : String) : IO Frozen := do
+  let root := tmp / name
+  IO.FS.createDir root
+  IO.FS.writeFile (root / "M.pdl") source
+  IO.FS.createDirAll (tmp / "pds")
+  let .ok (_, f) ← captureFrozen root.toString (tmp / "pds").toString
+    | throw <| IO.userError s!"{name}: capture"
+  return f
+
+private def certificate (f : Frozen) : IO Certificate := do
+  let records := (← IO.ofExcept (obligations f)).map Search.record
+  return ⟨certificateFormat (formatFor f) records, f.id, ← sha256 f.unit.render, records⟩
+
+private def verdicts (action : Control Report) : IO String := do
+  match ← action.run with
+  | .ok report =>
+    return String.intercalate " "
+      (report.functions.map fun f => s!"{f.decl.name.text}={f.verdict.label}")
+  | .error failure => return s!"{failure.issue.tag} {failure.issue.detail}"
+
+-- Eight conditions in one contract: its counterexample has more than 8,192 nodes.
+private def wide : String :=
+  "fn w(x:I32, b:Bool) -> Result<I32, E1> ensures a: " ++
+    String.join (List.replicate 8 "if b then true else ") ++ "true; {ok(x)}"
+
+private def source (body : String) : String :=
+  s!"module M; {wide} fn good(x:I32) -> I32 ensures same: result=x; \{x} " ++
+    s!"fn bad(x:I32) -> I32 ensures same: result=x; \{{body}}"
+
+-- K/2's own check, except for one function, which meets a limit.
+private def limited (name detail : String) : IO (Obligation → Record → Control Bool) := do
+  let check ← preparePilot pilotUnit
+  let run ← IO.mkRef pilotRunBudget
+  return fun o r =>
+    if o.decl.name.text == name then budgeted run fun _ => block "K2_PILOT_LIMIT" detail
+    else check o r
+
+#eval IO.FS.withTempDir fun tmp => do
+  let f ← capture tmp "current" (source "99")
+  let c ← certificate f
+  expect "large counterexample" (← verdicts (replayWith (preparePilot pilotUnit) f c))
+    "M::w=REFUTED M::good=PROVED M::bad=REFUTED"
+  -- A limit leaves its function alone open, before or after a failure.
+  for name in ["M::w", "M::bad"] do
+    let got ← verdicts (replayWith (limited name "EVAL_LIMIT") f c)
+    expect name got (("M::w=REFUTED M::good=PROVED M::bad=REFUTED").replace
+      s!"{name}=REFUTED" s!"{name}=INDETERMINATE")
+  -- Never a proof.
+  expect "unchecked" (← verdicts (replayWith (limited "M::good" "EVAL_LIMIT") f c))
+    "M::w=REFUTED M::good=INDETERMINATE M::bad=REFUTED"
+  -- The end of the budget of the run still ends it.
+  expect "run budget" (← verdicts (replayWith (preparePilot pilotUnit {calls := 0}) f c))
+    "K2_PILOT_LIMIT PRIMITIVE_CALLS"
+  -- `diff` does the same, function by function. It does not compare uniqueness: `w` is compatible.
+  let old ← capture tmp "old" (source "x")
+  let checks : IO Comparison.Checks := do
+    let (record, evidence) ← Pendula.PilotCommand.pilotChecks pilotUnit
+    let run ← IO.mkRef pilotRunBudget
+    return (fun o r =>
+      if o.decl.name.text == "M::good" then budgeted run fun _ => block "K2_PILOT_LIMIT" "EVAL_LIMIT"
+      else record o r, evidence)
+  expect "diff" (← verdicts (Comparison.analyzeWith checks old f false))
+    "M::w=PROVED M::good=INDETERMINATE M::bad=REFUTED"
+
+/-! ### What a tool reads of an unchecked function -/
+
+-- The VS Code extension's server, which refuses a report whose statuses disagree.
+private def editorReads (report : System.FilePath) (snapshot : System.FilePath) : IO String := do
+  let read := "import importlib.util, json, pathlib, sys\n" ++
+    "spec = importlib.util.spec_from_file_location('lsp', 'tools/editor/pendula_lsp.py')\n" ++
+    "lsp = importlib.util.module_from_spec(spec)\n" ++
+    "spec.loader.exec_module(lsp)\n" ++
+    "path = pathlib.Path(sys.argv[2])\n" ++
+    "lsp.validate(json.loads(pathlib.Path(sys.argv[1]).read_text()), path.read_bytes(), path)\n" ++
+    "print('read')"
+  let out ← IO.Process.output
+    {cmd := "python3", args := #["-B", "-c", read, report.toString, snapshot.toString]}
+  return if out.exitCode == 0 then out.stdout.trimAscii.toString else out.stderr
+
+#eval IO.FS.withTempDir fun tmp => do
+  -- Two correct functions, one of them over a limit.
+  let f ← capture tmp "sound" ("module M; fn good(x:I32) -> I32 ensures same: result=x; {x} " ++
+    "fn other(x:I32) -> I32 ensures same: result=x; {x}")
+  let c ← certificate f
+  let .ok report ← (replayWith (limited "M::good" "EVAL_LIMIT") f c).run
+    | throw <| IO.userError "report"
+  let json := Pendula.Diagnostics.reportJson {} "verify" report
+  let statuses := ((json.getObjValD "diagnostics").getArr?.toOption.getD #[]).toList.map
+    fun (d : Lean.Json) => (d.getObjValD "status").compress
+  expect "diagnostic status" ((json.getObjValD "status").compress ++ " " ++ " ".intercalate statuses)
+    "\"INDETERMINATE\" \"INDETERMINATE\""
+  IO.FS.writeFile (tmp / "report.json") json.compress
+  expect "editor" (← editorReads (tmp / "report.json") (tmp / "pds" / s!"{f.id}.pds")) "read"
+

@@ -210,6 +210,18 @@ def confirmWith (check : Obligation → Record → Control Bool)
     | .error reason => block "EVALUATOR_DISAGREEMENT" s!"{r.name}: {reason}"
     | .ok facts => return facts
 
+/-- The report of a function that was not checked: it says why and claims nothing. -/
+def notChecked (d : Decl Ty) (failure : Failure) : FunctionReport :=
+  let finding := functionFinding d failure.issue.tag "check"
+  { decl := d, verdict := .indeterminate, goals := [], classification := some "LIMIT"
+    diagnostics := [{finding with issue := {finding.issue with detail := failure.issue.detail}}] }
+
+/-- A limit that concerns one function leaves that function alone not checked. -/
+def skipLimited (d : Decl Ty) (check : Control FunctionReport) (changes : List Change := []) :
+    Control FunctionReport :=
+  tryCatch check fun failure =>
+    if failure.oneFunction then pure {notChecked d failure with changes} else throw failure
+
 def replayWith (prepare : IO (Obligation → Record → Control Bool))
     (f : Frozen) (cert : Certificate) : Control Report := do
   unless cert.format == certificateFormat (formatFor f) cert.records && cert.snapshot == f.id do
@@ -222,7 +234,7 @@ def replayWith (prepare : IO (Obligation → Record → Control Bool))
   let check ← prepare
   let mut functions := #[]
   for o in tasks, r in cert.records do
-    functions := functions.push (← confirmWith check f.unit o r)
+    functions := functions.push (← skipLimited o.decl (confirmWith check f.unit o r))
   return {current := f, subject, functions := functions.toList}
 
 private def readProof (path : FilePath) : Control String := do

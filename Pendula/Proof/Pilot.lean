@@ -166,9 +166,9 @@ private theorem blockOffsets (width count i j : Nat) (row : i < count) (digit : 
   rw [Nat.succ_mul]
   exact Nat.add_lt_add_left digit _
 
-/- One budget for a whole certificate; running out of it refuses. A function such as a
-two-argument maximum takes 155,420 visits, so this covers about 1,280 of them. The official
-checker stops between 210 and 220 (`KERNEL_STEPS`). -/
+/- What one function, or one comparison, may take; over it, only that function is not checked.
+A function such as a two-argument maximum takes 155,420 visits, so this covers about 1,280 of
+them. The official checker stops between 210 and 220 (`KERNEL_STEPS`). -/
 def maxPilotSteps : Nat := 200000000
 
 /- Each call also has its own limit. K/2 has its own, above `defaultEvalFuel` of `pendula run`:
@@ -180,6 +180,10 @@ private def maxPilotFormulaDepth : Nat := 4096
 structure Budget where
   calls : Nat := maxPilotWorkItems
   steps : Nat := maxPilotSteps
+
+/-- The budget of a whole run: running out of it ends the run, as `maxRunAllocations` does for
+the official checker. It holds five functions that use all of theirs. -/
+def pilotRunBudget : Budget := {calls := 5 * maxPilotWorkItems, steps := 5 * maxPilotSteps}
 
 abbrev Work := StateT Budget (Except String)
 
@@ -445,13 +449,46 @@ def runCircuit (unit : UnitK) (code : List Int) (testAtom : Nat → Work Bool) :
     pc := next
   throw "CIRCUIT_SHAPE"
 
+/-- What is left of `room` instructions once `f` is compiled, if it can be: the circuit takes
+its code as one vector, one instruction for each node. -/
+def circuitRoom : Nat → Nat → Formula → Option Nat
+  | 0, _, _ => none
+  | _ + 1, 0, _ => none
+  | _ + 1, room + 1, .lit _ => some room
+  | _ + 1, room + 1, .test _ => some room
+  | depth + 1, room + 1, .neg a => circuitRoom depth room a
+  | depth + 1, room + 1, .both a b | depth + 1, room + 1, .either a b =>
+    (circuitRoom depth room a).bind fun left => circuitRoom depth left b
+
+/-- A formula too large for the circuit: its operators are walked here, and the K/2 program
+still computes each comparison. Both stop as soon as one side decides. -/
+def walkFormula (atom : Row → Work Bool) : Formula → Work Bool
+  | .lit b => do charge; return b
+  | .test r => do charge; atom r
+  | .neg a => do charge; return !(← walkFormula atom a)
+  | .both a b => do
+    charge
+    if ← walkFormula atom a then walkFormula atom b else return false
+  | .either a b => do
+    charge
+    if ← walkFormula atom a then return true else walkFormula atom b
+
+/-- The value of `f` on values of the right shape: by the circuit if it can hold `f`. -/
+def checkShaped (unit : UnitK) (f : Formula) (values : Assignment) : Work Bool :=
+  let atom := fun (row : Row) => do
+    le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
+  if (circuitRoom maxPilotFormulaDepth maxVectorItems f).isNone then
+    walkFormula atom f
+  else do
+    let (code, atoms) ← compileFormula maxPilotFormulaDepth #[] f
+    runCircuit unit code fun i => do
+      let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
+      atom row
+
 def checkWitness (unit : UnitK) (f : Formula) (width : Nat) (values : Assignment) :
     Work Bool := do
   unless witnessShape width values do throw "WITNESS_SHAPE"
-  let (code, atoms) ← compileFormula maxPilotFormulaDepth #[] f
-  runCircuit unit code fun i => do
-    let some row := atoms[i]? | throw "CIRCUIT_SHAPE"
-    le unit (← evalLin unit row.lhs values) (← evalLin unit row.rhs values)
+  checkShaped unit f values
 
 private def columnArgs (lhs rhs weights : List Nat) (strict : Bool) : Work (List Value) := do
   let left := lhs.map digits
@@ -552,9 +589,37 @@ def pilotCheck (unit : UnitK) (remaining : IO.Ref Budget) (o : Obligation) (r : 
   consume remaining (decision unit "strict"
     [inhabited, r.violation.isClosed, r.undefinedPost.isClosed, r.ambiguous.isClosed])
 
-def preparePilot (unit : UnitK) (budget : Budget := {}) :
-    IO (Obligation → Record → Control Bool) :=
-  return pilotCheck unit (← IO.mkRef budget)
+/-- What one check may take, out of what is left of the run. -/
+def ownBudget (left : Budget) : Budget :=
+  {calls := min left.calls maxPilotWorkItems, steps := min left.steps maxPilotSteps}
+
+/-- The limit belongs to this function alone: it does not come from the end of the run's budget. -/
+def ownLimit (left : Budget) (failure : Failure) : Bool :=
+  failure.issue.tag == "K2_PILOT_LIMIT" &&
+  !(failure.issue.detail == "PILOT_STEPS" && left.steps < maxPilotSteps) &&
+  !(failure.issue.detail == "PRIMITIVE_CALLS" && left.calls < maxPilotWorkItems)
+
+/-- `check` with its own budget, charged to the budget of the run. A failed check does not say
+what it had used, so it is charged the whole of it. -/
+def budgeted {α : Type} (run : IO.Ref Budget) (check : IO.Ref Budget → Control α) : Control α := do
+  let left ← run.get
+  let own := ownBudget left
+  let remaining ← IO.mkRef own
+  let result : Except Failure α ← (check remaining).run
+  let unused ← remaining.get
+  let after : Budget := match result with
+    | .error _ => ⟨0, 0⟩
+    | .ok _ => unused
+  run.set {calls := left.calls - (own.calls - after.calls),
+           steps := left.steps - (own.steps - after.steps)}
+  match result with
+  | .ok value => return value
+  | .error failure => throw {failure with oneFunction := ownLimit left failure}
+
+def preparePilot (unit : UnitK) (budget : Budget := pilotRunBudget) :
+    IO (Obligation → Record → Control Bool) := do
+  let run ← IO.mkRef budget
+  return fun o r => budgeted run fun remaining => pilotCheck unit remaining o r
 
 def loadPilot : Control UnitK := do
   unless Lean.versionString == "4.37.1" &&

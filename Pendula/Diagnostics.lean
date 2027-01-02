@@ -319,7 +319,7 @@ def findingJson (o : Options) (sources : List Snapshot.Input) (f : Finding)
   let m := message o e.tag
   Json.mkObj [
     ("code", toJson m.code), ("kind", toJson e.tag), ("severity", .str "error"),
-    ("status", toJson (if e.tag == "OPEN" || e.tag == "NOT_TOTAL" then "INDETERMINATE" else status)),
+    ("status", toJson (if ["OPEN", "NOT_TOTAL", "K2_PILOT_LIMIT"].contains e.tag then "INDETERMINATE" else status)),
     ("category", toJson m.category), ("message", toJson m.text), ("suggestion", toJson m.suggestion),
     ("function", toJson (f.operation <|> e.owner)), ("owner", toJson e.owner),
     ("sourceVersion", .str (if f.baseline then "baseline" else "current")),
