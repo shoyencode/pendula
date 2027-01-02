@@ -135,9 +135,9 @@ private theorem plain_of_params (params : List (Token × Ty)) :
       exact plain_of_symbolic _ _ _ read
     · exact ih mid (ys, last) next p member
 
-private abbrev declOf (ctx : semantics% Context) : Decl Ty := (semantics% Context.decl) ctx
+abbrev declOf (ctx : semantics% Context) : Decl Ty := (semantics% Context.decl) ctx
 
-private theorem plain_of_describe (ctx : semantics% Context) (w w' : semantics% Work)
+theorem plain_of_describe (ctx : semantics% Context) (w w' : semantics% Work)
     (model : Model) (h : ((semantics% describe) ctx).run w = .ok (model, w')) :
     (∀ p ∈ (declOf ctx).params, Plain p.2) ∧ PlainOutput (declOf ctx).output := by
   rw [semantics_unfolded% describe] at h
@@ -185,17 +185,25 @@ private theorem named_ok {α : Type} {x : Except String α} {f : String → Stri
   | error e => cases h
   | ok a => cases h; rfl
 
-/-- The parameters and the result of an obligation have types that an assignment can hold. -/
-theorem plain_obligations (f : Snapshot.Frozen) (tasks : List Obligation)
+/-- Each obligation comes from one run of `describe`. -/
+theorem described (f : Snapshot.Frozen) (tasks : List Obligation)
     (h : obligations f = .ok tasks) :
-    ∀ o ∈ tasks, (∀ p ∈ o.decl.params, Plain p.2) ∧ PlainOutput o.decl.output := by
+    ∀ o ∈ tasks, ∃ (ctx : semantics% Context) (w w' : semantics% Work) (model : Model),
+      ((semantics% describe) ctx).run w = .ok (model, w') ∧ o.decl = declOf ctx ∧
+        o.model = model.budgeted ∧
+        o.sites = if model.fits then (semantics% Work.sites) w'
+          else #[Obligation.overBudgetSite] := by
   unfold obligations at h
   obtain ⟨_, _, h⟩ := ok_of_bind h
   dsimp only at h
   obtain ⟨last, loop, h⟩ := ok_of_bind h
   have kept := forIn_keeps loop
     (fun s : List (String × Sym) × Array Obligation => ∀ o ∈ s.2.toList,
-      (∀ p ∈ o.decl.params, Plain p.2) ∧ PlainOutput o.decl.output) ?turn
+      ∃ (ctx : semantics% Context) (w w' : semantics% Work) (model : Model),
+        ((semantics% describe) ctx).run w = .ok (model, w') ∧ o.decl = declOf ctx ∧
+          o.model = model.budgeted ∧
+          o.sites = if model.fits then (semantics% Work.sites) w'
+            else #[Obligation.overBudgetSite]) ?turn
     (fun o member => by cases member)
   case turn =>
     intro d s step ran
@@ -215,17 +223,26 @@ theorem plain_obligations (f : Snapshot.Frozen) (tasks : List Obligation)
           exact ⟨_, rfl, id⟩
         · obtain ⟨_, bad, _⟩ := ok_of_bind ran
           cases bad
-    · obtain ⟨⟨model, work⟩, described, ran⟩ := ok_of_bind ran
+    · obtain ⟨⟨model, work⟩, ran', ran⟩ := ok_of_bind ran
       cases ran
       refine ⟨_, rfl, fun before o member => ?_⟩
       simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
       rcases member with member | rfl
       · exact before o member
-      · exact plain_of_describe _ _ _ _ (named_ok described)
+      · exact ⟨_, _, _, _, named_ok ran', rfl, rfl, rfl⟩
   split at h
   · obtain ⟨_, bad, _⟩ := ok_of_bind h
     cases bad
   cases h
   exact kept
+
+/-- The parameters and the result of an obligation have types that an assignment can hold. -/
+theorem plain_obligations (f : Snapshot.Frozen) (tasks : List Obligation)
+    (h : obligations f = .ok tasks) :
+    ∀ o ∈ tasks, (∀ p ∈ o.decl.params, Plain p.2) ∧ PlainOutput o.decl.output := by
+  intro o member
+  obtain ⟨ctx, w, w', model, ran, same, _⟩ := described f tasks h o member
+  rw [same]
+  exact plain_of_describe ctx w w' model ran
 
 end Pendula.Proof
