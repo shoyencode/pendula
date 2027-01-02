@@ -150,6 +150,44 @@ private theorem prerequisites {check : Obligation → Record → Control Bool}
     | (simp [Evidence.isClosed] at proved; done)
     | exact ⟨known.1 _ d, known.2.2.1 (by rw [v]; rfl), known.2.2.2.2.1 (by rw [u]; rfl)⟩
 
+/-- A function with no refutation is not interrupted in silence: the answer comes from `check`. -/
+private theorem checked_of_open {α : Type} {unchecked : Failure → α} {check : Control α} {value : α}
+    (h : Returns (openAtLimit false unchecked check) value) : Returns check value := by
+  obtain ⟨before, after, h⟩ := h
+  refine ⟨before, after, ?_⟩
+  change EST.bind check.run _ before = _ at h
+  change check.run before = _
+  unfold EST.bind at h
+  split at h
+  · rename_i result middle first
+    cases result with
+    | ok answer =>
+      cases h
+      exact first
+    | error failure =>
+      dsimp only at h
+      split at h
+      · rename_i both
+        simp at both
+      · cases h
+  · cases h
+
+private theorem ran_of_mapped {α : Type} {check : Control α} {value : α}
+    (h : Returns (Except.ok (ε := Failure) <$> check) (Except.ok value)) : Returns check value := by
+  obtain ⟨before, after, h⟩ := h
+  refine ⟨before, after, ?_⟩
+  change EST.bind check.run _ before = _ at h
+  change check.run before = _
+  unfold EST.bind at h
+  split at h
+  · rename_i result middle first
+    cases result with
+    | ok answer =>
+      cases h
+      exact first
+    | error failure => cases h
+  · cases h
+
 private theorem proved_function {checkRecord : Obligation → Record → Control Bool}
     {checkEvidence : Nat → Formula → Evidence → Control Unit}
     (records : ∀ o r strict, Returns (checkRecord o r) strict →
@@ -188,7 +226,8 @@ private theorem proved_function {checkRecord : Obligation → Record → Control
     all_goals exact (both rfl).elim
   obtain ⟨oldOk, newOk⟩ := combine_eq_proved status
   have first := prerequisites records old a oldFacts oldRan oldOk
-  have second := prerequisites records current b newFacts newRan newOk
+  rw [oldOk] at newRan
+  have second := prerequisites records current b newFacts (checked_of_open newRan) newOk
   refine ⟨fun o which => which.elim (fun same => same ▸ first) (fun same => same ▸ second), ?_⟩
   split at h
   all_goals
@@ -204,15 +243,31 @@ private theorem proved_function {checkRecord : Obligation → Record → Control
         split
         all_goals
           intro step ran
-          obtain ⟨⟨goal, finding, status⟩, asked, ran⟩ := Returns.of_bind ran
-          have kept : s.2.2.1.combine status = .proved →
-              s.2.2.1 = .proved ∧ x.2.Empty := fun low => by
-            obtain ⟨start, here⟩ := combine_eq_proved low
-            subst here
-            exact ⟨start, proved_evidence evidences _ _ _ _ _ _ _ _ _ asked⟩
-          split at ran
-          all_goals
-            split at ran
+          obtain ⟨answered, asked, ran⟩ := Returns.of_bind ran
+          cases answered with
+          | error failure =>
+            -- A comparison that a limit interrupted is open.
+            dsimp only at ran
+            repeat' split at ran
+            all_goals
+              cases Returns.of_pure ran
+              refine ⟨_, rfl, fun low => ?_⟩
+              obtain ⟨_, here⟩ := combine_eq_proved low
+              cases here
+          | ok answer =>
+            obtain ⟨goal, finding, status⟩ := answer
+            have kept : s.2.2.1.combine status = .proved →
+                s.2.2.1 = .proved ∧ x.2.Empty := fun low => by
+              obtain ⟨start, here⟩ := combine_eq_proved low
+              subst here
+              refine ⟨start, ?_⟩
+              first
+              | exact nomatch Returns.of_pure asked
+              | rw [start] at asked
+                have evaluated := ran_of_mapped (checked_of_open asked)
+                split at evaluated <;> exact proved_evidence evidences _ _ _ _ _ _ _ _ _ evaluated
+            dsimp only at ran
+            repeat' split at ran
             all_goals
               cases Returns.of_pure ran
               exact ⟨_, rfl, kept⟩) _ _ _ loop proved).2
