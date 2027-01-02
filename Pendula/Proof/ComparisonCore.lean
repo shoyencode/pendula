@@ -152,6 +152,18 @@ private def evidence (check : Nat → Formula → Evidence → Control Unit) (id
     clauses := site.toList, baseline := if isDomain then reverse else id == "COMP-2" }
   return ({id, status := "REFUTED", formula := q, witness := some witness}, some finding, .refuted)
 
+/-- Once a function is `refuted`, a limit of its own hides nothing found before: `unchecked` says
+what it interrupted. -/
+def openAtLimit {α : Type} (refuted : Bool) (unchecked : Failure → α) (check : Control α) : Control α :=
+  tryCatch check fun failure =>
+    if failure.oneFunction && refuted then pure (unchecked failure) else throw failure
+
+private def openComparison (d : Decl Ty) (id : String) (q : Formula) (failure : Failure) :
+    Goal × Option Finding × Verdict :=
+  let finding := functionFinding d failure.issue.tag id
+  ({id, status := "INDETERMINATE", formula := q},
+    some {finding with issue := {finding.issue with detail := failure.issue.detail}}, .indeterminate)
+
 private def compareFunction (checkRecord : Obligation → Record → Control Bool)
     (checkEvidence : Nat → Formula → Evidence → Control Unit) (a b : Obligation)
     (old current : UnitK) (mutation : Bool) (start : Search.Room := {}) : Control FunctionReport := do
@@ -159,8 +171,9 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
   let (oldRecord, oldReasons) := Search.recordWithReasons a start
   let (newRecord, newReasons) := Search.recordWithReasons b start
   let oldFacts ← confirmWith checkRecord old a oldRecord
-  let newFacts ← confirmWith checkRecord current b newRecord
   let oldStatus := prerequisiteVerdict oldRecord
+  let newFacts ← openAtLimit (oldStatus == .refuted) (notChecked b.decl)
+    (confirmWith checkRecord current b newRecord)
   let status := oldStatus.combine (prerequisiteVerdict newRecord)
   if status != .proved then
     -- Keep one declaration and its goals for coverage, but report both sides.
@@ -195,12 +208,21 @@ private def compareFunction (checkRecord : Obligation → Record → Control Boo
       ("REVERSE-2", lostGuarantee b.model a.model), ("BEHAVIOR", comparedBody a.model b.model)]
   -- The splits of all the comparisons of a function share one budget.
   let mut room := start
+  -- The limit that stopped the comparisons of a refuted function: the next ones are not run.
+  let mut met : Option Failure := none
   for (id, q) in requests do
     let found := Search.withCounterexample start room (searched id a b q ·)
     room := room.after q found.1
-    let (goal, finding, status) ← if id.startsWith "REVERSE" then
+    let compared := if id.startsWith "REVERSE" then
       evidence checkEvidence id b a current old q found
     else evidence checkEvidence id a b old current q found
+    let answered ← match met with
+      | some failure => pure (Except.error failure)
+      | none => openAtLimit (result == .refuted) Except.error (Except.ok <$> compared)
+    if let .error failure := answered then met := some failure
+    let (goal, finding, status) := match answered with
+      | .ok answer => answer
+      | .error failure => openComparison b.decl id q failure
     goals := goals.push goal
     if let some f := finding then findings := findings.push f
     if status == .refuted && result != .refuted then

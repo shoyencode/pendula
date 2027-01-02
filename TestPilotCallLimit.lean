@@ -194,3 +194,56 @@ private def editorReads (report : System.FilePath) (snapshot : System.FilePath) 
   IO.FS.writeFile (tmp / "report.json") json.compress
   expect "editor" (← editorReads (tmp / "report.json") (tmp / "pds" / s!"{f.id}.pds")) "read"
 
+/-! ### A refutation found before a limit stays in the report -/
+
+-- One of K/2's checks, of a record or of a comparison, meets a limit from its second call on.
+private def second (records : Bool) : IO Comparison.Checks := do
+  let (record, evidence) ← Pendula.PilotCommand.pilotChecks pilotUnit
+  let run ← IO.mkRef pilotRunBudget
+  let calls ← IO.mkRef 0
+  let met : Control Unit := budgeted run fun _ => block "K2_PILOT_LIMIT" "EVAL_LIMIT"
+  let late : Control Bool := do
+    calls.modify (· + 1)
+    return (← calls.get) > 1
+  let lateRecord := fun (o : Obligation) (r : Record) => do
+    if ← late then
+      met
+    record o r
+  let lateEvidence := fun (w : Nat) (q : Formula) (e : Evidence) => do
+    if ← late then
+      met
+    evidence w q e
+  return if records then (lateRecord, evidence) else (record, lateEvidence)
+
+private def said (report : Report) : String :=
+  "; ".intercalate <| report.functions.map fun f =>
+    let goals := f.goals.map fun (g : Goal) => s!"{g.id}={g.status}"
+    let tags := f.diagnostics.map fun (d : Finding) => d.issue.tag
+    s!"{f.verdict.label} {f.classification.getD "-"} [{" ".intercalate goals}] [{" ".intercalate tags}]"
+
+private def compared (checks : IO Comparison.Checks) (old new : Frozen) (mutation : Bool) : IO Report := do
+  let .ok report ← (Comparison.analyzeWith checks old new mutation).run
+    | throw <| IO.userError "the run ends"
+  return report
+
+#eval IO.FS.withTempDir fun tmp => do
+  let program := fun (pre post : String) =>
+    s!"module M; fn f(x:I32) -> I32 requires any: {pre}; ensures same: result={post}; \{x}"
+  let old ← capture tmp "old" (program "true" "x")
+  let narrow ← capture tmp "narrow" (program "x<10" "x")
+  let diff ← compared (second false) old narrow false
+  expect "diff" (said diff)
+    "REFUTED BREAKING [COMP-1=REFUTED COMP-2=INDETERMINATE] [COMP-1 K2_PILOT_LIMIT]"
+  -- The comparisons after the limit are not run.
+  expect "mutations" (said (← compared (second false) old narrow true))
+    ("REFUTED CONTRACT_BREAKING [COMP-1=REFUTED COMP-2=INDETERMINATE REVERSE-1=INDETERMINATE " ++
+      "REVERSE-2=INDETERMINATE BEHAVIOR=INDETERMINATE] " ++
+      "[COMP-1 K2_PILOT_LIMIT K2_PILOT_LIMIT K2_PILOT_LIMIT K2_PILOT_LIMIT]")
+  -- Without a refutation found before it, the limit leaves the function unchecked, as before.
+  expect "nothing found" (said (← compared (second false) old old false))
+    "INDETERMINATE LIMIT [] [K2_PILOT_LIMIT]"
+  -- A refuted old version stays refuted when the check of the new one meets a limit.
+  let wrong ← capture tmp "wrong" (program "true" "99")
+  let both := said (← compared (second true) wrong old false)
+  expect "old version" s!"{both.startsWith "REFUTED PREREQUISITE_REFUTED"} {(both.splitOn "K2_PILOT_LIMIT").length - 1}"
+    "true 1"
