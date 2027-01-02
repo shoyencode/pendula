@@ -327,6 +327,36 @@ private def testBounds (tmp : FilePath) : IO Unit := do
   check (Search.search 1 (goal 18)).1.isSplit "a split within the work of the search"
   check ((Search.search 1 (goal 20)).2 == some "BRANCH_LIMIT") "the work of a search is not bounded"
 
+-- The eliminations of one search are bounded too, with or without a split: a path that does not
+-- close costs one and takes nothing else from the room (issue 167).
+private def testElimination (tmp : FilePath) : IO Unit := do
+  let big ← only (← capture tmp "costly" s!"module M; {excluded 12 "big" "x"}")
+  let search := fun (room : Search.Room) => Search.search big.slots big.model.violation room
+  check ((search {}).1.isSplit && (search {elimination := 0}).2 == some "BRANCH_LIMIT")
+    "the eliminations of a split search are not bounded"
+  let small ← only (← capture tmp "cheap" "module M; fn f(x:I32) -> I32 ensures same: result=x; {x}")
+  let search := fun (room : Search.Room) => Search.search small.slots small.model.violation room
+  check ((search {}).1.isClosed && (search {elimination := 0}).2 == some "ELIMINATION_LIMIT")
+    "the eliminations of a search without a split are not bounded"
+
+-- A bound of 25,000,000 on eliminations took a proof from the first function and a counterexample from
+-- the second (issue 167, review). Each has seven conditions `a + b + c != d + e + f` over its inputs.
+private def summed (inputs : Nat) (sums : List (List Nat)) (body : String) : String :=
+  let params := ",".intercalate ((List.range inputs).map fun i => s!"x{i}:I32")
+  let sum := fun (xs : List Nat) => "+".intercalate (xs.map fun i => s!"as_int(x{i})")
+  let conditions := sums.mapIdx fun j xs => s!"requires r{j}: {sum (xs.take 3)} != {sum (xs.drop 3)};"
+  s!"module M; fn f({params}) -> Bool {" ".intercalate conditions} ensures a: result=true; \{{body}}"
+
+private def testKeptAnswers (tmp : FilePath) : IO Unit := do
+  let proved ← only (← capture tmp "kept14" (summed 14 [[1, 11, 7, 1, 10, 9], [3, 6, 0, 8, 10, 1], [7, 4, 3, 10, 2, 11], [11, 4, 13, 11, 9, 3], [10, 13, 5, 8, 11, 4], [10, 3, 6, 5, 10, 0], [5, 10, 2, 4, 0, 13]] "true"))
+  check (Search.search proved.slots proved.model.ambiguous).1.isSplit "a proof is lost"
+  -- `false` on inputs that are equal in pairs.
+  let pairs := " and ".intercalate ((List.range 14).map fun i => s!"x{2*i}=x{2*i+1}")
+  let wrong ← only (← capture tmp "pairs28"
+    (summed 28 [[17, 0, 22, 21, 18, 11], [1, 24, 8, 20, 17, 0], [1, 12, 21, 8, 12, 17], [14, 23, 3, 6, 23, 27], [15, 8, 10, 1, 27, 19], [0, 17, 27, 16, 24, 4], [11, 21, 22, 0, 21, 11]] s!"not ({pairs} and x1>x2 and x3>x4)"))
+  check ((Search.search wrong.slots wrong.model.violation).1 matches .witness _)
+    "a counterexample is lost"
+
 -- A price ladder of `steps` on `y`, with `n` excluded values of `x`: its split is within the
 -- bounds of the search and over the kernel limit of the official checker (issue 67, review).
 private def ladder (n steps : Nat) : String :=
@@ -503,6 +533,8 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testWork tmp
   testSearch tmp
   testBounds tmp
+  testElimination tmp
+  testKeptAnswers tmp
   testHeavy tmp
   testRoom tmp
   testDiscarded tmp
