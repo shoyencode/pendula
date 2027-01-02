@@ -1,4 +1,5 @@
 import Pendula.Proof.Certificate
+import Std.Data.HashMap
 
 set_option autoImplicit false
 
@@ -6,15 +7,30 @@ namespace Pendula.Proof.Search
 
 -- Untrusted search over offset + dot(coeff, inputs) <= 0. The weights
 -- remember how each derived row follows from the original inequalities.
+private inductive Origin where
+  | given (i : Nat)
+  | sum (a : Nat) (x : Origin) (b : Nat) (y : Origin)
+
+-- A derived row shares the rows that it comes from, and this walks each share again. Every leaf
+-- adds at least 1 to `copies`, so it stays small where it is called: up to `maxCopies`.
+private def Origin.add (times : Nat) : Origin → Array Nat → Array Nat
+  | .given i, w => w.modify i (· + times)
+  | .sum a x b y, w => y.add (times * b) (x.add (times * a) w)
+
 private structure Constraint where
   offset : Int
   coeff : List Int
-  weights : List Nat
+  copies : Nat -- the sum of its weights
+  origin : Origin
 
-private def constraint (width count i : Nat) (row : Row) : Constraint :=
+-- Above `maxCopies` the caller refuses the weights, so they are not written out.
+private def Constraint.weights (count : Nat) (r : Constraint) : List Nat :=
+  if r.copies > maxCopies then [r.copies] else (r.origin.add 1 (Array.replicate count 0)).toList
+
+private def constraint (width i : Nat) (row : Row) : Constraint :=
   let coeff := (List.range width).map fun j =>
     Int.ofNat (row.lhs.coeff[j]?.getD 0) - Int.ofNat (row.rhs.coeff[j]?.getD 0)
-  ⟨Int.ofNat row.lhs.bias - Int.ofNat row.rhs.bias, coeff, (List.replicate count 0).set i 1⟩
+  ⟨Int.ofNat row.lhs.bias - Int.ofNat row.rhs.bias, coeff, 1, .given i⟩
 
 private def head (r : Constraint) := r.coeff.headD 0
 
@@ -25,7 +41,7 @@ private def eliminate (upper lower : Constraint) : Constraint :=
   let combine := fun (x y : Int) => Int.ofNat a * x + Int.ofNat b * y
   ⟨combine upper.offset lower.offset,
     List.zipWith combine upper.coeff.tail lower.coeff.tail,
-    List.zipWith (fun x y => a * x + b * y) upper.weights lower.weights⟩
+    a * upper.copies + b * lower.copies, .sum a upper.origin b lower.origin⟩
 
 private def choose (rows : List Constraint) (tail : Assignment) : Option Nat := do
   let mut lo : Int := 0
@@ -46,18 +62,27 @@ private inductive Result where
   | stuck
   | limit
 
--- The result, and `spent` plus the comparisons of rows that the elimination made: what it costs
--- grows with them, and they can reach hundreds of millions for one function (issue 167).
-private def solveBranch (rows : List Constraint) (width spent : Nat) : Result × Nat := Id.run do
+-- The result, and `spent` plus, for each row that the elimination sorts, the number of rows then
+-- kept: what comparing it with all of them would cost. It can reach hundreds of millions for one
+-- function (issue 167). `count` is the number of rows that the weights are about.
+private def solveBranch (count : Nat) (rows : List Constraint) (width spent : Nat) :
+    Result × Nat := Id.run do
   let mut spent := spent
-  let mut active : List Constraint := []
+  -- The rows kept, oldest first, and where the row with these coefficients is.
+  let mut kept : Array (Option Constraint) := #[]
+  let mut place : Std.HashMap (List Int) Nat := {}
   for r in rows do
-    if r.offset > 0 && r.coeff.all (· ≥ 0) then return (.clash r.weights, spent)
+    if r.offset > 0 && r.coeff.all (· ≥ 0) then return (.clash (r.weights count), spent)
     if r.offset ≤ 0 && r.coeff.all (· ≤ 0) then continue
-    if r.weights.sum > maxCopies then return (.limit, spent)
-    spent := spent + active.length + 1
-    if active.any (fun a => a.coeff == r.coeff && a.offset ≥ r.offset) then continue
-    active := r :: active.filter (·.coeff != r.coeff)
+    if r.copies > maxCopies then return (.limit, spent)
+    spent := spent + place.size + 1
+    if let some i := place[r.coeff]? then
+      if let some (some a) := kept[i]? then
+        if a.offset ≥ r.offset then continue
+      kept := kept.set! i none
+    place := place.insert r.coeff kept.size
+    kept := kept.push (some r)
+  let active := kept.foldl (fun rest r => match r with | some r => r :: rest | none => rest) []
   match width with
   | 0 => return (.solution [], spent)
   | n+1 =>
@@ -69,7 +94,7 @@ private def solveBranch (rows : List Constraint) (width spent : Nat) : Result ×
       {r with coeff := r.coeff.tail}
     for u in upper do
       for l in lower do projected := eliminate u l :: projected
-    match solveBranch projected n spent with
+    match solveBranch count projected n spent with
     | (.solution tail, total) =>
       let some x := choose active tail | return (.stuck, total)
       return (.solution (x :: tail), total)
@@ -83,9 +108,11 @@ private def solveBranch (rows : List Constraint) (width spent : Nat) : Result ×
 -- `work` is the formula nodes that a split walks.
 def maxSearchTerms := 75000
 def maxSearchWork := 3000000
--- What one search of one goal may spend in eliminations, with or without a split. The most that a
--- realistic program needs for its answer is about 3,000,000 (the seat table of issue 59).
-def maxSearchElimination := 25000000
+-- What one search of one goal may spend in eliminations, with or without a split, as
+-- `solveBranch` counts it. The most that a realistic program needs for its answer is about
+-- 3,000,000 (the seat table of issue 59); contrived ones need up to 615,000,000, for proofs and
+-- counterexamples that are kept.
+def maxSearchElimination := 700000000
 
 /-- What the splits of one function may still use. -/
 structure Room where
@@ -124,7 +151,7 @@ private def walk (width : Nat) (goal : Formula) :
     let w := {w with room.nodes := w.room.nodes - 1}
     if Split.lit? f == some false then return (.leaf, w)
     let (solved, spent) :=
-      solveBranch (path.mapIdx (constraint width path.length)) width w.spent
+      solveBranch path.length (path.mapIdx (constraint width)) width w.spent
     let w := {w with spent}
     let mut limit := false
     match solved with
@@ -183,8 +210,8 @@ def search (width : Nat) (goal : Formula) (room : Room := {}) :
     if spent ≥ room.elimination then
       limited := true
       break
-    let constraints := rows.mapIdx (constraint width rows.length)
-    let (solved, total) := solveBranch constraints width spent
+    let constraints := rows.mapIdx (constraint width)
+    let (solved, total) := solveBranch rows.length constraints width spent
     spent := total
     match solved with
     | .solution v =>
