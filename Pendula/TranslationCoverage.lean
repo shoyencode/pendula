@@ -107,7 +107,7 @@ decreasing_by
   simp only [Prod.mk.sizeOf_spec, Ty.record.sizeOf_spec] at this ⊢
   omega
 
-private theorem matches_eq (ty : Ty) (x : Value) :
+theorem matches_eq (ty : Ty) (x : Value) :
     (evaluator_private% valueMatches) ty x =
       match ty, x with
       | .i32, .num n => fitsI32 n
