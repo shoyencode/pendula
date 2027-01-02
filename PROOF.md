@@ -181,7 +181,9 @@ The search splits only a question that is over the limits of expansion below.
 The splits of a function can still be too heavy for the official checker's
 kernel limit. So `prove` asks that checker first: it keeps the splits of a
 function only if they are accepted within the limit, and if the run and the
-certificate stay within theirs. Otherwise those questions stay open. `diff` and
+certificate stay within theirs. Otherwise those questions stay open. A split
+that is thrown away this way has cost a whole check, so after 8 of them `prove`
+tries no other split; counterexamples are still looked for. `diff` and
 `mutations` do the same by comparing again without splits. `verify` on a
 certificate that it is given is unchanged.
 

@@ -366,6 +366,15 @@ private def testRoom (tmp : FilePath) : IO Unit := do
   check ((← proved f maxCertificateBytes 0) ==
     ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
 
+-- A split that is thrown away costs a whole check: after `maxDiscardedSplits` of them, `prove`
+-- tries no other (issue 143). The counterexamples are still looked for.
+private def testDiscarded (tmp : FilePath) : IO Unit := do
+  let f ← capture tmp "discarded" s!"module M; {ladder 16 6} {excluded 9 "small" "x"} {bad}"
+  let .ok c ← (Pendula.Proof.generate f (discards := 1)).run
+    | throw <| IO.userError "no certificate"
+  check ((← verdicts (replay f c)) == ["INDETERMINATE", "INDETERMINATE", "REFUTED"])
+    "a split is tried after too many were thrown away"
+
 -- Giving up splits takes no counterexample, from the function itself or from another one.
 private def testKept (tmp : FilePath) : IO Unit := do
   let chain := " ".intercalate ((List.range 16).map fun _ => "if b then true else")
@@ -478,6 +487,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testBounds tmp
   testHeavy tmp
   testRoom tmp
+  testDiscarded tmp
   testKept tmp
   testBetween tmp
   testLater tmp

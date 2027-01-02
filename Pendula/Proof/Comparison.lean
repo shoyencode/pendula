@@ -52,16 +52,22 @@ private def cost (o : Obligation) (r : Record) : Control (Option Nat) := do
       return some (← Kernel.runUsed))
     fun failure => if Comparison.kernelLimit failure then pure none else throw failure
 
+/-- A split that is checked and then left out costs a whole check, up to about 20 s, and does not
+count in the run. After this many, `prove` tries no other split (issue 143). -/
+def maxDiscardedSplits := 8
+
 /-- The certificate that `prove` writes. What the search finds for a goal over the limits of
 `closed`, a split or a counterexample, could end the official checker's run, and hide what it
 says about the other functions. So each function first gets the record without it. It gets
 its counterexamples, then its splits, only if the official checker accepts them within its
 kernel limit, and while the run and the file stay within theirs. A split that is left out
-takes nothing from another function and proves nothing. The kernel's count is the same
+proves nothing; only `maxDiscardedSplits` of them can keep another function's split from being
+tried, and no counterexample. The kernel's count is the same
 wherever it runs; the run's count also has Lean's own allocations, so this stops a tenth
 short of its limit. -/
 def generate (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
-    (allocations : Nat := maxRunAllocations / 10 * 9) : Control Certificate := do
+    (allocations : Nat := maxRunAllocations / 10 * 9) (discards : Nat := maxDiscardedSplits) :
+    Control Certificate := do
   let tasks ← liftM (IO.ofExcept (obligations f) : IO (List Obligation))
   let subject ← Snapshot.sha256 f.unit.render
   let certificate := fun (records : List Record) =>
@@ -80,13 +86,15 @@ def generate (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
     total := total + used
   let mut records := bare.toArray
   let mut length := (certificate bare).encode.utf8ByteSize + ":splits".length
+  let mut discarded := 0
   for better in [tasks.map (record Search.noSplits), found] do
     let mut i := 0
     for o in tasks, r in better do
       let kept := records[i]?.map text
-      if kept != some (text r) then
+      if kept != some (text r) && (!r.hasSplit || discarded < discards) then
         let longer := length - (kept.getD "").utf8ByteSize + (text r).utf8ByteSize
         if longer ≤ bytes then
+          let mut taken := false
           if let some used ← cost o r then
             let before := costs[i]?.getD 0
             if total - before + used ≤ allocations then
@@ -94,6 +102,8 @@ def generate (f : Snapshot.Frozen) (bytes : Nat := maxCertificateBytes)
               costs := costs.set! i used
               total := total - before + used
               length := longer
+              taken := true
+          if r.hasSplit && !taken then discarded := discarded + 1
       i := i + 1
   return certificate records.toList
 
