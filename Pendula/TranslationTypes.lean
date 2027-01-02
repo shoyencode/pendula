@@ -185,14 +185,14 @@ private theorem named_ok {α : Type} {x : Except String α} {f : String → Stri
   | error e => cases h
   | ok a => cases h; rfl
 
-/-- Each obligation comes from one run of `describe`. -/
+/-- Each obligation comes from one run of `describe`, which starts with no fault site. -/
 theorem described (f : Snapshot.Frozen) (tasks : List Obligation)
     (h : obligations f = .ok tasks) :
     ∀ o ∈ tasks, ∃ (ctx : semantics% Context) (w w' : semantics% Work) (model : Model),
       ((semantics% describe) ctx).run w = .ok (model, w') ∧ o.decl = declOf ctx ∧
         o.model = model.budgeted ∧
-        o.sites = if model.fits then (semantics% Work.sites) w'
-          else #[Obligation.overBudgetSite] := by
+        (o.sites = if model.fits then (semantics% Work.sites) w'
+          else #[Obligation.overBudgetSite]) ∧ (semantics% Work.sites) w = #[] := by
   unfold obligations at h
   obtain ⟨_, _, h⟩ := ok_of_bind h
   dsimp only at h
@@ -202,8 +202,8 @@ theorem described (f : Snapshot.Frozen) (tasks : List Obligation)
       ∃ (ctx : semantics% Context) (w w' : semantics% Work) (model : Model),
         ((semantics% describe) ctx).run w = .ok (model, w') ∧ o.decl = declOf ctx ∧
           o.model = model.budgeted ∧
-          o.sites = if model.fits then (semantics% Work.sites) w'
-            else #[Obligation.overBudgetSite]) ?turn
+          (o.sites = if model.fits then (semantics% Work.sites) w'
+            else #[Obligation.overBudgetSite]) ∧ (semantics% Work.sites) w = #[]) ?turn
     (fun o member => by cases member)
   case turn =>
     intro d s step ran
@@ -229,7 +229,7 @@ theorem described (f : Snapshot.Frozen) (tasks : List Obligation)
       simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
       rcases member with member | rfl
       · exact before o member
-      · exact ⟨_, _, _, _, named_ok ran', rfl, rfl, rfl⟩
+      · exact ⟨_, _, _, _, named_ok ran', rfl, rfl, rfl, rfl⟩
   split at h
   · obtain ⟨_, bad, _⟩ := ok_of_bind h
     cases bad
