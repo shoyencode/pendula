@@ -616,28 +616,10 @@ def budgeted {α : Type} (run : IO.Ref Budget) (check : IO.Ref Budget → Contro
   | .ok value => return value
   | .error failure => throw {failure with oneFunction := ownLimit left failure}
 
-/-- Names the function of a K/2 limit: `met` collects those that stayed unchecked, and the limit
-that ends the run takes them all. -/
-def naming {α : Type} (met : IO.Ref (List (String × String))) (name : String)
-    (check : Control α) : Control α := do
-  let result : Except Failure α ← check.run
-  match result with
-  | .ok value => return value
-  | .error failure =>
-    let entry := (name, failure.issue.detail)
-    let earlier := (← met.get).filter (·.1 != name)
-    if failure.issue.tag != "K2_PILOT_LIMIT" then throw failure
-    else if failure.oneFunction then
-      met.set (earlier ++ [entry])
-      throw failure
-    else throw {failure with limited := entry :: earlier}
-
 def preparePilot (unit : UnitK) (budget : Budget := pilotRunBudget) :
     IO (Obligation → Record → Control Bool) := do
-  let (run, met) ← (do return (← IO.mkRef budget, ← IO.mkRef []) :
-    IO (IO.Ref Budget × IO.Ref (List (String × String))))
-  return fun o r => naming met o.decl.name.text <|
-    budgeted run fun remaining => pilotCheck unit remaining o r
+  let run ← IO.mkRef budget
+  return fun o r => budgeted run fun remaining => pilotCheck unit remaining o r
 
 def loadPilot : Control UnitK := do
   unless Lean.versionString == "4.37.1" &&

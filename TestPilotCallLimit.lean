@@ -91,9 +91,6 @@ private def source (body : String) : String :=
   s!"module M; {wide} fn good(x:I32) -> I32 ensures same: result=x; \{x} " ++
     s!"fn bad(x:I32) -> I32 ensures same: result=x; \{{body}}"
 
-private def items (json : Lean.Json) (key : String) : List Lean.Json :=
-  ((json.getObjValD key).getArr?.toOption.getD #[]).toList
-
 -- The totals of the coverage block, and how many of each are `INDETERMINATE`.
 private def coverage (report : Report) : String :=
   let block := (Pendula.Diagnostics.reportJson {} "verify" report).getObjValD "coverage"
@@ -101,18 +98,6 @@ private def coverage (report : Report) : String :=
     let group := (block.getObjValD "byProperty").getObjValD key
     let open_ := (group.getObjValD "counts").getObjValD "INDETERMINATE"
     s!"{(group.getObjValD "total").compress}/{open_.compress}"
-
--- The names and reasons of the diagnostics of a run that ended.
-private def namesIn (failure : Failure) : String :=
-  " ".intercalate <| (items (Pendula.Diagnostics.failureJson {} "verify" failure) "diagnostics").map
-    fun d => s!"{(d.getObjValD "function").compress}:{(d.getObjValD "detail").compress}"
-
--- `w` meets a limit of its own, then the other functions are checked with what `run` has left.
-private def ending (met : IO.Ref (List (String × String))) (run : IO.Ref Budget) :
-    IO (Obligation → Record → Control Bool) :=
-  return fun o r => naming met o.decl.name.text <| budgeted run fun own =>
-    if o.decl.name.text == "M::w" then block "K2_PILOT_LIMIT" "EVAL_LIMIT"
-    else pilotCheck pilotUnit own o r
 
 -- K/2's own check, except for one function, which meets a limit.
 private def limited (name detail : String) : IO (Obligation → Record → Control Bool) := do
@@ -144,15 +129,6 @@ private def limited (name detail : String) : IO (Obligation → Record → Contr
   let .ok partly ← (replayWith (limited "M::good" "EVAL_LIMIT") f c).run
     | throw <| IO.userError "report"
   expect "coverage with one unchecked" (coverage partly) "3/1 3/1 3/1 3/1"
-  -- The end of the run names the functions that met a limit, the last one first.
-  let run ← IO.mkRef ({} : Budget)
-  let met ← IO.mkRef ([] : List (String × String))
-  let check ← preparePilot pilotUnit {calls := 0, steps := 0}
-  let .error failure ← (replayWith (ending met run) f c).run | throw <| IO.userError "the run goes on"
-  expect "names" (namesIn failure) "\"M::good\":\"PRIMITIVE_CALLS\" \"M::w\":\"EVAL_LIMIT\""
-  -- A run with no budget at all: only the function where it ran out.
-  let .error first ← (replayWith (pure check) f c).run | throw <| IO.userError "the run goes on"
-  expect "name" (namesIn first) "\"M::w\":\"PRIMITIVE_CALLS\""
   -- `diff` does the same, function by function. It does not compare uniqueness: `w` is compatible.
   let old ← capture tmp "old" (source "x")
   let checks : IO Comparison.Checks := do

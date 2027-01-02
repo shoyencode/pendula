@@ -301,14 +301,9 @@ private theorem of_pilotChecks {checks : Checks}
       ∃ remaining, Returns (pilotCheck pilotUnit remaining o r) strict) ∧
     (∀ w q e out, Returns (checks.2 w q e) out → Established q e) := by
   unfold pilotChecks at h
-  obtain ⟨⟨run, met, last⟩, rfl⟩ := of_lift_map (action := (do
-    return (← IO.mkRef pilotRunBudget, ← IO.mkRef [], ← IO.mkRef "") :
-    IO (IO.Ref Budget × IO.Ref (List (String × String)) × IO.Ref String))) h
-  refine ⟨fun o r strict ran => ?_, fun w q e out ran => ?_⟩
-  · obtain ⟨_, _, ran⟩ := Returns.of_bind ran
-    exact returns_budgeted (returns_naming ran)
-  obtain ⟨_, _, ran⟩ := Returns.of_bind ran
-  obtain ⟨remaining, ran⟩ := returns_budgeted (returns_naming ran)
+  obtain ⟨run, rfl⟩ := of_lift_map (action := (IO.mkRef pilotRunBudget : IO _)) h
+  refine ⟨fun o r strict ran => returns_budgeted ran, fun w q e out ran => ?_⟩
+  obtain ⟨remaining, ran⟩ := returns_budgeted ran
   exact pilotComparisonEvidence _ _ _ _ _ _ ran
 
 /-- What a `proved` report of `diff` or `mutations` means. -/

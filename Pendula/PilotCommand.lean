@@ -10,16 +10,9 @@ open Pendula.Proof Pendula.Proof.Pilot
 
 /-- The checks of `diff` and `mutations`, each with its own budget, out of one for the run. -/
 def pilotChecks (unit : Pendula.Front.UnitK) : IO Comparison.Checks := do
-  -- A comparison follows the checks of its function, whose name `last` keeps.
-  let (run, met, last) ← (do
-    return (← IO.mkRef pilotRunBudget, ← IO.mkRef [], ← IO.mkRef "") :
-    IO (IO.Ref Budget × IO.Ref (List (String × String)) × IO.Ref String))
-  return (fun o r => do
-      last.set o.decl.name.text
-      naming met o.decl.name.text <| budgeted run fun remaining => pilotCheck unit remaining o r,
-    fun w q e => do
-      naming met (← last.get) <|
-        budgeted run fun remaining => pilotEvidence unit remaining "comparison" q w e)
+  let run ← IO.mkRef pilotRunBudget
+  return (fun o r => budgeted run fun remaining => pilotCheck unit remaining o r,
+    fun w q e => budgeted run fun remaining => pilotEvidence unit remaining "comparison" q w e)
 
 def run (command : String) (args : List String) : IO UInt32 :=
   let display := if ["verify", "diff", "mutations"].contains command then command else "verify"

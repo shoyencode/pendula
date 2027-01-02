@@ -36,9 +36,6 @@ structure Failure where
   /-- Only the function being checked is concerned: it stays open and the run goes on. Only K/2
   says so, about its own limits. -/
   oneFunction : Bool := false
-  /-- When one of K/2's limits ends the run: each function that met one, with which, the one where
-  the run ran out first. -/
-  limited : List (String × String) := []
 
 def Failure.inUnit (failure : Failure) (unit : UnitK) : Failure :=
   if unit.tables.isEmpty then failure else {failure with tableUnit := some unit}

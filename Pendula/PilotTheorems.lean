@@ -213,33 +213,6 @@ theorem returns_budgeted {α : Type} {run : IO.Ref Budget} {check : IO.Ref Budge
       exact ⟨_, _, first⟩
     · cases ran
 
-/-- Naming a function changes nothing in what its check returns. -/
-theorem returns_naming {α : Type} {met : IO.Ref (List (String × String))} {name : String}
-    {check : Control α} {value : α} (h : Returns (naming met name check) value) :
-    Returns check value := by
-  unfold naming at h
-  obtain ⟨result, ran, h⟩ := Returns.of_bind h
-  cases result with
-  | ok x =>
-    cases Returns.of_pure h
-    obtain ⟨before, after, ran⟩ := ran
-    change EST.bind check.run _ before = _ at ran
-    unfold EST.bind at ran
-    split at ran
-    · rename_i inner middle first
-      cases ran
-      exact ⟨_, _, first⟩
-    · cases ran
-  | error failure =>
-    dsimp only at h
-    obtain ⟨_, _, h⟩ := Returns.of_bind h
-    split at h
-    · exact (Returns.of_throw h).elim
-    split at h
-    · obtain ⟨_, _, h⟩ := Returns.of_bind h
-      exact (Returns.of_throw h).elim
-    · exact (Returns.of_throw h).elim
-
 /-- A `proved` report means that every obligation is strict. -/
 theorem pilotVerdict : PilotVerdict := by
   intro f cert report before after ran proved
@@ -264,9 +237,7 @@ theorem pilotVerdict : PilotVerdict := by
   obtain ⟨check, prepared, h⟩ := Returns.of_bind h
   obtain ⟨state, loop, h⟩ := Returns.of_bind h
   cases Returns.of_pure h
-  obtain ⟨⟨run, met⟩, prepared⟩ := of_lift_map (action := (do
-    return (← IO.mkRef pilotRunBudget, ← IO.mkRef []) :
-    IO (IO.Ref Budget × IO.Ref (List (String × String))))) prepared
+  obtain ⟨run, prepared⟩ := of_lift_map (action := (IO.mkRef pilotRunBudget : IO _)) prepared
   subst prepared
   have enough : tasks.length ≤ cert.records.length := by
     have same := congrArg List.length (eq_of_beq names)
@@ -281,7 +252,7 @@ theorem pilotVerdict : PilotVerdict := by
     · cases proved
     · exact all_proved _ _ proved facts (by simpa using kept)
   have accepted := accepted_of_confirm (checked_of_skip ran strict) strict
-  obtain ⟨own, checked⟩ := returns_budgeted (returns_naming accepted)
+  obtain ⟨own, checked⟩ := returns_budgeted accepted
   exact pilotSound o r ⟨own, checked⟩
 
 end Pendula.Proof.Pilot
