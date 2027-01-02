@@ -16,10 +16,8 @@ emptiness and for `diff`, is not proven either. The parser, the reader and the
 compiler stay outside: there is no specification of the source text to compare
 them with.
 
-Neither statement can be proven while `evaluate`, `arguments`, `clauses` and
-`implementation` of `Semantics.lean` and `term` of `Reader.lean` are
-`partial def`, which Lean sees as opaque (issue #170). Only parts that do not
-depend on them can be proven before.
+Neither statement is proven (issue #170). The functions that they speak about are all
+total, so that a proof can be written.
 -/
 
 set_option autoImplicit false
