@@ -324,7 +324,8 @@ structure Declared (before : Signature) (d : Decl Ty) : Prop where
   constant : d.constant = true →
     Typed ⟨before.program, before.records, before.tables, d.output, false⟩ (parameterTypes d)
         d.body ∧ NoTable d.body ∧
-      ∀ x ∈ before.program, (parameterTypes d).lookup x.name.text = none
+      (∀ x ∈ before.program, (parameterTypes d).lookup x.name.text = none) ∧
+      d.body.ty = d.output ∧ (d.output = .i32 ∨ d.output = .bool)
   function : d.constant = false → Callee (d :: before.program) before d
 
 /-- What holds of the declarations read so far. -/
@@ -386,7 +387,8 @@ private theorem Read.declaration {records : List RecordDecl} {tables : List Tabl
     (qualified : d.name.text ≠ "result")
     (constant : d.constant = true →
       Typed ⟨previous, records, tables, d.output, false⟩ (parameterTypes d) d.body ∧
-        NoTable d.body ∧ ∀ x ∈ previous, (parameterTypes d).lookup x.name.text = none)
+        NoTable d.body ∧ (∀ x ∈ previous, (parameterTypes d).lookup x.name.text = none) ∧
+        d.body.ty = d.output ∧ (d.output = .i32 ∨ d.output = .bool))
     (callee : d.constant = false → Callee (d :: previous) ⟨previous, records, tables, .bool, false⟩ d) :
     Read records tables (d :: previous) := by
   have old := read.checked.facts
@@ -564,7 +566,8 @@ private theorem accepted {records : List RecordDecl} {tables : List TableDecl}
           else ("result", d.output) :: (reader_private% Scope.locals) scope))
         c.expr k.expr = .ok ())
     (bodyTy : d.body.ty = d.output)
-    (bodyRead : (reader_private% term) scope body d.body = .ok ()) :
+    (bodyRead : (reader_private% term) scope body d.body = .ok ())
+    (scalar : d.constant = true → d.output = .i32 ∨ d.output = .bool) :
     Read records tables (d :: previous) := by
   subst same
   have start : (typed_private% Apart)
@@ -662,7 +665,7 @@ private theorem accepted {records : List RecordDecl} {tables : List TableDecl}
   refine read.declaration fresh outputFine qualified (fun constant => ?_) fun function => ?_
   · rw [constant] at typedBody
     refine ⟨retyped typedBody order, noTable_of_term d.body body scope () bodyRead
-      (kept.trans constant), fun x member => ?_⟩
+      (kept.trans constant), fun x member => ?_, bodyTy, scalar constant⟩
     have earlier : x ∈ (reader_private% Scope.previous) scope := by
       rw [show (reader_private% Scope.previous) scope = previous from
         congrArg Signature.program signed]
@@ -769,14 +772,17 @@ private theorem read_of_validate (f : Snapshot.Frozen) (h : Reader.validate f = 
             cases done
             have ok := ensured checked
             simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at ok
-            obtain ⟨⟨⟨⟨⟨⟨name, _⟩, sameParams⟩, sameOutput⟩, count⟩, _⟩, fresh⟩ := ok
+            have whole' := ok
+            obtain ⟨⟨⟨⟨⟨⟨name, _⟩, sameParams⟩, sameOutput⟩, count⟩, kind⟩, fresh⟩ := whole'
             have full : d.name.text = src.name.text ++ "::" ++ raw.name.text :=
               congrArg Token.text name
             have clausesRead := each_clause raw.clauses d.clauses count _ _ _ clauseLoop
             refine ⟨_, rfl, accepted read raw.body scope params sameParams paramsFine
               (sameOutput ▸ outputFine) (by rw [full]; exact fresh) (by rw [full]; exact not_result _ _) loaded
               (fun k member => ?_) (by rw [← sameOutput]; exact eq_of_beq (ensured bodyTy))
-              bodyRead, ?_⟩
+              bodyRead (by
+                intro is
+                simpa [is] using kind), ?_⟩
             · obtain ⟨c, one, two⟩ := clausesRead k member
               exact ⟨c, ensured one, two⟩
             · rw [List.reverse_cons, List.append_assoc]
@@ -796,14 +802,17 @@ private theorem read_of_validate (f : Snapshot.Frozen) (h : Reader.validate f = 
             cases done
             have ok := ensured checked
             simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at ok
-            obtain ⟨⟨⟨⟨⟨⟨name, _⟩, sameParams⟩, sameOutput⟩, count⟩, _⟩, fresh⟩ := ok
+            have whole' := ok
+            obtain ⟨⟨⟨⟨⟨⟨name, _⟩, sameParams⟩, sameOutput⟩, count⟩, kind⟩, fresh⟩ := whole'
             have full : d.name.text = src.name.text ++ "::" ++ raw.name.text :=
               congrArg Token.text name
             have clausesRead := each_clause raw.clauses d.clauses count _ _ _ clauseLoop
             refine ⟨_, rfl, accepted read raw.body scope params sameParams paramsFine
               (sameOutput ▸ outputFine) (by rw [full]; exact fresh) (by rw [full]; exact not_result _ _) loaded
               (fun k member => ?_) (by rw [← sameOutput]; exact eq_of_beq (ensured bodyTy))
-              bodyRead, ?_⟩
+              bodyRead (by
+                intro is
+                simpa [is] using kind), ?_⟩
             · obtain ⟨c, one, two⟩ := clausesRead k member
               exact ⟨c, ensured one, two⟩
             · rw [List.reverse_cons, List.append_assoc]
