@@ -137,4 +137,25 @@ def VerifyCauses : Prop :=
     ∃ c tasks, Returns (replayWith prepare report.current c) report ∧
       obligations report.current = .ok tasks ∧ Explained report.current c tasks report
 
+/-- K/2 only, one check: what a record claims to be empty is empty in the model. -/
+def PilotEmptyCauses : Prop :=
+  ∀ (o : Obligation) (r : Record) (strict : Bool),
+    (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
+    ∀ f : Finding,
+      (DomainCause r f → o.model.domain.Empty) ∧
+      (ContradictionCause o.decl r f → ∃ q, o.alternative r.violation = some q ∧ q.Empty)
+
+/-- K/2 only, the report of `verify`: when a finding claims that there is no input, or no allowed
+result for the shown input, that is true of the model of its function. -/
+def PilotVerifyEmpty : Prop :=
+  ∀ (pkg cert root : System.FilePath) (report : Report),
+    Returns (verifyWith (preparePilot pilotUnit) pkg cert root) report →
+    ∃ tasks, obligations report.current = .ok tasks ∧ ∀ fn ∈ report.functions,
+      (fn.goals = [] ∧ fn.verdict = .indeterminate) ∨
+      ∃ o ∈ tasks, o.decl = fn.decl ∧ ∀ x ∈ fn.diagnostics,
+        (x.obligation = some "domain" → x.issue.tag = "EMPTY_DOMAIN" → o.model.domain.Empty) ∧
+        (x.obligation = some "alternative" → x.issue.tag ≠ "OPEN" →
+          ∃ v w q, x.witness = some w ∧ Shows o.decl v w ∧
+            o.alternative (.witness v) = some q ∧ q.Empty)
+
 end Pendula.Proof.Pilot
