@@ -17,9 +17,6 @@ local elab "semantics_unfolded% " n:ident : term => do
   let some equation ← getUnfoldEqnFor? name (nonRec := true) | throwError "no equation"
   mkConstWithLevelParams equation
 
-local elab "evaluator_private% " n:ident : term => do
-  mkConstWithLevelParams (mkPrivateNameCore `Pendula.Eval (`Pendula.Front ++ n.getId))
-
 namespace Pendula.Proof
 
 open Pendula.Front
