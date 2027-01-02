@@ -275,7 +275,7 @@ private theorem looped {α σ : Type} {l : List α} {f : α → σ → Except St
     obtain ⟨s', rfl, kept⟩ := step x (List.mem_cons_self ..) s turn first start
     exact ih h kept (fun y m => step y (List.mem_cons_of_mem _ m))
 
-private theorem find_reverse {α : Type} (key : α → String) (name : String) (l : List α)
+theorem find_reverse {α : Type} (key : α → String) (name : String) (l : List α)
     (distinct : (l.map key).Nodup) :
     l.reverse.find? (fun x => key x == name) = l.find? (fun x => key x == name) := by
   induction l with

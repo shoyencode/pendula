@@ -29,6 +29,7 @@ import Pendula.TranslationInduction
 import Pendula.TranslationConstants
 import Pendula.TranslationNoTable
 import Pendula.TranslationReaderChecked
+import Pendula.TranslationLoop
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -107,6 +108,8 @@ run_cmd do
     `Pendula.Proof.checked_of_validate,
     `Pendula.Proof.names_of_validate,
     `Pendula.Proof.declared_of_validate,
+    `Pendula.Proof.Kept.constants,
+    `Pendula.Proof.described_kept,
     `Pendula.Proof.Fixed.value,
     `Pendula.Proof.Still.eval,
     `Pendula.Proof.Leaves.run,
