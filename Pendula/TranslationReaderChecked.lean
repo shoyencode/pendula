@@ -122,6 +122,32 @@ private theorem data_fine {records : List RecordDecl} {tables : List TableDecl}
       · cases h
   · cases h
 
+/-- No data type is a `Result`. -/
+private theorem data_not_outcome {records : List RecordDecl} {visible : List TableDecl}
+    (src : Source) (token : Token) (raw ty : Ty)
+    (h : (reader_private% dataType) src records token raw visible = .ok ty) :
+    ∀ payload reasons, ty ≠ .outcome payload reasons := by
+  intro payload reasons is
+  subst is
+  rw [reader_unfolded% dataType] at h
+  split at h
+  · cases h
+  · cases h
+  · cases h
+  · obtain ⟨full, _, h⟩ := done_of_bind h
+    split at h
+    · rename_i decl found
+      have is : decl.ty = .outcome payload reasons := Except.ok.inj h
+      unfold RecordDecl.ty at is
+      cases is
+    · split at h
+      · rename_i decl found
+        have is : decl.ty = .outcome payload reasons := Except.ok.inj h
+        unfold TableDecl.ty at is
+        cases is
+      · cases h
+  · cases h
+
 private theorem eraseDups_length (l : List String) : l.eraseDups.length ≤ l.length := by
   generalize bound : l.length = n
   induction n using Nat.strongRecOn generalizing l with
@@ -327,6 +353,7 @@ structure Declared (before : Signature) (d : Decl Ty) : Prop where
       (∀ x ∈ before.program, (parameterTypes d).lookup x.name.text = none) ∧
       d.body.ty = d.output ∧ (d.output = .i32 ∨ d.output = .bool)
   function : d.constant = false → Callee (d :: before.program) before d
+  errors : ∀ payload reasons, d.output = .outcome payload reasons → reasons.Nodup
 
 /-- What holds of the declarations read so far. -/
 private structure Read (records : List RecordDecl) (tables : List TableDecl)
@@ -389,7 +416,8 @@ private theorem Read.declaration {records : List RecordDecl} {tables : List Tabl
       Typed ⟨previous, records, tables, d.output, false⟩ (parameterTypes d) d.body ∧
         NoTable d.body ∧ (∀ x ∈ previous, (parameterTypes d).lookup x.name.text = none) ∧
         d.body.ty = d.output ∧ (d.output = .i32 ∨ d.output = .bool))
-    (callee : d.constant = false → Callee (d :: previous) ⟨previous, records, tables, .bool, false⟩ d) :
+    (callee : d.constant = false → Callee (d :: previous) ⟨previous, records, tables, .bool, false⟩ d)
+    (errors : ∀ payload reasons, d.output = .outcome payload reasons → reasons.Nodup) :
     Read records tables (d :: previous) := by
   have old := read.checked.facts
   have facts : Facts ⟨d :: previous, records, tables, .bool, false⟩ := by
@@ -409,7 +437,7 @@ private theorem Read.declaration {records : List RecordDecl} {tables : List Tabl
       cases last
       subst same
       rw [List.reverse_reverse]
-      refine ⟨records, tables, ?_, constant, callee⟩
+      refine ⟨records, tables, ?_, constant, callee, errors⟩
       exact read.checked.relabel ⟨old.records, old.tables, old.program, output⟩ (fun _ => rfl)
     · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at is
       exact read.each front x rest (List.append_inj' is rfl).1
@@ -567,7 +595,8 @@ private theorem accepted {records : List RecordDecl} {tables : List TableDecl}
         c.expr k.expr = .ok ())
     (bodyTy : d.body.ty = d.output)
     (bodyRead : (reader_private% term) scope body d.body = .ok ())
-    (scalar : d.constant = true → d.output = .i32 ∨ d.output = .bool) :
+    (scalar : d.constant = true → d.output = .i32 ∨ d.output = .bool)
+    (errors : ∀ payload reasons, d.output = .outcome payload reasons → reasons.Nodup) :
     Read records tables (d :: previous) := by
   subst same
   have start : (typed_private% Apart)
@@ -662,7 +691,7 @@ private theorem accepted {records : List RecordDecl} {tables : List TableDecl}
   have typedBody := typed_of_term d.body body scope () bodyRead apart
     (by rw [signature_ scope rfl rfl rfl rfl]; exact facts _) (by rw [records_]; exact locals_fine)
   rw [signature_ scope rfl rfl rfl rfl, calls_] at typedBody
-  refine read.declaration fresh outputFine qualified (fun constant => ?_) fun function => ?_
+  refine read.declaration fresh outputFine qualified (fun constant => ?_) (fun function => ?_) errors
   · rw [constant] at typedBody
     refine ⟨retyped typedBody order, noTable_of_term d.body body scope () bodyRead
       (kept.trans constant), fun x member => ?_, bodyTy, scalar constant⟩
@@ -756,7 +785,7 @@ private theorem read_of_validate (f : Snapshot.Frozen) (h : Reader.validate f = 
           have visible : ∀ x : TableDecl, x ∈ tables' → x ∈ tables' := fun _ m => m
           split at done
           case h_1 payload errors _ =>
-            obtain ⟨_, _, done⟩ := done_of_bind done
+            obtain ⟨_, distinct, done⟩ := done_of_bind done
             obtain ⟨read_, typed, done⟩ := done_of_bind done
             obtain ⟨output, same, done⟩ := done_of_bind done
             cases same
@@ -777,12 +806,19 @@ private theorem read_of_validate (f : Snapshot.Frozen) (h : Reader.validate f = 
             have full : d.name.text = src.name.text ++ "::" ++ raw.name.text :=
               congrArg Token.text name
             have clausesRead := each_clause raw.clauses d.clauses count _ _ _ clauseLoop
+            have unrepeated : ∀ p reasons, d.output = .outcome p reasons → reasons.Nodup := by
+              intro p reasons is
+              have whole := ensured distinct
+              simp only [Bool.and_eq_true, beq_iff_eq] at whole
+              rw [← sameOutput] at is
+              cases is
+              exact nodup_of_eraseDups _ whole.2
             refine ⟨_, rfl, accepted read raw.body scope params sameParams paramsFine
               (sameOutput ▸ outputFine) (by rw [full]; exact fresh) (by rw [full]; exact not_result _ _) loaded
               (fun k member => ?_) (by rw [← sameOutput]; exact eq_of_beq (ensured bodyTy))
               bodyRead (by
                 intro is
-                simpa [is] using kind), ?_⟩
+                simpa [is] using kind) unrepeated, ?_⟩
             · obtain ⟨c, one, two⟩ := clausesRead k member
               exact ⟨c, ensured one, two⟩
             · rw [List.reverse_cons, List.append_assoc]
@@ -807,12 +843,16 @@ private theorem read_of_validate (f : Snapshot.Frozen) (h : Reader.validate f = 
             have full : d.name.text = src.name.text ++ "::" ++ raw.name.text :=
               congrArg Token.text name
             have clausesRead := each_clause raw.clauses d.clauses count _ _ _ clauseLoop
+            have unrepeated : ∀ p reasons, d.output = .outcome p reasons → reasons.Nodup := by
+              intro p reasons is
+              rw [← sameOutput] at is
+              exact (data_not_outcome _ _ _ _ typed p reasons is).elim
             refine ⟨_, rfl, accepted read raw.body scope params sameParams paramsFine
               (sameOutput ▸ outputFine) (by rw [full]; exact fresh) (by rw [full]; exact not_result _ _) loaded
               (fun k member => ?_) (by rw [← sameOutput]; exact eq_of_beq (ensured bodyTy))
               bodyRead (by
                 intro is
-                simpa [is] using kind), ?_⟩
+                simpa [is] using kind) unrepeated, ?_⟩
             · obtain ⟨c, one, two⟩ := clausesRead k member
               exact ⟨c, ensured one, two⟩
             · rw [List.reverse_cons, List.append_assoc]
