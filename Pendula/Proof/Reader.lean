@@ -25,7 +25,8 @@ private def ensureAt (t : Token) (ok : Bool) : Read Unit := do
   unless ok do throw (t.message "READER_MISMATCH" t.text)
 
 private def extend (s : Scope) (id : Token) (ty : Ty) : Read Scope := do
-  ensureAt id (!(s.locals.lookup id.text).isSome && id.text != s.src.name.text &&
+  ensureAt id (!s.previous.any (·.name.text == id.text) && !(s.locals.lookup id.text).isSome &&
+    id.text != s.src.name.text &&
     !s.src.decls.any (·.name.text == id.text) && !s.src.records.any (·.name.text == id.text) &&
     !s.src.tables.any (·.name.text == id.text) &&
     !s.src.imports.any (·.text == id.text))

@@ -129,7 +129,49 @@ private def testFailures (tmp : System.FilePath) : IO Unit := do
     requires half: as_int(x)+as_int(x)=as_int(1); ensures id: result=x; {x}"
   discard <| check (← reopen (← capture src tmp)) .indeterminate ["domain=INDETERMINATE", "NO_DERIVATION"]
 
+/-- The raw tree that the reader compares a typed one with: no type, and short names. -/
+private partial def untyped : K → Raw
+  | .node t _ op args =>
+    let short := match op with
+      | .ref "m::c" => .ref "c"
+      | .call "m::g" => .call "g"
+      | op => op
+    .node t () short (args.map untyped)
+
+/-- Hand-made snapshots (issue #193): the parser cannot write a local named `m::c`, which hides the
+constant `c` of module `m`. The reader types `c` as that constant, while the model and the
+evaluator give it the value of the local. -/
+private def testHidingLocal : IO Unit := do
+  let tk : String → Token := fun text => {file := "m", line := 1, column := 1, text}
+  let node : String → Ty → Op → List K → K := fun text ty op args => .node (tk text) ty op args
+  let decl : String → Bool → List (Token × Ty) → Ty → K → Decl Ty := fun name constant params ty body =>
+    ⟨tk name, constant, params, ty, [], body⟩
+  let c := decl "c" true [] .i32 (node "1" .i32 (.number 1) [])
+  let read := node "c" .i32 (.ref "m::c") []
+  let accepts := fun (decls : List (Decl Ty)) =>
+    let raw := decls.map fun d => (⟨d.name, d.constant, d.params, d.output, [], untyped d.body⟩ : Decl Unit)
+    let full := decls.map fun d => {d with name := {d.name with text := "m::" ++ d.name.text}}
+    Reader.validate ⟨"", ⟨"", []⟩, [⟨tk "m", [], raw, [], []⟩], ⟨full, [("m::c", .num 1)], [], []⟩⟩
+  -- A local of the type of `c`, and one of another type, as a parameter, a `bind` and a `case`.
+  let values : List (Ty × K) :=
+    [(.i32, node "7" .i32 (.number 7) []), (.bool, node "true" .bool (.boolean true) [])]
+  for (ty, value) in values do
+    let result := Ty.outcome ty ["No"]
+    let output := Ty.outcome .i32 ["No"]
+    let g := decl "g" false [] result (node "ok" result .success [value])
+    let hidden : List (String → List (Decl Ty)) := [
+      fun name => [c, decl "f" false [(tk name, ty)] .i32 read],
+      fun name => [c, decl "f" false [] .i32 (node name .i32 (.bind name) [value, read])],
+      fun name => [c, g, decl "f" false [] output (node name output (.cases name ["No"]) [
+        node "g" result (.call "m::g") [], node "ok" output .success [read],
+        node "error" output (.failure "No") []])]]
+    for snapshot in hidden do
+      -- The same snapshot with a name that hides nothing is accepted.
+      IO.ofExcept (accepts (snapshot "d"))
+      reject "READER_MISMATCH" (IO.ofExcept (accepts (snapshot "m::c")))
+
 def main : IO Unit := IO.FS.withTempDir fun tmp => do
+  testHidingLocal
   testCertificates tmp
   testRecordReader tmp
   testFailures tmp
