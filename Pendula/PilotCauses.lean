@@ -1,0 +1,100 @@
+import Pendula.PilotReport
+
+/-!
+What a `REFUTED` answer of `verify` says about the cause, stated.
+
+A report gives, for each refutation, a finding. The definitions below say what is
+true of that finding. Two kinds of cause:
+
+* a fault, an undefined postcondition or two results (`ExecutionCause`,
+  `PostCause`, `AmbiguousCause`): the evaluator, run again on the shown inputs,
+  gives a fault of that kind at that place, or accepts both results. This asks
+  nothing of the certificate, of the checker or of the model;
+* a claim that there is no input or no result (`DomainCause`,
+  `ContradictionCause`): it rests on the certificate.
+
+## What these statements do not say
+
+* anything about the `operation`, the detail or the observed result that a
+  finding also carries;
+* anything about `diff` and `mutations`, whose own findings are built elsewhere;
+* that the evaluator is right: it is what gives the program its meaning here.
+-/
+
+set_option autoImplicit false
+
+namespace Pendula.Proof.Pilot
+
+open Pendula.Front
+
+/-- The fault that the evaluator stops with is the one that `cause` names: same kind, same
+place, and, but for an overflow, same function and same clause. -/
+def SameFault (observed cause : Issue) : Prop :=
+  observed.tag = cause.tag ∧ observed.location = cause.location ∧
+    (cause.tag = "OVERFLOW" ∨ (observed.owner = cause.owner ∧ observed.clause = cause.clause))
+
+/-- The inputs that the finding shows are those of the assignment `v`. -/
+def Shows (d : Decl Ty) (v : Assignment) (w : Witness) : Prop :=
+  ∃ u, inputs d v = .ok u ∧ u.inputs = w.inputs
+
+/-- "This input makes the function fault": running it does. A result that the finding shows
+as allowed for the same input is one that the contract accepts. -/
+def ExecutionCause (unit : UnitK) (name : String) (d : Decl Ty) (r : Record) (f : Finding) :
+    Prop :=
+  f.obligation = some "execution" ∧ ∃ v w cause observed,
+    r.violation = .witness v ∧ f.witness = some w ∧ Shows d v w ∧
+    unit.run name w.args = .error observed ∧ SameFault observed cause ∧
+    (f.issue = cause ∨ f.issue = {cause with tag := "UNDEFINED_PRE"}) ∧
+    ∀ y ∈ w.allowed, unit.checkCandidate d w.args (some y) = .ok ()
+
+/-- "This result makes a postcondition fault": checking it does. -/
+def PostCause (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) : Prop :=
+  f.obligation = some "defined" ∧ ∃ v w y cause observed,
+    r.undefinedPost = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.candidate = some y ∧
+    unit.checkCandidate d w.args (some y) = .error observed ∧ SameFault observed cause ∧
+    f.issue = {cause with tag := "UNDEFINED_POST"}
+
+/-- "This input has two allowed results": both meet the contract, and they differ. -/
+def AmbiguousCause (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) : Prop :=
+  f.obligation = some "unique" ∧ f.issue.tag = "NON_UNIQUE" ∧ ∃ v w a b,
+    r.ambiguous = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.allowed = [a, b] ∧
+    unit.checkCandidate d w.args (some a) = .ok () ∧
+    unit.checkCandidate d w.args (some b) = .ok () ∧ (a == b) = false
+
+/-- "No input meets the preconditions": the record claims it. -/
+def DomainCause (r : Record) (f : Finding) : Prop :=
+  f.obligation = some "domain" ∧ f.issue.tag = "EMPTY_DOMAIN" ∧ f.witness = none ∧
+    r.domain.isClosed = true
+
+/-- "This input has no allowed result": the record claims it. -/
+def ContradictionCause (d : Decl Ty) (r : Record) (f : Finding) : Prop :=
+  f.obligation = some "alternative" ∧ ∃ v w e,
+    r.violation = .witness v ∧ r.alternative = some e ∧ e.isClosed = true ∧
+    f.witness = some w ∧ Shows d v w ∧
+    ((f.issue.tag = "CONTRADICTORY_POST" ∧ r.undefinedPost.isClosed = true) ∨
+      f.issue.tag = "NO_RESULT")
+
+def Cause (unit : UnitK) (name : String) (d : Decl Ty) (r : Record) (f : Finding) : Prop :=
+  ExecutionCause unit name d r f ∨ PostCause unit d r f ∨ AmbiguousCause unit d r f ∨
+    DomainCause r f ∨ ContradictionCause d r f
+
+/-- The evaluator reads the preconditions first. So the shown inputs of a fault meet them, or
+the fault is the one that reading the preconditions alone stops with. `name` must find `d` in
+the program. -/
+def ExecutionPreconditions : Prop :=
+  ∀ (unit : UnitK) (name : String) (d : Decl Ty) (r : Record) (f : Finding),
+    unit.program.find? (fun x => !x.constant && x.name.text == name) = some d →
+    ExecutionCause unit name d r f →
+    ∃ w observed, f.witness = some w ∧ unit.run name w.args = .error observed ∧
+      (unit.checkCandidate d w.args none = .ok () ∨
+        unit.checkCandidate d w.args none = .error observed)
+
+/-- The same for an undefined postcondition. -/
+def PostPreconditions : Prop :=
+  ∀ (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding),
+    PostCause unit d r f →
+    ∃ w y observed, f.witness = some w ∧ unit.checkCandidate d w.args (some y) = .error observed ∧
+      (unit.checkCandidate d w.args none = .ok () ∨
+        unit.checkCandidate d w.args none = .error observed)
+
+end Pendula.Proof.Pilot

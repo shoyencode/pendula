@@ -1,5 +1,6 @@
 import Pendula.PilotReport
 import Pendula.PilotComparisonVerdict
+import Pendula.PilotCausePreconditions
 import VerifyPendula
 
 /-!
@@ -126,6 +127,67 @@ example : ∀ (pkg cert root : FilePath) (report : Report),
 example : ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
     tasks.map (·.decl.name.text) = (f.unit.program.filter (!·.constant)).map (·.name.text) :=
   inventory
+
+/-! ### What a `REFUTED` answer of `verify` says about the cause -/
+
+example : SameFault = fun (observed cause : Issue) =>
+    observed.tag = cause.tag ∧ observed.location = cause.location ∧
+      (cause.tag = "OVERFLOW" ∨ (observed.owner = cause.owner ∧ observed.clause = cause.clause)) :=
+  rfl
+
+example : Shows = fun (d : Decl Ty) (v : Assignment) (w : Witness) =>
+    ∃ u, inputs d v = .ok u ∧ u.inputs = w.inputs := rfl
+
+example : ExecutionCause = fun (unit : UnitK) (name : String) (d : Decl Ty) (r : Record)
+    (f : Finding) =>
+    f.obligation = some "execution" ∧ ∃ v w cause observed,
+      r.violation = .witness v ∧ f.witness = some w ∧ Shows d v w ∧
+      unit.run name w.args = .error observed ∧ SameFault observed cause ∧
+      (f.issue = cause ∨ f.issue = {cause with tag := "UNDEFINED_PRE"}) ∧
+      ∀ y ∈ w.allowed, unit.checkCandidate d w.args (some y) = .ok () := rfl
+
+example : PostCause = fun (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "defined" ∧ ∃ v w y cause observed,
+      r.undefinedPost = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.candidate = some y ∧
+      unit.checkCandidate d w.args (some y) = .error observed ∧ SameFault observed cause ∧
+      f.issue = {cause with tag := "UNDEFINED_POST"} := rfl
+
+example : AmbiguousCause = fun (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "unique" ∧ f.issue.tag = "NON_UNIQUE" ∧ ∃ v w a b,
+      r.ambiguous = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.allowed = [a, b] ∧
+      unit.checkCandidate d w.args (some a) = .ok () ∧
+      unit.checkCandidate d w.args (some b) = .ok () ∧ (a == b) = false := rfl
+
+example : DomainCause = fun (r : Record) (f : Finding) =>
+    f.obligation = some "domain" ∧ f.issue.tag = "EMPTY_DOMAIN" ∧ f.witness = none ∧
+      r.domain.isClosed = true := rfl
+
+example : ContradictionCause = fun (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "alternative" ∧ ∃ v w e,
+      r.violation = .witness v ∧ r.alternative = some e ∧ e.isClosed = true ∧
+      f.witness = some w ∧ Shows d v w ∧
+      ((f.issue.tag = "CONTRADICTORY_POST" ∧ r.undefinedPost.isClosed = true) ∨
+        f.issue.tag = "NO_RESULT") := rfl
+
+example : Cause = fun (unit : UnitK) (name : String) (d : Decl Ty) (r : Record) (f : Finding) =>
+    ExecutionCause unit name d r f ∨ PostCause unit d r f ∨ AmbiguousCause unit d r f ∨
+      DomainCause r f ∨ ContradictionCause d r f := rfl
+
+example : ExecutionPreconditions = ∀ (unit : UnitK) (name : String) (d : Decl Ty) (r : Record)
+    (f : Finding), unit.program.find? (fun x => !x.constant && x.name.text == name) = some d →
+    ExecutionCause unit name d r f →
+    ∃ w observed, f.witness = some w ∧ unit.run name w.args = .error observed ∧
+      (unit.checkCandidate d w.args none = .ok () ∨
+        unit.checkCandidate d w.args none = .error observed) := rfl
+
+example : PostPreconditions = ∀ (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding),
+    PostCause unit d r f →
+    ∃ w y observed, f.witness = some w ∧ unit.checkCandidate d w.args (some y) = .error observed ∧
+      (unit.checkCandidate d w.args none = .ok () ∨
+        unit.checkCandidate d w.args none = .error observed) := rfl
+
+example : ExecutionPreconditions := executionPreconditions
+example : PostPreconditions := postPreconditions
 
 /-! ### `diff` and `mutations` -/
 
