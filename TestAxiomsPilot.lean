@@ -36,6 +36,7 @@ run_cmd do
     `Pendula.Proof.Comparison.comparedEvidenceCauses,
     `Pendula.Proof.Comparison.comparedFunctionCauses,
     `Pendula.Proof.next_run,
+    `Pendula.Proof.negate_run,
     `Pendula.Proof.Number.eval_inRange,
     `Pendula.Proof.boolean_run,
     `Pendula.Proof.comparison_run,
