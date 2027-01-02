@@ -372,6 +372,8 @@ def findingText (o : Options) (sources : List Snapshot.Input) (f : Finding)
       | "INPUT_LIMIT" => tr "Les entrées et les deux résultats candidats dépassent le nombre d'emplacements du profil."
         "The inputs and two candidate results exceed the profile's slot limit."
       | "BRANCH_LIMIT" => tr "La formule dépasse les limites de développement." "Formula expansion exceeds the limits."
+      | "SPLIT_BUDGET" => tr "La découpe en cas n'a pas été essayée : trop de travail déjà perdu sur ces sources. La fonction peut être prouvée dans un dossier plus petit."
+        "The case split was not tried: too much work was already thrown away on these sources. The function may be proved in a smaller source folder."
       | "ELIMINATION_LIMIT" => tr "Le calcul dépasse le budget d'élimination." "The elimination budget was exceeded."
       | "NO_DERIVATION" => tr "Aucune justification disponible." "No derivation is available."
       | "ALTERNATIVE_UNKNOWN" => tr "On ignore si une autre réponse est permise." "Another result may or may not be allowed."

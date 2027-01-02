@@ -28,13 +28,13 @@ private def prove (pkg output root : System.FilePath) : Control Output := do
   let f ← reopen pkg
   Pendula.Command.withProofUnit f.unit do
     requireCurrent f root
-    let c ← Pendula.Proof.generate f
+    let (c, untried) ← Pendula.Proof.generateNoting f
     let text := c.encode
     if text.utf8ByteSize > Pendula.Proof.maxCertificateBytes then
       block "INDETERMINATE" "CERT_SIZE"
     requireUnchanged f pkg root
     publishNew output text
-    return .report (← Pendula.Proof.verify pkg output root)
+    return .report (Pendula.Proof.nameUntried untried (← Pendula.Proof.verify pkg output root))
 
 private def unsupportedApproval (unit : UnitK) (command : String) : Failure :=
   ({issue := {tag := tableUnsupported, detail := command}} : Failure).inUnit unit

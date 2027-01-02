@@ -366,6 +366,33 @@ private def testRoom (tmp : FilePath) : IO Unit := do
   check ((← proved f maxCertificateBytes 0) ==
     ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
 
+-- A split that is thrown away costs its check: past `maxDiscardedWork`, `prove` tries no other
+-- (issue 143). The counterexamples are still looked for.
+private def testDiscarded (tmp : FilePath) : IO Unit := do
+  -- Of the three after it, only `small` could have been proved: `wrong` is refuted, and a goal of
+  -- `big` is over the bounds of the search in any folder.
+  let wrong := s!"fn wrong(x:I32) -> I32 requires r: {conditions}; ensures same: result=x; \{99}"
+  let f ← capture tmp "discarded"
+    s!"module M; {ladder 16 6} {wrong} {excluded 35 "big" "x"} {excluded 9 "small" "x"} {bad}"
+  let .ok (c, untried) ← (Pendula.Proof.generateNoting f (discards := 1)).run
+    | throw <| IO.userError "no certificate"
+  check ((← verdicts (replay f c)) ==
+    ["INDETERMINATE", "REFUTED", "INDETERMINATE", "INDETERMINATE", "REFUTED"])
+    "a split is tried after too much work was thrown away"
+  let .ok report ← (replay f c).run | throw <| IO.userError "no report"
+  let named := (Pendula.Proof.nameUntried untried report).functions.map fun r =>
+    r.diagnostics.any (·.reason == some "SPLIT_BUDGET")
+  check (named == [false, false, false, true, false])
+    "the bound is not named on exactly the function that it keeps from a proof"
+
+-- Splits that no longer fit in the run are thrown away at little cost each: nine of them must not
+-- keep a smaller one, which fits, from being tried (issue 143, review).
+private def testFull (tmp : FilePath) : IO Unit := do
+  let large := " ".intercalate ((List.range 9).map fun i => excluded 12 s!"large{i}" "x")
+  let f ← capture tmp "full" s!"module M; {large} {excluded 9 "small" "x"}"
+  check ((← proved f maxCertificateBytes 9000000) ==
+    List.replicate 9 "INDETERMINATE" ++ ["PROVED"]) "a small split that fits is not tried"
+
 -- Giving up splits takes no counterexample, from the function itself or from another one.
 private def testKept (tmp : FilePath) : IO Unit := do
   let chain := " ".intercalate ((List.range 16).map fun _ => "if b then true else")
@@ -478,6 +505,8 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testBounds tmp
   testHeavy tmp
   testRoom tmp
+  testDiscarded tmp
+  testFull tmp
   testKept tmp
   testBetween tmp
   testLater tmp
