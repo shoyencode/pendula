@@ -91,6 +91,14 @@ private def source (body : String) : String :=
   s!"module M; {wide} fn good(x:I32) -> I32 ensures same: result=x; \{x} " ++
     s!"fn bad(x:I32) -> I32 ensures same: result=x; \{{body}}"
 
+-- The totals of the coverage block, and how many of each are `INDETERMINATE`.
+private def coverage (report : Report) : String :=
+  let block := (Pendula.Diagnostics.reportJson {} "verify" report).getObjValD "coverage"
+  " ".intercalate <| ["domain_inhabited", "total_correctness", "postconditions_defined", "result_uniqueness"].map fun key =>
+    let group := (block.getObjValD "byProperty").getObjValD key
+    let open_ := (group.getObjValD "counts").getObjValD "INDETERMINATE"
+    s!"{(group.getObjValD "total").compress}/{open_.compress}"
+
 -- K/2's own check, except for one function, which meets a limit.
 private def limited (name detail : String) : IO (Obligation → Record → Control Bool) := do
   let check ← preparePilot pilotUnit
@@ -115,6 +123,12 @@ private def limited (name detail : String) : IO (Obligation → Record → Contr
   -- The end of the budget of the run still ends it.
   expect "run budget" (← verdicts (replayWith (preparePilot pilotUnit {calls := 0}) f c))
     "K2_PILOT_LIMIT PRIMITIVE_CALLS"
+  -- The coverage counts the function that was not checked.
+  let .ok all ← (replayWith (preparePilot pilotUnit) f c).run | throw <| IO.userError "report"
+  expect "coverage" (coverage all) "3/null 3/null 3/null 3/null"
+  let .ok partly ← (replayWith (limited "M::good" "EVAL_LIMIT") f c).run
+    | throw <| IO.userError "report"
+  expect "coverage with one unchecked" (coverage partly) "3/1 3/1 3/1 3/1"
   -- `diff` does the same, function by function. It does not compare uniqueness: `w` is compatible.
   let old ← capture tmp "old" (source "x")
   let checks : IO Comparison.Checks := do
