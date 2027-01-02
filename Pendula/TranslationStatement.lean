@@ -18,8 +18,8 @@ them with.
 
 Neither statement can be proven while `evaluate`, `arguments`, `clauses` and
 `implementation` of `Semantics.lean` and `term` of `Reader.lean` are
-`partial def`, which Lean sees as opaque (issue #170). Only parts that do not
-depend on them can be proven before.
+`partial def`, which Lean sees as opaque (issue #170). `TranslationLemmas.lean`
+proves parts that do not depend on them.
 -/
 
 set_option autoImplicit false
