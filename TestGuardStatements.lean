@@ -408,15 +408,27 @@ example : PostAgrees = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (res
   funext unit d args result exit
   cases exit <;> rfl
 
+local elab "replay_private% " n:ident : term => do
+  mkConstWithLevelParams (mkPrivateNameCore `Pendula.Proof.ReplayCore (`Pendula.Proof ++ n.getId))
+
+example : @PayloadInRange = fun (d : Decl Ty) (v : Assignment) (right : Bool) =>
+    match d.output with
+    | .outcome (.table ..) _ => True
+    | .outcome ty _ =>
+      ∃ x, (fromSlots ((replay_private% scalar) v) Value.record
+        ((replay_private% tableValue) v) ty).run'
+          (d.inputSlots + if right then d.resultSlots else 0) = .ok x
+    | _ => True := rfl
+
 example : ∀ (unit : UnitK) (o : Obligation) (v : Assignment) (args : List Value),
     Agrees unit o v args ↔
     EntryAgrees unit o.decl args (o.model.entry.run v) ∧
     ((o.model.entry.run v).accepted = true →
       BodyAgrees unit o.decl args v (o.model.checkedBody.run v)) ∧
     ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v = .ok result →
-      PostAgrees unit o.decl args result (o.model.left.run v)) ∧
+      PayloadInRange o.decl v → PostAgrees unit o.decl args result (o.model.left.run v)) ∧
     ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v true = .ok result →
-      PostAgrees unit o.decl args result (o.model.right.run v)) :=
+      PayloadInRange o.decl v true → PostAgrees unit o.decl args result (o.model.right.run v)) :=
   fun _ _ _ _ => ⟨fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩⟩
 
 example : Faithful = ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
@@ -426,7 +438,8 @@ example : Faithful = ∀ (f : Frozen) (tasks : List Obligation), obligations f =
         (evaluator_private% valueMatches) o.decl.output a = true →
         (evaluator_private% valueMatches) o.decl.output b = true →
         ∃ v w, inputs o.decl v = .ok w ∧ w.inputs.map (·.2) = args ∧
-          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b) := rfl
+          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b ∧
+          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true) := rfl
 
 example : Translation = ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
     ∀ o ∈ tasks, o.model.Strict → SourceStrict f.unit o.decl := rfl

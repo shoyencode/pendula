@@ -28,6 +28,10 @@ open Lean Elab Term Meta in
 local elab "evaluator_private% " n:ident : term => do
   mkConstWithLevelParams (mkPrivateNameCore `Pendula.Eval (`Pendula.Front ++ n.getId))
 
+open Lean Elab Term Meta in
+local elab "replay_private% " n:ident : term => do
+  mkConstWithLevelParams (mkPrivateNameCore `Pendula.Proof.ReplayCore (`Pendula.Proof ++ n.getId))
+
 namespace Pendula.Proof
 
 open Pendula.Front
@@ -152,6 +156,16 @@ def PostAgrees (unit : UnitK) (d : Decl Ty) (args : List Value) (result : Value)
   | .fault _ => ∃ fuel e, readPost unit d args result fuel = .error e ∧
       e.tag ≠ "POSTCONDITION" ∧ e.tag ≠ "EVAL_LIMIT"
 
+/-- The payload slots of a candidate are in range also when its tag is an error: the model reads
+their bounds first. Those of a table are only read on success. -/
+def PayloadInRange (d : Decl Ty) (v : Assignment) (right := false) : Prop :=
+  match d.output with
+  | .outcome (.table ..) _ => True
+  | .outcome ty _ =>
+    ∃ x, (fromSlots ((replay_private% scalar) v) Value.record ((replay_private% tableValue) v) ty).run'
+      (d.inputSlots + if right then d.resultSlots else 0) = .ok x
+  | _ => True
+
 /-- The model of `o` does on `v` what the evaluator does on `args`. `left` and `right` read the
 same postconditions, each on its own candidate result. -/
 structure Agrees (unit : UnitK) (o : Obligation) (v : Assignment) (args : List Value) : Prop where
@@ -159,9 +173,9 @@ structure Agrees (unit : UnitK) (o : Obligation) (v : Assignment) (args : List V
   body : (o.model.entry.run v).accepted = true →
     BodyAgrees unit o.decl args v (o.model.checkedBody.run v)
   left : (o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v = .ok result →
-    PostAgrees unit o.decl args result (o.model.left.run v)
+    PayloadInRange o.decl v → PostAgrees unit o.decl args result (o.model.left.run v)
   right : (o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v true = .ok result →
-    PostAgrees unit o.decl args result (o.model.right.run v)
+    PayloadInRange o.decl v true → PostAgrees unit o.decl args result (o.model.right.run v)
 
 /-- The link between the program and its models, input by input. -/
 def Faithful : Prop :=
@@ -172,7 +186,8 @@ def Faithful : Prop :=
         (evaluator_private% valueMatches) o.decl.output a = true →
         (evaluator_private% valueMatches) o.decl.output b = true →
         ∃ v w, inputs o.decl v = .ok w ∧ w.inputs.map (·.2) = args ∧
-          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b)
+          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b ∧
+          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true)
 
 /-- The translation is right for `verify`: a strict model means a strict function. -/
 def Translation : Prop :=
