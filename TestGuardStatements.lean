@@ -7,6 +7,7 @@ import Pendula.PilotCauseEmpty
 import Pendula.ComparisonCauseEvidence
 import Pendula.ComparisonCauseTheorems
 import Pendula.TranslationStatement
+import Pendula.TranslationDecls
 import VerifyPendula
 
 /-!
@@ -502,6 +503,15 @@ example : Faithful = ∀ (f : Frozen) (tasks : List Obligation), obligations f =
 
 example : Translation = ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
     ∀ o ∈ tasks, o.model.Strict → SourceStrict f.unit o.decl := rfl
+
+example : ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
+    tasks.map (·.decl) = f.unit.program.filter (!·.constant) := same_decls
+
+example : Translation → ∀ (pkg cert root : FilePath) (report : Report),
+    Returns (verifyWith (preparePilot pilotUnit) pkg cert root) report →
+    report.verdict = .proved →
+    ∀ d ∈ report.current.unit.program, d.constant = false →
+      SourceStrict report.current.unit d := proved_means
 
 /-! ### The command -/
 

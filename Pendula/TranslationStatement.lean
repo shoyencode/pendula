@@ -18,7 +18,7 @@ compiler stay outside: there is no specification of the source text to compare
 them with.
 
 Neither statement is proven (issue #170). The functions that they speak about are all
-total, so that a proof can be written.
+total, so that a proof can be written. `TranslationLemmas.lean` proves first parts of it.
 -/
 
 set_option autoImplicit false
