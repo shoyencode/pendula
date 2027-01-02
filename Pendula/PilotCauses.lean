@@ -97,4 +97,14 @@ def PostPreconditions : Prop :=
       (unit.checkCandidate d w.args none = .ok () ∨
         unit.checkCandidate d w.args none = .error observed)
 
+/-- One function: the report is that of its declaration, every diagnostic is an open goal or
+has its cause, and a refuted function has at least one cause. -/
+def FunctionCauses : Prop :=
+  ∀ (check : Obligation → Record → Control Bool) (unit : UnitK) (o : Obligation) (r : Record)
+    (facts : FunctionReport),
+    Returns (confirmWith check unit o r) facts →
+    facts.decl = o.decl ∧
+    (∀ f ∈ facts.diagnostics, f.issue.tag = "OPEN" ∨ Cause unit r.name o.decl r f) ∧
+    (facts.verdict = .refuted → ∃ f ∈ facts.diagnostics, Cause unit r.name o.decl r f)
+
 end Pendula.Proof.Pilot
