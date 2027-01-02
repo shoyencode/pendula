@@ -182,8 +182,11 @@ The splits of a function can still be too heavy for the official checker's
 kernel limit. So `prove` asks that checker first: it keeps the splits of a
 function only if they are accepted within the limit, and if the run and the
 certificate stay within theirs. Otherwise those questions stay open. A split
-that is thrown away this way has cost a whole check, so after 8 of them `prove`
-tries no other split; counterexamples are still looked for. `diff` and
+that is thrown away this way has still cost its check. `prove` adds up this
+work, and past half the allocations of a run, where a check that ends on the
+kernel limit counts for a sixteenth of a run, it tries no other split: those
+questions stay open with `SPLIT_BUDGET`, and counterexamples are still looked
+for. `diff` and
 `mutations` do the same by comparing again without splits. `verify` on a
 certificate that it is given is unchanged.
 

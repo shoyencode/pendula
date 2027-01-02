@@ -366,14 +366,26 @@ private def testRoom (tmp : FilePath) : IO Unit := do
   check ((← proved f maxCertificateBytes 0) ==
     ["INDETERMINATE", "INDETERMINATE", "REFUTED"]) "splits past the allocations of a run"
 
--- A split that is thrown away costs a whole check: after `maxDiscardedSplits` of them, `prove`
--- tries no other (issue 143). The counterexamples are still looked for.
+-- A split that is thrown away costs its check: past `maxDiscardedWork`, `prove` tries no other
+-- (issue 143). The counterexamples are still looked for.
 private def testDiscarded (tmp : FilePath) : IO Unit := do
   let f ← capture tmp "discarded" s!"module M; {ladder 16 6} {excluded 9 "small" "x"} {bad}"
-  let .ok c ← (Pendula.Proof.generate f (discards := 1)).run
+  let .ok (c, untried) ← (Pendula.Proof.generateNoting f (discards := 1)).run
     | throw <| IO.userError "no certificate"
   check ((← verdicts (replay f c)) == ["INDETERMINATE", "INDETERMINATE", "REFUTED"])
-    "a split is tried after too many were thrown away"
+    "a split is tried after too much work was thrown away"
+  let .ok report ← (replay f c).run | throw <| IO.userError "no report"
+  let named := (Pendula.Proof.nameUntried untried report).functions.map fun r =>
+    r.diagnostics.any (·.reason == some "SPLIT_BUDGET")
+  check (named == [false, true, false]) "the bound is not named on the function it left unsettled"
+
+-- Splits that no longer fit in the run are thrown away at little cost each: nine of them must not
+-- keep a smaller one, which fits, from being tried (issue 143, review).
+private def testFull (tmp : FilePath) : IO Unit := do
+  let large := " ".intercalate ((List.range 9).map fun i => excluded 12 s!"large{i}" "x")
+  let f ← capture tmp "full" s!"module M; {large} {excluded 9 "small" "x"}"
+  check ((← proved f maxCertificateBytes 9000000) ==
+    List.replicate 9 "INDETERMINATE" ++ ["PROVED"]) "a small split that fits is not tried"
 
 -- Giving up splits takes no counterexample, from the function itself or from another one.
 private def testKept (tmp : FilePath) : IO Unit := do
@@ -488,6 +500,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testHeavy tmp
   testRoom tmp
   testDiscarded tmp
+  testFull tmp
   testKept tmp
   testBetween tmp
   testLater tmp

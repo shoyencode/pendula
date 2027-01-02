@@ -247,6 +247,9 @@ A comparison in progress can distinguish `ELIMINATION_LIMIT` (budget of the
 bound computation) from `NO_DERIVATION` (no justification). Replay alone
 does not run the search again: faced with an open goal, it reports the limits
 that can be reconstructed or the absence of justification, without guessing why the
-producer stopped.
+producer stopped. One case differs in the report of `prove`: `SPLIT_BUDGET`
+says that the split of a function was not tried because too much work had
+already been thrown away on these sources, and that the function may be proved in
+a smaller source folder. `verify` on the same certificate says `BRANCH_LIMIT`.
 Codes 0, 1, 2 and 3 refer to the check **requested**: preservation
 for `diff`, equivalence for `mutations`. No correction rate is deduced from them.
