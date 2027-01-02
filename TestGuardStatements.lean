@@ -3,6 +3,7 @@ import Pendula.PilotComparisonVerdict
 import Pendula.PilotCausePreconditions
 import Pendula.PilotCauseTheorems
 import Pendula.PilotCauseReport
+import Pendula.PilotCauseEmpty
 import VerifyPendula
 
 /-!
@@ -218,6 +219,24 @@ example : VerifyCauses = ∀ (prepare : IO (Obligation → Record → Control Bo
     ∃ c tasks, Returns (replayWith prepare report.current c) report ∧
       obligations report.current = .ok tasks ∧ Explained report.current c tasks report := rfl
 
+example : PilotEmptyCauses = ∀ (o : Obligation) (r : Record) (strict : Bool),
+    (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
+    ∀ f : Finding,
+      (DomainCause r f → o.model.domain.Empty) ∧
+      (ContradictionCause o.decl r f → ∃ q, o.alternative r.violation = some q ∧ q.Empty) := rfl
+
+example : PilotVerifyEmpty = ∀ (pkg cert root : FilePath) (report : Report),
+    Returns (verifyWith (preparePilot pilotUnit) pkg cert root) report →
+    ∃ tasks, obligations report.current = .ok tasks ∧ ∀ fn ∈ report.functions,
+      (fn.goals = [] ∧ fn.verdict = .indeterminate) ∨
+      ∃ o ∈ tasks, o.decl = fn.decl ∧ ∀ x ∈ fn.diagnostics,
+        (x.obligation = some "domain" → x.issue.tag = "EMPTY_DOMAIN" → o.model.domain.Empty) ∧
+        (x.obligation = some "alternative" → x.issue.tag ≠ "OPEN" →
+          ∃ v w q, x.witness = some w ∧ Shows o.decl v w ∧
+            o.alternative (.witness v) = some q ∧ q.Empty) := rfl
+
+example : PilotEmptyCauses := pilotEmptyCauses
+example : PilotVerifyEmpty := pilotVerifyEmpty
 example : ReportCauses := reportCauses
 example : VerifyCauses := verifyCauses
 example : FunctionCauses := functionCauses

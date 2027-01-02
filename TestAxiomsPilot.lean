@@ -3,6 +3,7 @@ import Pendula.PilotTheorems
 import Pendula.PilotCausePreconditions
 import Pendula.PilotCauseTheorems
 import Pendula.PilotCauseReport
+import Pendula.PilotCauseEmpty
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -26,6 +27,8 @@ run_cmd do
     `Pendula.Proof.Pilot.functionCauses,
     `Pendula.Proof.Pilot.reportCauses,
     `Pendula.Proof.Pilot.verifyCauses,
+    `Pendula.Proof.Pilot.pilotEmptyCauses,
+    `Pendula.Proof.Pilot.pilotVerifyEmpty,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]
