@@ -1,7 +1,7 @@
-import Pendula.TranslationSim
+import Pendula.TranslationEquality
 
 /-!
-The cases of the induction (`Simulates`) for the binary operators, but for `=` and `!=`.
+The cases of the induction (`Simulates`) for the binary operators.
 -/
 
 set_option autoImplicit false
@@ -41,6 +41,33 @@ section
 
 variable {v : Assignment} {t : Token} {ctx : semantics% Context}
   {w w' : semantics% Work} {out : Flow}
+
+theorem equality_sim_of {calls : Bool} {ty result : Ty} {op : String}
+    (known : op = "=" ∨ op = "!=") {x y : Sym} {left right : Value}
+    (xs : Stands v ty x left) (ys : Stands v ty y right)
+    (h : (semantics% binary) ctx t result op x y w = .ok (out, w')) :
+    Sim v calls .bool (out.run v) (fun _ => binary t result op left right) := by
+  have same : (x.same y).eval v = (left == right) := by
+    rw [Bool.eq_iff_iff, beq_iff_eq]
+    exact same_eval v x ty y left right xs.denotes ys.denotes xs.short ys.short
+  have exit : out.run v = .returned (.flag (if op = "=" then x.same y else .neg (x.same y))) := by
+    rw [(semantics_unfolded% binary)] at h
+    cases tables : ((semantics% hasTable) x || (semantics% hasTable) y) <;>
+      rcases known with rfl | rfl <;> dsimp only at h <;> rw [tables] at h
+    all_goals first
+      | (cases h; rfl)
+      | (obtain ⟨_, _, _, h⟩ := started h; cases h; rfl)
+  rw [exit]
+  have found : ∀ b : Bool, Gives (fun _ => equalValues t left right >>= fun r =>
+      Pure.pure (Value.truth (if b then r else !r)))
+      (.truth (if b then left == right else !(left == right))) :=
+    fun b => Gives.bind (equal_gives t left right) (Gives.pure _)
+  rcases known with rfl | rfl
+  · refine ⟨.truth (left == right), found true, ?_, .inr rfl, trivial⟩
+    simp only [Denotes, ite_true, same]
+  · refine ⟨.truth (!(left == right)), found false, ?_, .inr rfl, trivial⟩
+    rw [ite_eq_right (by decide)]
+    simp only [Denotes, Formula.eval, same]
 
 theorem boolean_sim_of {calls : Bool} {ty : Ty} {op : String} (known : op = "and" ∨ op = "or")
     {x y : Sym} {left right : Value} (xs : Denotes v .bool x left) (ys : Denotes v .bool y right)
@@ -88,7 +115,7 @@ theorem arithmetic_sim_of {calls : Bool} {ty : Ty} (numeric : ty = .i32 ∨ ty =
   rcases arithmetic_run v ctx t ty numeric op known f g w w' out 0 h with
     ⟨r, exit, ran⟩ | ⟨site, e, exit, _, _⟩
   · rw [exit]
-    refine ⟨.num (r.value v), constant fun fuel => ?_, by simp only [Denotes], ?_, trivial⟩
+    refine ⟨.num (r.value v), constant fun fuel => ?_, by simp only [Denotes], ?_, by simp [Short]⟩
     · rcases arithmetic_run v ctx t ty numeric op known f g w w' out fuel h with
         ⟨r', exit', ran'⟩ | ⟨_, _, exit', _⟩
       · rw [exit] at exit'; cases exit'; exact ran'
@@ -111,9 +138,9 @@ variable {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
   {ctx : semantics% Context} {locals : List (String × Ty)} {values : Values} {t : Token} {ty : Ty}
   {w w' : semantics% Work} {out : Flow}
 
-/-- `and`, `or`, the comparisons, `+` and `-`: both operands, then the operator. -/
+/-- Every operator but `implies`: both operands, then the operator. -/
 theorem binary_sim (ih : Simulates v rt s depth) (op : String)
-    (known : op ∈ ["+", "-", "<", ">", "<=", ">=", "and", "or"]) (a b : K)
+    (known : op ∈ ["+", "-", "<", ">", "<=", ">=", "and", "or", "=", "!="]) (a b : K)
     (typed : Typed s locals (.node t ty (.binary op) [a, b]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
@@ -131,7 +158,7 @@ theorem binary_sim (ih : Simulates v rt s depth) (op : String)
           .ok (out, w') := by
     rw [(semantics_unfolded% evaluate)] at h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at known
-    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at h <;>
+    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at h <;>
       (obtain ⟨_, m, _, h⟩ := started h
        obtain ⟨first, m1, ran, h⟩ := started h
        exact ⟨m, first, m1, ran, h⟩)
@@ -146,20 +173,25 @@ theorem binary_sim (ih : Simulates v rt s depth) (op : String)
     simp only [evaluate.eq_def rt _ values (.node t ty (.binary op) [a, b]), shortcut,
       Bool.false_and, Bool.false_eq_true, ite_false]
     refine Sim.visit (Sim.seq simA (next_run v _ first _ _ _ h)
-      fun x left n n' u ⟨xs, xf, _⟩ ran => ?_)
+      fun x left n n' u xStands ran => ?_)
     obtain ⟨second, m2, ranB, ran⟩ := started ran
     have simB := ih _ _ _ _ _ _ _ two names constants ranB
     rw [← same] at simB
     refine Sim.seq (g := fun _ right => binary t ty op left right) simB
-      (next_run v _ second _ _ _ ran) fun y right k k' z ⟨ys, yf, _⟩ done => ?_
+      (next_run v _ second _ _ _ ran) fun y right k k' z yStands done => ?_
+    have xs := xStands.denotes
+    have xf := xStands.typed
+    have ys := yStands.denotes
+    have yf := yStands.typed
     rcases shape with ⟨sign, numeric, rfl⟩ | ⟨order, numeric, rfl⟩ | ⟨equal, _⟩ |
       ⟨logic, boolean, rfl⟩
     · exact arithmetic_sim_of numeric (by simpa using sign) xs ys xf yf done
     · exact comparison_sim_of numeric (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at order ⊢
         rcases order with h | h | h | h <;> simp [h]) xs ys xf yf done
-    · simp at equal known
-      rcases equal with rfl | rfl <;> simp at known
+    · rename_i result
+      subst result
+      exact equality_sim_of (by simpa using equal) xStands yStands done
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at logic
       rw [boolean] at xs ys xf yf
       rcases logic with rfl | rfl | rfl

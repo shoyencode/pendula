@@ -27,8 +27,8 @@ theorem found_field (v : Assignment) (name : String) (x : Sym) :
     ∀ (fields : List (String × Ty)) (syms : List (String × Sym)) (values : Values) (ty : Ty),
       DenotesFields v fields syms values →
       (evaluator_private% fieldsMatch) fields values = true →
-      fields.lookup name = some ty → syms.lookup name = some x → ShortFields v syms →
-      ∃ value, values.lookup name = some value ∧ Denotes v ty x value ∧ Short v x ∧
+      fields.lookup name = some ty → syms.lookup name = some x → ShortFields v fields syms →
+      ∃ value, values.lookup name = some value ∧ Denotes v ty x value ∧ Short v ty x ∧
         (evaluator_private% valueMatches) ty value = true := by
   intro fields syms
   induction syms generalizing fields with
@@ -310,11 +310,17 @@ theorem failure_sim (reason : String) (typed : Typed s locals (.node t ty (.fail
       rw [found] at h
       cases h
       simp only [evaluate.eq_def rt _ values (.node t (.outcome payload errors) (.failure reason) [])]
-      refine Sim.visit ⟨.failure reason, Gives.pure _, ?_, .inr ?_, trivial⟩
+      refine Sim.visit ⟨.failure reason, Gives.pure _, ?_, .inr ?_, ?_⟩
       · obtain ⟨bounds, here, _⟩ := List.findIdx?_eq_some_iff_getElem.mp found
         simp only [Denotes, List.getElem?_eq_getElem bounds, Option.some.injEq]
         exact eq_of_beq here
       · exact List.contains_iff_mem.mpr member
+      · obtain ⟨bounds, here, first⟩ := List.findIdx?_eq_some_iff_getElem.mp found
+        intro j before same
+        have within : j < errors.length := Nat.lt_trans before bounds
+        rw [List.getElem?_eq_getElem within, List.getElem?_eq_getElem bounds,
+          Option.some.injEq] at same
+        exact first j before (by rw [same]; exact here)
 
 end Cases
 

@@ -97,23 +97,34 @@ def Of (ty : Ty) (value : Value) : Prop :=
   (ty = .math ∧ ∃ n, value = .num n) ∨ (evaluator_private% valueMatches) ty value = true
 
 mutual
-/-- No table of `x` has more entries than the two places it has: equality of tables needs it. -/
-def Short (v : Assignment) : Sym → Prop
-  | .table _ contents => contents.length.eval v ≤ 2
-  | .record _ fields => ShortFields v fields
-  | .success x => Short v x
-  | _ => True
+/-- What `Denotes` leaves open and equality needs: no table of `x` has more entries than its two
+places, and an error of `x` is the first with its reason. -/
+def Short (v : Assignment) : Ty → Sym → Prop
+  | _, .table _ contents => contents.length.eval v ≤ 2
+  | ty, .record _ syms =>
+    match ty with
+    | .record _ fields => ShortFields v fields syms
+    | _ => True
+  | ty, .success x =>
+    match ty with
+    | .outcome payload _ => Short v payload x
+    | _ => True
+  | ty, .failure index =>
+    match ty with
+    | .outcome _ reasons => ∀ j < index, reasons[j]? ≠ reasons[index]?
+    | _ => True
+  | _, _ => True
 
-def ShortFields (v : Assignment) : List (String × Sym) → Prop
-  | [] => True
-  | (_, x) :: rest => Short v x ∧ ShortFields v rest
+def ShortFields (v : Assignment) : List (String × Ty) → List (String × Sym) → Prop
+  | (_, ty) :: fields, (_, x) :: rest => Short v ty x ∧ ShortFields v fields rest
+  | _, _ => True
 end
 
 /-- `x` stands for `value`, of type `ty`. -/
 structure Stands (v : Assignment) (ty : Ty) (x : Sym) (value : Value) : Prop where
   denotes : Denotes v ty x value
   typed : Of ty value
-  short : Short v x
+  short : Short v ty x
 
 /-- The evaluator `a` does what the exit of the model says, for an expression of type `ty`. -/
 def Sim (v : Assignment) (calls : Bool) (ty : Ty) (exit : Exit) (a : Nat → EvalM Value) : Prop :=
