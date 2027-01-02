@@ -104,6 +104,85 @@ private theorem Fails.called {α β : Type} (t : Token) {args : Nat → EvalM α
     rw [two]
     exact three
 
+/-- What `implementation` translates: the body, then the postconditions, once the preconditions
+have been read. -/
+theorem implementation_sim {v : Assignment} {rt : Runtime} {depth : Nat}
+    {ctx : semantics% Context} {d : Decl Ty} {values : Values} {w w' : semantics% Work} {out : Flow}
+    (ih : ∀ below ≤ depth, ∀ s' : Signature, Checked s' → Simulates v rt s' below)
+    (callee : (semantics% Context.decl) ctx = d)
+    (names : Env v (d.params.map fun p => (p.1.text, p.2)) ((semantics% Context.locals) ctx) values)
+    {declared : Program} {before : Signature}
+    (checked : Checked ⟨before.program, before.records, before.tables, d.output, false⟩)
+    (typed : Callee declared before d)
+    (constants : Constants v before.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked before.program ((semantics% Context.program) ctx))
+    (evaluated : Linked before.program rt.program)
+    (run : (semantics% implementation) depth ctx w = .ok (out, w')) :
+    Sim v true d.output (out.run v) (fun below =>
+      tryCatch (evaluate rt below values d.body) (fun e =>
+          if (rt.tableProfile && e.owner.isNone) = true then
+            throw {e with owner := some d.name.text} else throw e) >>= fun result =>
+        (d.clauses.filter (·.pre == false)).forM
+            (checkOne rt below d.name d (("result", result) :: values) false) >>= fun _ =>
+          pure result) := by
+  obtain ⟨_, _, _, body, bodyTy, posts⟩ := typed
+  have checkedBody : Checked ⟨before.program, before.records, before.tables, d.output, true⟩ := by
+    cases checked with
+    | mk facts earlier each deeper =>
+      exact .mk ⟨facts.records, facts.tables, facts.program, facts.output⟩ earlier each deeper
+  have isPost : d.clauses.filter (·.pre == false) = (semantics% post) d := by
+    rw [(semantics_unfolded% post)]
+    exact List.filter_congr fun c _ => by cases c.pre <;> rfl
+  have member : ∀ c : Clause Ty, ∀ b : Bool, c ∈ d.clauses.filter (·.pre == b) →
+      c ∈ d.clauses ∧ c.pre = b := fun c b h => by
+    simpa only [List.mem_filter, beq_iff_eq] using h
+  rw [isPost]
+  cases depth with
+  | zero => rw [(semantics_unfolded% implementation)] at run; cases run
+  | succ depth =>
+    rw [(semantics_unfolded% implementation)] at run
+    dsimp only at run
+    obtain ⟨result, m1, ran, run⟩ := started run
+    rw [callee] at ran run
+    have sim := ih depth (by omega) _ checkedBody _ _ _ _ _ _ _ body names constants
+      translated evaluated ran
+    rw [bodyTy] at sim
+    have wrapped : Sim v true d.output (result.run v)
+        (fun below => tryCatch (evaluate rt below values d.body)
+          fun e => if (rt.tableProfile && e.owner.isNone) = true then
+            throw {e with owner := some d.name.text} else throw e) := by
+      cases exit : result.run v with
+      | returned x =>
+        rw [exit] at sim
+        obtain ⟨value, gives, stands⟩ := sim
+        exact ⟨value, gives.caught _, stands⟩
+      | fault n =>
+        rw [exit] at sim
+        refine Fails.caught _ (fun _ e => ?_) sim
+        split
+        · exact ⟨_, rfl, rfl⟩
+        · exact ⟨_, rfl, rfl⟩
+      | outside => rw [exit] at sim; exact sim.elim
+    refine Sim.seq wrapped (next_run v _ result _ _ _ run) (fun x value k k' z stands last => ?_)
+    have bound : Env v (("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
+        (("result", x) :: (semantics% Context.locals) ctx)
+        (("result", value) :: values) := .cons stands names
+    refine clauses_sim (depth := depth) (s := ⟨before.program, before.records, before.tables, d.output, false⟩)
+      (locals := ("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
+      (fun below lt => ih below (Nat.le_succ_of_le (Nat.le_of_lt lt)) _ checked) rfl
+      ?locals ?constants ?translated evaluated (fun _ _ _ passed => ?passed)
+      ((semantics% post) d) depth k k' z (Nat.le_refl _) (fun c h => ?typed) last
+    case locals => exact bound
+    case constants => exact constants
+    case translated => exact translated
+    case passed =>
+      cases passed
+      exact ⟨value, Gives.pure _, stands⟩
+    case typed =>
+      rw [← isPost] at h
+      obtain ⟨listed, is⟩ := member c false h
+      exact posts c listed is
+
 /-- The translation of a called function does what `invoke` does on values that the arguments
 stand for. -/
 private theorem invoke_sim {v : Assignment} {rt : Runtime} {depth : Nat}
@@ -123,15 +202,11 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {depth : Nat}
       ((semantics% implementation) depth ctx) w = .ok (out, w')) :
     Sim v true d.output (out.run v) (fun below => invoke rt below site d found) := by
   have env := params_env d.params all
-  obtain ⟨_, _, pres, body, bodyTy, posts⟩ := typed
+  obtain ⟨linked, fine, pres, body, bodyTy, posts⟩ := typed
   have names : Env v (d.params.map fun p => (p.1.text, p.2))
       ((semantics% Context.locals) ctx) ((d.params.map (·.1.text)).zip found) := by
     rw [locals]
     exact env
-  have checkedBody : Checked ⟨before.program, before.records, before.tables, d.output, true⟩ := by
-    cases checked with
-    | mk facts earlier each deeper =>
-      exact .mk ⟨facts.records, facts.tables, facts.program, facts.output⟩ earlier each deeper
   have isPre : d.clauses.filter (·.pre == true) = (semantics% pre) d := by
     rw [(semantics_unfolded% pre)]
     exact List.filter_congr fun c _ => by cases c.pre <;> rfl
@@ -155,51 +230,10 @@ private theorem invoke_sim {v : Assignment} {rt : Runtime} {depth : Nat}
   · rw [← isPre] at h
     obtain ⟨listed, is⟩ := member c true h
     exact pres c listed is
-  cases depth with
-  | zero => rw [(semantics_unfolded% implementation)] at run; cases run
-  | succ depth =>
-    rw [(semantics_unfolded% implementation)] at run
-    dsimp only at run
-    obtain ⟨result, m1, ran, run⟩ := started run
-    rw [callee] at ran run
-    have sim := ih depth (by omega) _ checkedBody _ _ _ _ _ _ _ body names constants
-      translated evaluated ran
-    rw [bodyTy] at sim
-    have wrapped : Sim v true d.output (result.run v)
-        (fun below => tryCatch (evaluate rt below ((d.params.map (·.1.text)).zip found) d.body)
-          fun e => if (rt.tableProfile && e.owner.isNone) = true then
-            throw {e with owner := some d.name.text} else throw e) := by
-      cases exit : result.run v with
-      | returned x =>
-        rw [exit] at sim
-        obtain ⟨value, gives, stands⟩ := sim
-        exact ⟨value, gives.caught _, stands⟩
-      | fault n =>
-        rw [exit] at sim
-        refine Fails.caught _ (fun _ e => ?_) sim
-        split
-        · exact ⟨_, rfl, rfl⟩
-        · exact ⟨_, rfl, rfl⟩
-      | outside => rw [exit] at sim; exact sim.elim
-    refine Sim.seq wrapped (next_run v _ result _ _ _ run) (fun x value k k' z stands last => ?_)
-    have bound : Env v (("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
-        (("result", x) :: (semantics% Context.locals) ctx)
-        (("result", value) :: (d.params.map (·.1.text)).zip found) := .cons stands names
-    refine clauses_sim (depth := depth) (s := ⟨before.program, before.records, before.tables, d.output, false⟩)
-      (locals := ("result", d.output) :: d.params.map fun p => (p.1.text, p.2))
-      (fun below lt => ih below (Nat.le_succ_of_le (Nat.le_of_lt lt)) _ checked) rfl
-      ?locals ?constants ?translated evaluated (fun _ _ _ passed => ?passed)
-      ((semantics% post) d) depth k k' z (Nat.le_refl _) (fun c h => ?typed) last
-    case locals => exact bound
-    case constants => exact constants
-    case translated => exact translated
-    case passed =>
-      cases passed
-      exact ⟨value, Gives.pure _, stands⟩
-    case typed =>
-      rw [← isPost] at h
-      obtain ⟨listed, is⟩ := member c false h
-      exact posts c listed is
+  have done := implementation_sim ih callee names checked
+    ⟨linked, fine, pres, body, bodyTy, posts⟩ constants translated evaluated run
+  rw [isPost] at done
+  exact done
 
 theorem call_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     {ctx : semantics% Context} {locals : List (String × Ty)} {values : Values} {t : Token}
