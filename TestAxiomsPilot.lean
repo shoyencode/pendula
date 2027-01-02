@@ -15,6 +15,7 @@ import Pendula.TranslationCovers
 import Pendula.TranslationBacked
 import Pendula.TranslationSites
 import Pendula.TranslationReduction
+import Pendula.TranslationTyped
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -62,6 +63,7 @@ run_cmd do
     `Pendula.Proof.backed,
     `Pendula.Proof.refused_of_notBuilt,
     `Pendula.Proof.translation_of_faithful,
+    `Pendula.Proof.typed_of_term,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]
