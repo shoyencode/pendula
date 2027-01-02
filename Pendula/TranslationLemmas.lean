@@ -1,11 +1,12 @@
+import Pendula.EvalLemmas
 import Pendula.TranslationStatement
 
 /-!
 Two parts of `Translation` that hold of the ordinary definitions of `Semantics.lean`,
 on every assignment: sequencing (`next_run`), and the operators on numbers and
-Booleans (`boolean_run`, `comparison_run`, `arithmetic_run`), but for `=`, `!=` and
-`implies`. The file of `Semantics.lean` does not change: its private definitions are named from
-here.
+Booleans (`negate_run`, `boolean_run`, `comparison_run`, `arithmetic_run`), but for
+`=`, `!=` and `implies`. The file of `Semantics.lean` does not change: its private
+definitions are named from here.
 -/
 
 set_option autoImplicit false
@@ -69,6 +70,40 @@ theorem next_run (v : Assignment) (k : Sym → StateT (semantics% Work) (Except 
     cases c : g.eval v <;> simp only [Flow.run, c, ite_true, Bool.false_eq_true, ite_false]
     · exact .inr ⟨fun x h => (nomatch h), trivial⟩
     · exact l
+
+/-- `not`: on an input where the operand returns a Boolean, the model returns its negation, as the
+evaluator does; on any other input, the result is the exit of the operand. -/
+theorem negate_run (v : Assignment) (depth : Nat) (ctx : semantics% Context) (t : Token) (ty : Ty)
+    (a : K) (w w' : semantics% Work) (out : Flow)
+    (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .negate [a]) w = .ok (out, w')) :
+    ∃ inner m m', (semantics% evaluate) depth ctx a m = .ok (inner, m') ∧
+      ((∃ f : Formula, inner.run v = .returned (.flag f) ∧
+          out.run v = .returned (.flag f.neg) ∧
+          ∀ (rt : Runtime) (d : Nat) (locals : Values) (fuel left : Nat),
+            (evaluate rt d locals a).run fuel = .ok (.truth (f.eval v), left) →
+            (evaluate rt d locals (.node t ty .negate [a])).run (fuel + 1) =
+              .ok (.truth (f.neg.eval v), left)) ∨
+        ((∀ x, inner.run v ≠ .returned x) ∧ out.run v = inner.run v)) := by
+  rw [(semantics_unfolded% evaluate)] at h
+  dsimp only at h
+  obtain ⟨_, m, _, h⟩ := ok_bind h
+  obtain ⟨inner, m', first, h⟩ := ok_bind h
+  refine ⟨inner, m, m', first, ?_⟩
+  rcases next_run v _ inner _ _ _ h with ⟨x, n, n', u, returns, turned, same⟩ | other
+  · refine .inl ?_
+    cases x with
+    | flag f =>
+      cases turned
+      refine ⟨f, returns, same, fun rt d locals fuel left ran => ?_⟩
+      rw [evaluate.eq_def]
+      dsimp only
+      have enough : ¬ fuel + 1 < 1 := by omega
+      simp only [StateT.run_bind, visit_run, enough, ite_false]
+      show ((evaluate rt d locals a).run fuel >>= _) = _
+      rw [ran]
+      rfl
+    | _ => cases turned
+  · exact .inr other
 
 /-! ### Numbers -/
 
