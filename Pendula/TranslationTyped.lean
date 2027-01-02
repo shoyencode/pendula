@@ -52,7 +52,7 @@ def Shape (s : Signature) (locals : List (String × Ty)) (ty : Ty) (op : Op) (ar
   | .field x, [a] => ∃ name layout, a.ty = .record name layout ∧ layout.lookup x = some ty
   | .tableEmpty x, [] => ∃ table ∈ s.tables, table.name.text = x ∧ ty = table.ty
   | .tableGet, [table, key] => ∃ name capacity payload record,
-      table.ty = .table name capacity payload ∧ record ∈ s.records ∧ key.ty = .i32 ∧
+      table.ty = .table name capacity payload ∧ s.records.find? (·.name.text == payload) = some record ∧ key.ty = .i32 ∧
         ty = .outcome record.ty ["Absent"]
   | .tableInsert, [table, key, quantity, holder] => (∃ name capacity payload,
       table.ty = .table name capacity payload) ∧ key.ty = .i32 ∧ quantity.ty = .i32 ∧
@@ -384,7 +384,7 @@ theorem typed_of_term (typed : K) (raw : Raw) (s : reader_private% Scope) (u : U
           simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at facts
           obtain ⟨⟨_, key⟩, typed⟩ := facts
           refine node ?_ (fun _ k => by cases k) (fun _ _ k => by cases k) _ loop
-          exact ⟨_, _, _, record, table, List.mem_of_find?_eq_some found, key, typed⟩
+          exact ⟨_, _, _, record, table, found, key, typed⟩
         · obtain ⟨_, bad, _⟩ := done_of_bind h
           cases bad
       · obtain ⟨_, bad, _⟩ := done_of_bind h
