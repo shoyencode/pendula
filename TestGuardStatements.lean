@@ -1,6 +1,7 @@
 import Pendula.PilotReport
 import Pendula.PilotComparisonVerdict
 import Pendula.PilotCausePreconditions
+import Pendula.PilotCauseTheorems
 import VerifyPendula
 
 /-!
@@ -186,6 +187,14 @@ example : PostPreconditions = ∀ (unit : UnitK) (d : Decl Ty) (r : Record) (f :
       (unit.checkCandidate d w.args none = .ok () ∨
         unit.checkCandidate d w.args none = .error observed) := rfl
 
+example : FunctionCauses = ∀ (check : Obligation → Record → Control Bool) (unit : UnitK)
+    (o : Obligation) (r : Record) (facts : FunctionReport),
+    Returns (confirmWith check unit o r) facts →
+    facts.decl = o.decl ∧
+    (∀ f ∈ facts.diagnostics, f.issue.tag = "OPEN" ∨ Cause unit r.name o.decl r f) ∧
+    (facts.verdict = .refuted → ∃ f ∈ facts.diagnostics, Cause unit r.name o.decl r f) := rfl
+
+example : FunctionCauses := functionCauses
 example : ExecutionPreconditions := executionPreconditions
 example : PostPreconditions := postPreconditions
 
