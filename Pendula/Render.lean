@@ -265,14 +265,17 @@ def failureJson (o : Options) (command : String) (failure : Failure)
     else if command == "prove" && unit.isSome && failure.issue.tag == "SYMBOLIC_LIMIT" then
       some "SYMBOLIC_LIMIT"
     else none
-  let item := findingJson o [] {issue := failure.issue, reason} status
+  let item := fun (issue : Issue) => findingJson o [] {issue, reason} status
+  -- One diagnostic for each function that the failure names, or one without a name.
+  let diagnostics := if failure.limited.isEmpty then [item failure.issue] else
+    failure.limited.map fun (name, detail) => item {failure.issue with owner := some name, detail}
   let records := match failure.issue.observedResult with
     | some (.record ..) | some (.success (.record ..)) => true
     | _ => false
   let tables := unit.toList.flatMap fun u =>
     tableFields u Snapshot.tableProfile ++ [("records", toJson (u.records.map recordJson))]
   Json.mkObj (baseFields o command status failure.exitCode records unit.isSome ++ tables ++ [
-    ("diagnostics", .arr #[item]), ("classification", toJson failure.classification)] ++
+    ("diagnostics", toJson diagnostics), ("classification", toJson failure.classification)] ++
     (if o.verbose then [("budgets", limitsJson o)] else []))
 
 def outputJson (o : Options) (command result : String) : Json :=
