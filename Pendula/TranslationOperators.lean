@@ -144,6 +144,8 @@ theorem binary_sim (ih : Simulates v rt s depth) (op : String)
     (typed : Typed s locals (.node t ty (.binary op) [a, b]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.binary op) [a, b]) w =
       .ok (out, w')) :
     Sim v s.calls ty (out.run v)
@@ -168,14 +170,14 @@ theorem binary_sim (ih : Simulates v rt s depth) (op : String)
     obtain ⟨same, shape⟩ := shape
     have one : Typed s locals a := children (a, 0) (by simp)
     have two : Typed s locals b := children (b, 1) (by simp)
-    have simA := ih _ _ _ _ _ _ _ one names constants ranA
+    have simA := ih _ _ _ _ _ _ _ one names constants translated evaluated ranA
     have shortcut : (op == "implies") = false := beq_eq_false_iff_ne.mpr other
     simp only [evaluate.eq_def rt _ values (.node t ty (.binary op) [a, b]), shortcut,
       Bool.false_and, Bool.false_eq_true, ite_false]
     refine Sim.visit (Sim.seq simA (next_run v _ first _ _ _ h)
       fun x left n n' u xStands ran => ?_)
     obtain ⟨second, m2, ranB, ran⟩ := started ran
-    have simB := ih _ _ _ _ _ _ _ two names constants ranB
+    have simB := ih _ _ _ _ _ _ _ two names constants translated evaluated ranB
     rw [← same] at simB
     refine Sim.seq (g := fun _ right => binary t ty op left right) simB
       (next_run v _ second _ _ _ ran) fun y right k k' z yStands done => ?_
@@ -203,6 +205,8 @@ theorem implies_sim (ih : Simulates v rt s depth) (a b : K)
     (typed : Typed s locals (.node t ty (.binary "implies") [a, b]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.binary "implies") [a, b]) w =
       .ok (out, w')) :
     Sim v s.calls ty (out.run v)
@@ -229,7 +233,7 @@ theorem implies_sim (ih : Simulates v rt s depth) (a b : K)
     obtain ⟨boolean, rfl⟩ := typing
     have one : Typed s locals a := children (a, 0) (by simp)
     have two : Typed s locals b := children (b, 1) (by simp)
-    have simA := ih _ _ _ _ _ _ _ one names constants ranA
+    have simA := ih _ _ _ _ _ _ _ one names constants translated evaluated ranA
     rw [boolean] at simA
     simp only [evaluate.eq_def rt _ values (.node t .bool (.binary "implies") [a, b])]
     refine Sim.visit (Sim.seq simA (next_run v _ first _ _ _ turned) fun x left _ _ u ⟨xs, xf, _⟩ ran => ?_)
@@ -237,7 +241,7 @@ theorem implies_sim (ih : Simulates v rt s depth) (a b : K)
     obtain ⟨guard, rfl, rfl⟩ := flag_of_truth xs
     obtain ⟨second, _, ranB, ran⟩ := started ran
     cases ran
-    have simB := ih _ _ _ _ _ _ _ two names constants ranB
+    have simB := ih _ _ _ _ _ _ _ two names constants translated evaluated ranB
     rw [← same, boolean] at simB
     cases c : guard.eval v <;> simp only [Flow.run, c, ite_true, Bool.false_eq_true, ite_false]
     · exact ⟨.truth true, Gives.pure _, by simp only [Denotes, Formula.eval], .inr rfl, trivial⟩

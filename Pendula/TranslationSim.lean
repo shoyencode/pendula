@@ -146,12 +146,19 @@ def Constants (v : Assignment) (program : Program) (syms : List (String × Sym))
     ∃ x value, syms.lookup name = some x ∧ values.lookup name = some value ∧
       Stands v d.output x value ∧ (evaluator_private% valueMatches) d.output value = true
 
+/-- A call finds in `program` the declaration that the reader typed it against. `program` is
+that of the translation, or of the evaluator. -/
+def Linked (declared program : Program) : Prop :=
+  ∀ name d, declared.find? (·.name.text == name) = some d →
+    program.find? (·.name.text == name) = some d
+
 /-- The translation to depth `depth` does what the evaluator does. -/
 def Simulates (v : Assignment) (rt : Runtime) (s : Signature) (depth : Nat) : Prop :=
   ∀ (ctx : semantics% Context) (locals : List (String × Ty)) (values : Values) (expr : K)
     (w w' : semantics% Work) (out : Flow),
     Typed s locals expr → Env v locals ((semantics% Context.locals) ctx) values →
     Constants v s.program ((semantics% Context.constants) ctx) rt.constants →
+    Linked s.program ((semantics% Context.program) ctx) → Linked s.program rt.program →
     (semantics% evaluate) depth ctx expr w = .ok (out, w') →
     Sim v s.calls expr.ty (out.run v) (fun d => evaluate rt d values expr)
 
