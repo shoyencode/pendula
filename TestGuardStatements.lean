@@ -4,6 +4,7 @@ import Pendula.PilotCausePreconditions
 import Pendula.PilotCauseTheorems
 import Pendula.PilotCauseReport
 import Pendula.PilotCauseEmpty
+import Pendula.ComparisonCauseEvidence
 import VerifyPendula
 
 /-!
@@ -285,6 +286,33 @@ example : ∀ (baseline proposal : FilePath) (mutation : Bool) (report : Report)
         ∀ a ∈ before, ∃ b ∈ after, a.decl.name.text = b.decl.name.text ∧
           (comparison_private% sameSignature) a.decl b.decl = true ∧ Preserved mutation a b :=
   pilotCompared
+
+/-! ### What the findings of one comparison say -/
+
+example : Narrows = fun (u : UnitK) (a : Decl Ty) (u' : UnitK) (b : Decl Ty)
+    (args : List String) => (u.checkCandidate a args none = .ok () ∧
+    ∃ e, u'.checkCandidate b args none = .error e ∧ e.tag = "PRECONDITION") := rfl
+
+example : Weakens = fun (u : UnitK) (a : Decl Ty) (u' : UnitK) (b : Decl Ty) (w : Witness) =>
+    ∃ y, w.candidate = some y ∧ u'.checkPost b w.args y = .ok () ∧
+      ∃ e, u.checkCandidate a w.args (some y) = .error e ∧ e.tag = "POSTCONDITION" := rfl
+
+example : Shown = fun (id : String) (u : UnitK) (a : Decl Ty) (u' : UnitK) (b : Decl Ty)
+    (f : Finding) => (f.obligation = some id ∧ f.issue.tag = id ∧ ∃ w, f.witness = some w ∧
+    if id = "BEHAVIOR" then
+      ∃ x y, u.run a.name.text w.args = .ok x ∧ u'.run b.name.text w.args = .ok y ∧
+        (x == y) = false ∧ w.before = some x ∧ w.after = some y
+    else if id = "COMP-1" ∨ id = "REVERSE-1" then Narrows u a u' b w.args
+    else Weakens u a u' b w) := rfl
+
+example : ComparedEvidenceCauses = ∀ (check : Nat → Formula → Evidence → Control Unit)
+    (id : String) (a b : Obligation) (before after : UnitK) (q : Formula)
+    (found : Evidence × Option String) (r : Goal × Option Finding × Verdict),
+    Returns ((comparison_private% evidence) check id a b before after q found) r →
+    (∀ f, r.2.1 = some f → f.witness = none ∨ Shown id before a.decl after b.decl f) ∧
+      (r.2.2 = .refuted → ∃ f, r.2.1 = some f ∧ Shown id before a.decl after b.decl f) := rfl
+
+example : ComparedEvidenceCauses := comparedEvidenceCauses
 
 /-! ### The command -/
 
