@@ -222,11 +222,16 @@ private def tableOperation (t : Token) (ty : Ty) (op : Op) (args : List Sym) : B
 private def pre (d : Decl Ty) := d.clauses.filter (·.pre)
 private def post (d : Decl Ty) := d.clauses.filter (!·.pre)
 
+-- Bounds the recursion, so that Lean accepts it. Every level spends a step or ends within two,
+-- so a depth of 2 * maxSymbolicSteps + 2 is never what refuses.
+private def maxDepth := 1000000
+
 mutual
-private partial def evaluate (ctx : Context) (expr : K) : Build Flow := do
+private def evaluate (depth : Nat) (ctx : Context) (expr : K) : Build Flow := do
+  let depth + 1 := depth | throw "SYMBOLIC_LIMIT"
   step
   let .node t ty op args := expr
-  let go := evaluate ctx
+  let go := evaluate depth ctx
   match op, args with
   | .number n, [] => return ret (.num (.const n))
   | .boolean b, [] => return ret (.flag (.lit b))
@@ -237,19 +242,19 @@ private partial def evaluate (ctx : Context) (expr : K) : Build Flow := do
   | .record name labels, fields =>
     let .record declared layout := ty | throw (t.message "READER_TYPE" name)
     unless name == declared && !layout.isEmpty do throw (t.message "READER_TYPE" name)
-    arguments ctx fields [] fun values => do
+    arguments depth ctx fields [] fun values => do
       let some ordered := orderedFields layout labels values
         | throw (t.message "READER_SHAPE" name)
       return ret (.record name ordered)
   | .tableEmpty _, _ | .tableGet, _ | .tableInsert, _ | .tableRemove, _ =>
-    arguments ctx args [] (tableOperation t ty op)
+    arguments depth ctx args [] (tableOperation t ty op)
   | .field name, [arg] =>
     next (← go arg) fun x => do
       let .record _ fields := x | throw (t.message "READER_TYPE" name)
       let some value := fields.lookup name | throw (t.message "READER_NAME" name)
       return ret value
   | .bind name, [value, body] =>
-    next (← go value) fun x => evaluate {ctx with locals := (name, x) :: ctx.locals} body
+    next (← go value) fun x => evaluate depth {ctx with locals := (name, x) :: ctx.locals} body
   | .branch, [guard, y, n] =>
     next (← go guard) fun x => do
       let .flag b := x | throw (t.message "READER_TYPE" "if")
@@ -274,7 +279,7 @@ private partial def evaluate (ctx : Context) (expr : K) : Build Flow := do
     let .outcome _ reasons := subject.ty | throw (t.message "READER_TYPE" "case")
     next (← go subject) fun x => do
       match x with
-      | .success v => evaluate {ctx with locals := (name, v) :: ctx.locals} ok
+      | .success v => evaluate depth {ctx with locals := (name, v) :: ctx.locals} ok
       | .failure idx =>
         let some reason := reasons[idx]? | throw (t.message "READER_TAG" "case")
         let some body := (errors.zip branches).lookup reason
@@ -284,39 +289,42 @@ private partial def evaluate (ctx : Context) (expr : K) : Build Flow := do
   | .call name, actuals =>
     let some d := ctx.program.find? (·.name.text == name)
       | throw (t.message "READER_NAME" name)
-    arguments ctx actuals [] fun vs => do
+    arguments depth ctx actuals [] fun vs => do
       let callee := {ctx with decl := d, locals := (d.params.map (·.1.text)).zip vs, clause := none}
-      clauses callee (pre d) (some t) (implementation callee)
+      clauses depth callee (pre d) (some t) (implementation depth callee)
   | _, _ => throw (t.message "READER_SHAPE" "K/2")
 
-private partial def arguments (ctx : Context) (args : List K) (vs : List Sym)
+private def arguments (depth : Nat) (ctx : Context) (args : List K) (vs : List Sym)
     (k : List Sym → Build Flow) : Build Flow := do
+  let depth + 1 := depth | throw "SYMBOLIC_LIMIT"
   match args with
   | [] => k vs.reverse
-  | a :: rest => next (← evaluate ctx a) fun x => arguments ctx rest (x :: vs) k
+  | a :: rest => next (← evaluate depth ctx a) fun x => arguments depth ctx rest (x :: vs) k
 
 -- A failed root precondition or a disallowed candidate excludes that choice.
 -- A failed call precondition or actual postcondition is a fault instead.
-private partial def clauses (ctx : Context) (cs : List (Clause Ty)) (site : Option Token)
+private def clauses (depth : Nat) (ctx : Context) (cs : List (Clause Ty)) (site : Option Token)
     (onPass : Build Flow) : Build Flow := do
+  let depth + 1 := depth | throw "SYMBOLIC_LIMIT"
   match cs with
   | [] => onPass
   | c :: rest =>
-    let check ← evaluate {ctx with clause := some c.label} c.expr
+    let check ← evaluate depth {ctx with clause := some c.label} c.expr
     next check fun x => do
       let .flag condition := x | throw (c.label.message "READER_TYPE" "clause")
       if ctx.tableProfile && site.isNone then
-        return .restrict condition (← clauses ctx rest site onPass)
+        return .restrict condition (← clauses depth ctx rest site onPass)
       let failure ← match site with
         | none => pure (Flow.stop .outside)
         | some t =>
           let whereAt := if c.pre then t else c.label
           fault (Issue.breach whereAt c.pre ctx.decl.name.text c.label)
-      return .branch condition (← clauses ctx rest site onPass) failure
+      return .branch condition (← clauses depth ctx rest site onPass) failure
 
-private partial def implementation (ctx : Context) : Build Flow := do
-  next (← evaluate ctx ctx.decl.body) fun result =>
-    clauses {ctx with locals := ("result", result) :: ctx.locals} (post ctx.decl)
+private def implementation (depth : Nat) (ctx : Context) : Build Flow := do
+  let depth + 1 := depth | throw "SYMBOLIC_LIMIT"
+  next (← evaluate depth ctx ctx.decl.body) fun result =>
+    clauses depth {ctx with locals := ("result", result) :: ctx.locals} (post ctx.decl)
       (some ctx.decl.name) (pure (ret result))
 end
 
@@ -374,15 +382,15 @@ private def describe (ctx : Context) : Build Model := do
   let params ← liftExcept (inputBindings ctx.decl symbolic)
   let (inputs, locals) := boundedBindings params
   let ctx := {ctx with locals}
-  let allowed ← clauses ctx (pre ctx.decl) none (pure (ret (.flag (.lit true))))
+  let allowed ← clauses maxDepth ctx (pre ctx.decl) none (pure (ret (.flag (.lit true))))
   let entry := if locals.any (hasTable ·.2) then
     Flow.restrict inputs allowed else Flow.branch inputs allowed (.stop .outside)
   let candidate := fun (slot : Nat) => do
     let choices ← liftExcept (alternatives ctx.decl.output slot)
     next choices fun v =>
-      clauses {ctx with locals := ("result", v) :: locals} (post ctx.decl) none (pure (ret v))
+      clauses maxDepth {ctx with locals := ("result", v) :: locals} (post ctx.decl) none (pure (ret v))
   let n := ctx.decl.inputSlots
-  let m : Model := ⟨entry, ← implementation ctx, ← candidate n, ← candidate (n + ctx.decl.resultSlots)⟩
+  let m : Model := ⟨entry, ← implementation maxDepth ctx, ← candidate n, ← candidate (n + ctx.decl.resultSlots)⟩
   for flow in [entry, m.checkedBody, m.left, m.right] do countFlow flow
   return m
 
@@ -397,7 +405,7 @@ def obligations (f : Snapshot.Frozen) : Except String (List Obligation) := do
       if e == "SYMBOLIC_LIMIT" then d.name.message e d.name.text else e
     let ctx : Context := {program := f.unit.program, constants, decl := d, locals := [], tableProfile}
     if d.constant then
-      let (trace, work) ← named ((evaluate ctx d.body).run {})
+      let (trace, work) ← named ((evaluate maxDepth ctx d.body).run {})
       named ((countFlow trace).run' work)
       let .returned value := trace.run [] | throw (d.name.message "READER_CONSTANT" d.name.text)
       let v ← match value with
