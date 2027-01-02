@@ -123,6 +123,8 @@ theorem negate_sim (ih : Simulates v rt s depth) (a : K)
     (typed : Typed s locals (.node t ty .negate [a]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .negate [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .negate [a])) := by
   cases typed with
@@ -133,7 +135,7 @@ theorem negate_sim (ih : Simulates v rt s depth) (a : K)
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
     obtain ⟨inner, m', first, h⟩ := started h
-    have one := ih _ _ _ _ _ _ _ child names constants first
+    have one := ih _ _ _ _ _ _ _ child names constants translated evaluated first
     rw [bool] at one
     simp only [evaluate.eq_def rt _ values (.node t .bool .negate [a])]
     refine Sim.visit (Sim.seq one (next_run v _ inner _ _ _ h) fun x value _ _ u ⟨stands, fits, short⟩ ran => ?_)
@@ -146,6 +148,8 @@ theorem widen_sim (ih : Simulates v rt s depth) (a : K)
     (typed : Typed s locals (.node t ty .widen [a]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .widen [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .widen [a])) := by
   cases typed with
@@ -155,7 +159,7 @@ theorem widen_sim (ih : Simulates v rt s depth) (a : K)
     rw [(semantics_unfolded% evaluate)] at h
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
-    have one := ih _ _ _ _ _ _ _ child names constants h
+    have one := ih _ _ _ _ _ _ _ child names constants translated evaluated h
     rw [small] at one
     simp only [evaluate.eq_def rt _ values (.node t .math .widen [a])]
     refine Sim.visit ?_
@@ -173,6 +177,8 @@ theorem bind_sim (ih : Simulates v rt s depth) (name : String) (first body : K)
     (typed : Typed s locals (.node t ty (.bind name) [first, body]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.bind name) [first, body]) w =
       .ok (out, w')) :
     Sim v s.calls ty (out.run v)
@@ -186,15 +192,17 @@ theorem bind_sim (ih : Simulates v rt s depth) (name : String) (first body : K)
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
     obtain ⟨inner, m', ran, h⟩ := started h
-    have sim := ih _ _ _ _ _ _ _ one names constants ran
+    have sim := ih _ _ _ _ _ _ _ one names constants translated evaluated ran
     simp only [evaluate.eq_def rt _ values (.node t body.ty (.bind name) [first, body])]
     refine Sim.visit (Sim.seq sim (next_run v _ inner _ _ _ h) fun x value _ _ u ⟨stands, fits, short⟩ ran => ?_)
-    exact ih _ _ _ _ _ _ _ two (by exact .cons ⟨stands, fits, short⟩ names) (by exact constants) ran
+    exact ih _ _ _ _ _ _ _ two (by exact .cons ⟨stands, fits, short⟩ names) (by exact constants) (by exact translated) evaluated ran
 
 theorem branch_sim (ih : Simulates v rt s depth) (guard yes no : K)
     (typed : Typed s locals (.node t ty .branch [guard, yes, no]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .branch [guard, yes, no]) w =
       .ok (out, w')) :
     Sim v s.calls ty (out.run v)
@@ -209,7 +217,7 @@ theorem branch_sim (ih : Simulates v rt s depth) (guard yes no : K)
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
     obtain ⟨inner, m', ran, h⟩ := started h
-    have sim := ih _ _ _ _ _ _ _ one names constants ran
+    have sim := ih _ _ _ _ _ _ _ one names constants translated evaluated ran
     rw [bool] at sim
     simp only [evaluate.eq_def rt _ values (.node t ty .branch [guard, yes, no])]
     refine Sim.visit (Sim.seq sim (next_run v _ inner _ _ _ h) fun x value _ _ u ⟨stands, fits, short⟩ ran => ?_)
@@ -218,8 +226,8 @@ theorem branch_sim (ih : Simulates v rt s depth) (guard yes no : K)
     obtain ⟨left, _, first, ran⟩ := started ran
     obtain ⟨right, _, second, ran⟩ := started ran
     cases ran
-    have l := ih _ _ _ _ _ _ _ two names constants first
-    have r := ih _ _ _ _ _ _ _ three names constants second
+    have l := ih _ _ _ _ _ _ _ two names constants translated evaluated first
+    have r := ih _ _ _ _ _ _ _ three names constants translated evaluated second
     rw [same] at l
     rw [other] at r
     cases c : f.eval v <;> simp only [Flow.run, c, ite_true, Bool.false_eq_true, ite_false]
@@ -230,6 +238,8 @@ theorem field_sim (ih : Simulates v rt s depth) (name : String) (a : K)
     (typed : Typed s locals (.node t ty (.field name) [a]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty (.field name) [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty (.field name) [a])) := by
   cases typed with
@@ -240,7 +250,7 @@ theorem field_sim (ih : Simulates v rt s depth) (name : String) (a : K)
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
     obtain ⟨inner, m', ran, h⟩ := started h
-    have sim := ih _ _ _ _ _ _ _ child names constants ran
+    have sim := ih _ _ _ _ _ _ _ child names constants translated evaluated ran
     rw [kind] at sim
     simp only [evaluate.eq_def rt _ values (.node t ty (.field name) [a])]
     refine Sim.visit (Sim.seq sim (next_run v _ inner _ _ _ h) fun x value _ _ u ⟨stands, fits, short⟩ ran => ?_)
@@ -273,6 +283,8 @@ theorem success_sim (ih : Simulates v rt s depth) (a : K)
     (typed : Typed s locals (.node t ty .success [a]))
     (names : Env v locals ((semantics% Context.locals) ctx) values)
     (constants : Constants v s.program ((semantics% Context.constants) ctx) rt.constants)
+    (translated : Linked s.program ((semantics% Context.program) ctx))
+    (evaluated : Linked s.program rt.program)
     (h : (semantics% evaluate) (depth + 1) ctx (.node t ty .success [a]) w = .ok (out, w')) :
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values (.node t ty .success [a])) := by
   cases typed with
@@ -283,7 +295,7 @@ theorem success_sim (ih : Simulates v rt s depth) (a : K)
     dsimp only at h
     obtain ⟨_, m, _, h⟩ := started h
     obtain ⟨inner, m', ran, h⟩ := started h
-    have sim := ih _ _ _ _ _ _ _ child names constants ran
+    have sim := ih _ _ _ _ _ _ _ child names constants translated evaluated ran
     rw [same] at sim
     simp only [evaluate.eq_def rt _ values (.node t (.outcome payload errors) .success [a])]
     refine Sim.visit (Sim.seq sim (next_run v _ inner _ _ _ h) fun x value _ _ u ⟨stands, fits, short⟩ ran => ?_)
