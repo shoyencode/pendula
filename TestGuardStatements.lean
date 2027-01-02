@@ -2,6 +2,7 @@ import Pendula.PilotReport
 import Pendula.PilotComparisonVerdict
 import Pendula.PilotCausePreconditions
 import Pendula.PilotCauseTheorems
+import Pendula.PilotCauseReport
 import VerifyPendula
 
 /-!
@@ -194,6 +195,31 @@ example : FunctionCauses = ∀ (check : Obligation → Record → Control Bool) 
     (∀ f ∈ facts.diagnostics, f.issue.tag = "OPEN" ∨ Cause unit r.name o.decl r f) ∧
     (facts.verdict = .refuted → ∃ f ∈ facts.diagnostics, Cause unit r.name o.decl r f) := rfl
 
+example : CausedBy = fun (f : Frozen) (cert : Certificate) (tasks : List Obligation)
+    (x : Finding) =>
+    ∃ o ∈ tasks, ∃ r ∈ cert.records,
+      r.name = o.decl.name.text ∧ Cause f.unit o.decl.name.text o.decl r x := rfl
+
+example : Explained = fun (f : Frozen) (cert : Certificate) (tasks : List Obligation)
+    (report : Report) =>
+    (∀ fn ∈ report.functions, ∀ x ∈ fn.diagnostics,
+      x.issue.tag = "OPEN" ∨ (fn.goals = [] ∧ fn.verdict = .indeterminate) ∨
+        CausedBy f cert tasks x) ∧
+    (report.verdict = .refuted → ∃ x ∈ report.findings, CausedBy f cert tasks x) := rfl
+
+example : ReportCauses = ∀ (prepare : IO (Obligation → Record → Control Bool)) (f : Frozen)
+    (cert : Certificate) (report : Report),
+    Returns (replayWith prepare f cert) report →
+    ∃ tasks, obligations f = .ok tasks ∧ Explained f cert tasks report := rfl
+
+example : VerifyCauses = ∀ (prepare : IO (Obligation → Record → Control Bool))
+    (pkg cert root : FilePath) (report : Report),
+    Returns (verifyWith prepare pkg cert root) report →
+    ∃ c tasks, Returns (replayWith prepare report.current c) report ∧
+      obligations report.current = .ok tasks ∧ Explained report.current c tasks report := rfl
+
+example : ReportCauses := reportCauses
+example : VerifyCauses := verifyCauses
 example : FunctionCauses := functionCauses
 example : ExecutionPreconditions := executionPreconditions
 example : PostPreconditions := postPreconditions

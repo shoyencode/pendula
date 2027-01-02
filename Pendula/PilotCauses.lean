@@ -107,4 +107,34 @@ def FunctionCauses : Prop :=
     (∀ f ∈ facts.diagnostics, f.issue.tag = "OPEN" ∨ Cause unit r.name o.decl r f) ∧
     (facts.verdict = .refuted → ∃ f ∈ facts.diagnostics, Cause unit r.name o.decl r f)
 
+/-- The cause belongs to a function of the snapshot and to its record of the certificate. -/
+def CausedBy (f : Snapshot.Frozen) (cert : Certificate) (tasks : List Obligation)
+    (x : Finding) : Prop :=
+  ∃ o ∈ tasks, ∃ r ∈ cert.records,
+    r.name = o.decl.name.text ∧ Cause f.unit o.decl.name.text o.decl r x
+
+/-- Every diagnostic of the report is an open goal, says why a function was left unchecked (which
+has no goal and claims nothing), or has its cause; and a refuted report has a cause. -/
+def Explained (f : Snapshot.Frozen) (cert : Certificate) (tasks : List Obligation)
+    (report : Report) : Prop :=
+  (∀ fn ∈ report.functions, ∀ x ∈ fn.diagnostics,
+    x.issue.tag = "OPEN" ∨ (fn.goals = [] ∧ fn.verdict = .indeterminate) ∨
+      CausedBy f cert tasks x) ∧
+  (report.verdict = .refuted → ∃ x ∈ report.findings, CausedBy f cert tasks x)
+
+/-- The report of the replay of a certificate, which both checkers run. -/
+def ReportCauses : Prop :=
+  ∀ (prepare : IO (Obligation → Record → Control Bool)) (f : Snapshot.Frozen)
+    (cert : Certificate) (report : Report),
+    Returns (replayWith prepare f cert) report →
+    ∃ tasks, obligations f = .ok tasks ∧ Explained f cert tasks report
+
+/-- What `verify` returns: the certificate `c` is one whose replay gave this very report. -/
+def VerifyCauses : Prop :=
+  ∀ (prepare : IO (Obligation → Record → Control Bool)) (pkg cert root : System.FilePath)
+    (report : Report),
+    Returns (verifyWith prepare pkg cert root) report →
+    ∃ c tasks, Returns (replayWith prepare report.current c) report ∧
+      obligations report.current = .ok tasks ∧ Explained report.current c tasks report
+
 end Pendula.Proof.Pilot
