@@ -46,29 +46,33 @@ private inductive Result where
   | stuck
   | limit
 
-private def solveBranch (rows : List Constraint) (width : Nat) : Result := Id.run do
+-- The result, and `spent` plus the comparisons of rows that the elimination made: what it costs
+-- grows with them, and they can reach hundreds of millions for one function (issue 167).
+private def solveBranch (rows : List Constraint) (width spent : Nat) : Result × Nat := Id.run do
+  let mut spent := spent
   let mut active : List Constraint := []
   for r in rows do
-    if r.offset > 0 && r.coeff.all (· ≥ 0) then return .clash r.weights
+    if r.offset > 0 && r.coeff.all (· ≥ 0) then return (.clash r.weights, spent)
     if r.offset ≤ 0 && r.coeff.all (· ≤ 0) then continue
-    if r.weights.sum > maxCopies then return .limit
+    if r.weights.sum > maxCopies then return (.limit, spent)
+    spent := spent + active.length + 1
     if active.any (fun a => a.coeff == r.coeff && a.offset ≥ r.offset) then continue
     active := r :: active.filter (·.coeff != r.coeff)
   match width with
-  | 0 => return .solution []
+  | 0 => return (.solution [], spent)
   | n+1 =>
     let upper := active.filter (fun r => head r > 0)
     let lower := active.filter (fun r => head r < 0)
-    if upper.length * lower.length > maxBoundPairs then return .limit
+    if upper.length * lower.length > maxBoundPairs then return (.limit, spent)
     -- Dropping a positive coefficient also uses the implicit bound x >= 0.
     let mut projected := (active.filter (fun r => head r ≥ 0)).map fun r =>
       {r with coeff := r.coeff.tail}
     for u in upper do
       for l in lower do projected := eliminate u l :: projected
-    match solveBranch projected n with
-    | .solution tail =>
-      let some x := choose active tail | return .stuck
-      return .solution (x :: tail)
+    match solveBranch projected n spent with
+    | (.solution tail, total) =>
+      let some x := choose active tail | return (.stuck, total)
+      return (.solution (x :: tail), total)
     | other => return other
 
 -- The checkers' own limits on splits are wider: these two only bound the search, over all the
@@ -79,12 +83,17 @@ private def solveBranch (rows : List Constraint) (width : Nat) : Result := Id.ru
 -- `work` is the formula nodes that a split walks.
 def maxSearchTerms := 75000
 def maxSearchWork := 3000000
+-- What one search of one goal may spend in eliminations, with or without a split. The most that a
+-- realistic program needs for its answer is about 3,000,000 (the seat table of issue 59).
+def maxSearchElimination := 25000000
 
 /-- What the splits of one function may still use. -/
 structure Room where
   nodes : Nat := maxTreeNodes
   work : Nat := maxSearchWork
   terms : Nat := maxSearchTerms
+  /-- For each search of a goal by itself: no answer takes from it. -/
+  elimination : Nat := maxSearchElimination
   /-- Whether a split that closes a goal is the answer. A counterexample always is. -/
   keep : Bool := true
 
@@ -99,6 +108,7 @@ private structure Walk where
   weights : Array (List Nat) := #[]
   witness : Option Assignment := none
   stopped : Bool := false
+  spent : Nat := 0
   pending : Bool := false
   limited : Bool := false
 
@@ -110,10 +120,12 @@ private def walk (width : Nat) (goal : Formula) :
   | 0, _, _, w => (.leaf, {w with stopped := true})
   | depth + 1, path, f, w => Id.run do
     if w.stopped || w.witness.isSome then return (.leaf, w)
-    if w.room.nodes == 0 then return (.leaf, {w with stopped := true})
+    if w.room.nodes == 0 || w.spent ≥ w.room.elimination then return (.leaf, {w with stopped := true})
     let w := {w with room.nodes := w.room.nodes - 1}
     if Split.lit? f == some false then return (.leaf, w)
-    let solved := solveBranch (path.mapIdx (constraint width path.length)) width
+    let (solved, spent) :=
+      solveBranch (path.mapIdx (constraint width path.length)) width w.spent
+    let w := {w with spent}
     let mut limit := false
     match solved with
     | .clash ns =>
@@ -163,12 +175,18 @@ def search (width : Nat) (goal : Formula) (room : Room := {}) :
     Evidence × Option String := Id.run do
   if width > maxSlots then return (.unknown, some "INPUT_LIMIT")
   if !goal.bounded then return splitSearch width goal room
+  let mut spent := 0
   let mut pending := false
   let mut limited := false
   let mut weights := #[]
   for rows in goal.branches true do
+    if spent ≥ room.elimination then
+      limited := true
+      break
     let constraints := rows.mapIdx (constraint width rows.length)
-    match solveBranch constraints width with
+    let (solved, total) := solveBranch constraints width spent
+    spent := total
+    match solved with
     | .solution v =>
       if goal.eval v then return (.witness v, none)
       pending := true

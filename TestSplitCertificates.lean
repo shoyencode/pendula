@@ -327,6 +327,18 @@ private def testBounds (tmp : FilePath) : IO Unit := do
   check (Search.search 1 (goal 18)).1.isSplit "a split within the work of the search"
   check ((Search.search 1 (goal 20)).2 == some "BRANCH_LIMIT") "the work of a search is not bounded"
 
+-- The eliminations of one search are bounded too, with or without a split: a path that does not
+-- close costs one and takes nothing else from the room (issue 167).
+private def testElimination (tmp : FilePath) : IO Unit := do
+  let big ← only (← capture tmp "costly" s!"module M; {excluded 12 "big" "x"}")
+  let search := fun (room : Search.Room) => Search.search big.slots big.model.violation room
+  check ((search {}).1.isSplit && (search {elimination := 0}).2 == some "BRANCH_LIMIT")
+    "the eliminations of a split search are not bounded"
+  let small ← only (← capture tmp "cheap" "module M; fn f(x:I32) -> I32 ensures same: result=x; {x}")
+  let search := fun (room : Search.Room) => Search.search small.slots small.model.violation room
+  check ((search {}).1.isClosed && (search {elimination := 0}).2 == some "ELIMINATION_LIMIT")
+    "the eliminations of a search without a split are not bounded"
+
 -- A price ladder of `steps` on `y`, with `n` excluded values of `x`: its split is within the
 -- bounds of the search and over the kernel limit of the official checker (issue 67, review).
 private def ladder (n steps : Nat) : String :=
@@ -503,6 +515,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   testWork tmp
   testSearch tmp
   testBounds tmp
+  testElimination tmp
   testHeavy tmp
   testRoom tmp
   testDiscarded tmp
