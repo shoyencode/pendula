@@ -6,6 +6,7 @@ import Pendula.PilotCauseReport
 import Pendula.PilotCauseEmpty
 import Pendula.ComparisonCauseEvidence
 import Pendula.ComparisonCauseTheorems
+import Pendula.TranslationStatement
 import VerifyPendula
 
 /-!
@@ -338,6 +339,163 @@ example : ComparedFunctionCauses = ∀ (checkRecord : Obligation → Record → 
         ∃ f ∈ facts.diagnostics, f.issue.tag = "NOT_TOTAL") := rfl
 
 example : ComparedFunctionCauses := comparedFunctionCauses
+
+/-! ### The translation, stated and not proven -/
+
+local elab "evaluator_private% " n:ident : term => do
+  mkConstWithLevelParams (mkPrivateNameCore `Pendula.Eval (`Pendula.Front ++ n.getId))
+
+example : runtime = fun (unit : UnitK) =>
+    ⟨unit.program, unit.constants, !unit.tables.isEmpty⟩ := rfl
+
+example : bound = fun (d : Decl Ty) (args : List Value) =>
+    (d.params.map (·.1.text)).zip args := rfl
+
+example : WellTyped = fun (d : Decl Ty) (args : List Value) =>
+    args.length = d.params.length ∧
+      ∀ p ∈ d.params.zip args, (evaluator_private% valueMatches) p.1.2 p.2 = true := rfl
+
+example : readPre = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (fuel : Nat) =>
+    (checkClauses (runtime unit) fuel d.name d (bound d args) true).run fuel := rfl
+
+example : readPost = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (result : Value)
+    (fuel : Nat) =>
+    (checkClauses (runtime unit) fuel d.name d (("result", result) :: bound d args) false).run
+      fuel := rfl
+
+example : Admitted = fun (unit : UnitK) (d : Decl Ty) (args : List Value) =>
+    WellTyped d args ∧ ∃ fuel left, readPre unit d args fuel = .ok ((), left) := rfl
+
+example : Allowed = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (result : Value) =>
+    (evaluator_private% valueMatches) d.output result = true ∧
+      ∃ fuel left, readPost unit d args result fuel = .ok ((), left) := rfl
+
+-- A structure: its fields are written out as what it implies and what gives it.
+example : ∀ (unit : UnitK) (d : Decl Ty), SourceStrict unit d ↔
+    (∃ args, Admitted unit d args) ∧
+    (∀ args, WellTyped d args →
+      ∃ fuel, ∀ e, readPre unit d args fuel = .error e → e.tag ≠ "EVAL_LIMIT") ∧
+    (∀ args, Admitted unit d args →
+      ∃ fuel result left, (invoke (runtime unit) fuel d.name d args).run fuel = .ok (result, left)) ∧
+    (∀ args result, Admitted unit d args →
+      (evaluator_private% valueMatches) d.output result = true →
+      ∃ fuel, ∀ e, readPost unit d args result fuel = .error e → e.tag ≠ "EVAL_LIMIT") ∧
+    (∀ args fuel e, WellTyped d args → readPre unit d args fuel = .error e →
+      e.tag = "PRECONDITION" ∨ e.tag = "EVAL_LIMIT") ∧
+    (∀ args fuel, Admitted unit d args →
+      match (invoke (runtime unit) fuel d.name d args).run fuel with
+      | .ok (result, _) => (evaluator_private% valueMatches) d.output result = true
+      | .error e => e.tag = "EVAL_LIMIT") ∧
+    (∀ args result fuel e, Admitted unit d args →
+      (evaluator_private% valueMatches) d.output result = true →
+      readPost unit d args result fuel = .error e →
+      e.tag = "POSTCONDITION" ∨ e.tag = "EVAL_LIMIT") ∧
+    (∀ args a b, Admitted unit d args → Allowed unit d args a → Allowed unit d args b →
+      (a == b) = true) :=
+  fun _ _ => ⟨fun ⟨a, b, c, d, e, f, g, h⟩ => ⟨a, b, c, d, e, f, g, h⟩,
+    fun ⟨a, b, c, d, e, f, g, h⟩ => ⟨a, b, c, d, e, f, g, h⟩⟩
+
+example : tableEntries = fun (t : SymbolicTable) (v : Assignment) =>
+    ([t.first, t.second].take (t.length.eval v)).map fun e =>
+      ⟨e.key.value v, e.quantite.value v, e.titulaire.value v⟩ := rfl
+
+example (v : Assignment) (ty : Ty) (x : Sym) (value : Value) : Denotes v ty x value ↔
+    match x, value with
+    | .num n, .num k => k = n.value v
+    | .flag f, .truth b => b = f.eval v
+    | .record name xs, .record actual values =>
+      name = actual ∧ match ty with
+        | .record _ fields => DenotesFields v fields xs values
+        | _ => False
+    | .table name t, .table actual entries => name = actual ∧ entries = tableEntries t v
+    | .success x, .success value =>
+      match ty with
+      | .outcome payload _ => Denotes v payload x value
+      | _ => False
+    | .failure i, .failure reason =>
+      match ty with
+      | .outcome _ reasons => reasons[i]? = some reason
+      | _ => False
+    | _, _ => False := by
+  cases x <;> cases value <;> cases ty <;> simp [Denotes]
+
+example (v : Assignment) (fields : List (String × Ty)) (xs : List (String × Sym))
+    (values : Values) : DenotesFields v fields xs values ↔
+    match xs, values with
+    | [], [] => fields = []
+    | (k, x) :: xs, (label, value) :: values =>
+      match fields with
+      | (_, ty) :: rest => k = label ∧ Denotes v ty x value ∧ DenotesFields v rest xs values
+      | [] => False
+    | _, _ => False := by
+  rcases xs with _ | ⟨⟨k, x⟩, xs⟩ <;> rcases values with _ | ⟨⟨label, value⟩, values⟩ <;>
+    rcases fields with _ | ⟨⟨name, ty⟩, rest⟩ <;> simp [DenotesFields]
+
+example : EntryAgrees = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (exit : Exit) =>
+    match exit with
+    | .returned _ => ∃ fuel left, readPre unit d args fuel = .ok ((), left)
+    | .outside => ∃ fuel e, readPre unit d args fuel = .error e ∧ e.tag = "PRECONDITION"
+    | .fault _ => ∃ fuel e, readPre unit d args fuel = .error e ∧
+        e.tag ≠ "PRECONDITION" ∧ e.tag ≠ "EVAL_LIMIT" := by
+  funext unit d args exit
+  cases exit <;> rfl
+
+example : BodyAgrees = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (v : Assignment)
+    (exit : Exit) =>
+    match exit with
+    | .returned x => ∃ fuel result left,
+        (invoke (runtime unit) fuel d.name d args).run fuel = .ok (result, left) ∧
+          Denotes v d.output x result
+    | _ => ∃ fuel e, (invoke (runtime unit) fuel d.name d args).run fuel = .error e ∧
+        e.tag ≠ "EVAL_LIMIT" := by
+  funext unit d args v exit
+  cases exit <;> rfl
+
+example : PostAgrees = fun (unit : UnitK) (d : Decl Ty) (args : List Value) (result : Value)
+    (exit : Exit) =>
+    match exit with
+    | .returned _ => ∃ fuel left, readPost unit d args result fuel = .ok ((), left)
+    | .outside => ∃ fuel e, readPost unit d args result fuel = .error e ∧ e.tag = "POSTCONDITION"
+    | .fault _ => ∃ fuel e, readPost unit d args result fuel = .error e ∧
+        e.tag ≠ "POSTCONDITION" ∧ e.tag ≠ "EVAL_LIMIT" := by
+  funext unit d args result exit
+  cases exit <;> rfl
+
+local elab "replay_private% " n:ident : term => do
+  mkConstWithLevelParams (mkPrivateNameCore `Pendula.Proof.ReplayCore (`Pendula.Proof ++ n.getId))
+
+example : @PayloadInRange = fun (d : Decl Ty) (v : Assignment) (right : Bool) =>
+    match d.output with
+    | .outcome (.table ..) _ => True
+    | .outcome ty _ =>
+      ∃ x, (fromSlots ((replay_private% scalar) v) Value.record
+        ((replay_private% tableValue) v) ty).run'
+          (d.inputSlots + if right then d.resultSlots else 0) = .ok x
+    | _ => True := rfl
+
+example : ∀ (unit : UnitK) (o : Obligation) (v : Assignment) (args : List Value),
+    Agrees unit o v args ↔
+    EntryAgrees unit o.decl args (o.model.entry.run v) ∧
+    ((o.model.entry.run v).accepted = true →
+      BodyAgrees unit o.decl args v (o.model.checkedBody.run v)) ∧
+    ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v = .ok result →
+      PayloadInRange o.decl v → PostAgrees unit o.decl args result (o.model.left.run v)) ∧
+    ((o.model.entry.run v).accepted = true → ∀ result, candidate o.decl v true = .ok result →
+      PayloadInRange o.decl v true → PostAgrees unit o.decl args result (o.model.right.run v)) :=
+  fun _ _ _ _ => ⟨fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩⟩
+
+example : Faithful = ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
+    ∀ o ∈ tasks, o.notBuilt = false →
+      (∀ v w, inputs o.decl v = .ok w → Agrees f.unit o v (w.inputs.map (·.2))) ∧
+      (∀ args a b, WellTyped o.decl args →
+        (evaluator_private% valueMatches) o.decl.output a = true →
+        (evaluator_private% valueMatches) o.decl.output b = true →
+        ∃ v w, inputs o.decl v = .ok w ∧ w.inputs.map (·.2) = args ∧
+          candidate o.decl v = .ok a ∧ candidate o.decl v true = .ok b ∧
+          PayloadInRange o.decl v ∧ PayloadInRange o.decl v true) := rfl
+
+example : Translation = ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
+    ∀ o ∈ tasks, o.model.Strict → SourceStrict f.unit o.decl := rfl
 
 /-! ### The command -/
 
