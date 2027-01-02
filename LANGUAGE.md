@@ -179,6 +179,41 @@ Comparisons do not chain. Parenthesize different connectives
 and nested implications. `and` and `or` evaluate both sides;
 `implies` evaluates the consequence only if the premise is true.
 
+### Long lists of clauses
+
+For `prove`, each `implies` or `if` splits the paths to read in two, so a few
+clauses with `implies` can stop at a limit (`SYMBOLIC_LIMIT` or
+`BRANCH_LIMIT`). `not`, `and` and `or` do not split them. Write a long list of
+clauses `not (a) or b` instead of `a implies b`. With `implies` in place of
+`not ... or`, this function stops with `SYMBOLIC_LIMIT`; as written, it is
+proved:
+
+```text
+module Shipping;
+fn price(zone: I32) -> I32
+  requires known: zone >= 1 and zone <= 8;
+  ensures z1: not (zone = 1) or result = 100;
+  ensures z2: not (zone = 2) or result = 200;
+  ensures z3: not (zone = 3) or result = 300;
+  ensures z4: not (zone = 4) or result = 400;
+  ensures z5: not (zone = 5) or result = 500;
+  ensures z6: not (zone = 6) or result = 600;
+  ensures z7: not (zone = 7) or result = 700;
+  ensures z8: not (zone = 8) or result = 800;
+{
+  if zone = 1 then 100 else if zone = 2 then 200 else if zone = 3 then 300
+  else if zone = 4 then 400 else if zone = 5 then 500 else if zone = 6 then 600
+  else if zone = 7 then 700 else if zone = 8 then 800 else 0
+}
+```
+
+The limits still apply to longer lists. Take care with `b`: `or` always
+evaluates it, even when `a` is false, so an overflow in `b` then counts.
+`x < 2147483647 implies result = x + 1` never computes `x + 1` for the largest
+I32, but `not (x < 2147483647) or result = x + 1` does and is refused with
+`OVERFLOW`. Compare mathematical integers instead:
+`not (x < 2147483647) or as_int(result) = as_int(x) + as_int(1)`.
+
 Each I32 operation evaluated checks its bounds, **even in a contract**.
 Overflows are not business errors. `as_int` explicitly converts
 I32 into a mathematical integer in the logic only.
