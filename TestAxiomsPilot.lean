@@ -19,6 +19,8 @@ import Pendula.TranslationTyped
 import Pendula.TranslationSimple
 import Pendula.TranslationEquality
 import Pendula.TranslationOperators
+import Pendula.TranslationCase
+import Pendula.TranslationArguments
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -81,6 +83,9 @@ run_cmd do
     `Pendula.Proof.equal_gives,
     `Pendula.Proof.binary_sim,
     `Pendula.Proof.implies_sim,
+    `Pendula.Proof.case_sim,
+    `Pendula.Proof.arguments_sim,
+    `Pendula.Proof.record_sim,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]
