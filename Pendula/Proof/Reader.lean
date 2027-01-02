@@ -88,7 +88,7 @@ private def global (s : Scope) (t : Token) (raw resolved : String) : Read (Decl 
     | throw (t.message "READER_NAME" resolved)
   return d
 
-private partial def term (s : Scope) (raw : Raw) (typed : K) : Read Unit := do
+private def term (s : Scope) (raw : Raw) (typed : K) : Read Unit := do
   let .node r _ rawOp children := raw
   let .node t ty op args := typed
   ensureAt r (t == r && children.length == args.length)
@@ -167,11 +167,17 @@ private partial def term (s : Scope) (raw : Raw) (typed : K) : Read Unit := do
       ensureAt r (name == t.text && args.length == errors.length + 2 &&
         errors.mergeSort == reasons.mergeSort && types.tail.all (· == ty))
     | _, _ => throw (r.message "READER_SHAPE" "expression")
-  for child in children, arg in args, i in [:args.length] do
-    let scope ← match op, types, i with
+  for step : pair in (children.zip args).zipIdx do
+    let scope ← match op, types, pair.2 with
       | .bind _, a :: _, 1 | .cases .., .outcome a _ :: _, 1 => extend s t a
       | _, _, _ => pure s
-    term scope child arg
+    term scope pair.1.1 pair.1.2
+termination_by sizeOf typed
+decreasing_by
+  have inside := (List.of_mem_zip (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp step))).2
+  refine Nat.lt_trans (List.sizeOf_lt_of_mem inside) ?_
+  simp only [Tree.node.sizeOf_spec]
+  omega
 
 def validate (f : Snapshot.Frozen) : Read Unit := do
   let mut rest := f.unit.program
