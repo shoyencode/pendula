@@ -1,5 +1,6 @@
 import Pendula.PilotReport
 import Pendula.PilotComparisonVerdict
+import Pendula.PilotCauseTheorems
 import VerifyPendula
 
 /-!
@@ -126,6 +127,88 @@ example : ∀ (pkg cert root : FilePath) (report : Report),
 example : ∀ (f : Frozen) (tasks : List Obligation), obligations f = .ok tasks →
     tasks.map (·.decl.name.text) = (f.unit.program.filter (!·.constant)).map (·.name.text) :=
   inventory
+
+/-! ### What a `REFUTED` answer of `verify` says about the cause -/
+
+example : SameFault = fun (observed cause : Issue) =>
+    observed.tag = cause.tag ∧ observed.location = cause.location ∧
+      (cause.tag = "OVERFLOW" ∨ (observed.owner = cause.owner ∧ observed.clause = cause.clause)) :=
+  rfl
+
+example : Shows = fun (d : Decl Ty) (v : Assignment) (w : Witness) =>
+    ∃ u, inputs d v = .ok u ∧ u.inputs = w.inputs := rfl
+
+example : ExecutionCause = fun (unit : UnitK) (name : String) (d : Decl Ty) (r : Record)
+    (f : Finding) =>
+    f.obligation = some "execution" ∧ ∃ v w cause observed,
+      r.violation = .witness v ∧ f.witness = some w ∧ Shows d v w ∧
+      unit.run name w.args = .error observed ∧ SameFault observed cause ∧
+      (f.issue = cause ∨ f.issue = {cause with tag := "UNDEFINED_PRE"}) ∧
+      ∀ y ∈ w.allowed, unit.checkCandidate d w.args (some y) = .ok () := rfl
+
+example : PostCause = fun (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "defined" ∧ ∃ v w y cause observed,
+      r.undefinedPost = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.candidate = some y ∧
+      unit.checkCandidate d w.args (some y) = .error observed ∧ SameFault observed cause ∧
+      f.issue = {cause with tag := "UNDEFINED_POST"} := rfl
+
+example : AmbiguousCause = fun (unit : UnitK) (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "unique" ∧ f.issue.tag = "NON_UNIQUE" ∧ ∃ v w a b,
+      r.ambiguous = .witness v ∧ f.witness = some w ∧ Shows d v w ∧ w.allowed = [a, b] ∧
+      unit.checkCandidate d w.args (some a) = .ok () ∧
+      unit.checkCandidate d w.args (some b) = .ok () ∧ (a == b) = false := rfl
+
+example : DomainCause = fun (r : Record) (f : Finding) =>
+    f.obligation = some "domain" ∧ f.issue.tag = "EMPTY_DOMAIN" ∧ f.witness = none ∧
+      r.domain.isClosed = true := rfl
+
+example : ContradictionCause = fun (d : Decl Ty) (r : Record) (f : Finding) =>
+    f.obligation = some "alternative" ∧ ∃ v w e,
+      r.violation = .witness v ∧ r.alternative = some e ∧ e.isClosed = true ∧
+      f.witness = some w ∧ Shows d v w ∧
+      ((f.issue.tag = "CONTRADICTORY_POST" ∧ r.undefinedPost.isClosed = true) ∨
+        f.issue.tag = "NO_RESULT") := rfl
+
+example : Cause = fun (unit : UnitK) (name : String) (d : Decl Ty) (r : Record) (f : Finding) =>
+    ExecutionCause unit name d r f ∨ PostCause unit d r f ∨ AmbiguousCause unit d r f ∨
+      DomainCause r f ∨ ContradictionCause d r f := rfl
+
+example : CausedBy = fun (f : Frozen) (cert : Certificate) (tasks : List Obligation)
+    (x : Finding) =>
+    ∃ o ∈ tasks, ∃ r ∈ cert.records,
+      r.name = o.decl.name.text ∧ Cause f.unit o.decl.name.text o.decl r x := rfl
+
+example : FunctionCauses = ∀ (check : Obligation → Record → Control Bool) (unit : UnitK)
+    (o : Obligation) (r : Record) (facts : FunctionReport),
+    Returns (confirmWith check unit o r) facts →
+    (∀ f ∈ facts.diagnostics, f.issue.tag = "OPEN" ∨ Cause unit r.name o.decl r f) ∧
+    (facts.verdict = .refuted → ∃ f ∈ facts.diagnostics, Cause unit r.name o.decl r f) := rfl
+
+example : ReportCauses = ∀ (prepare : IO (Obligation → Record → Control Bool)) (f : Frozen)
+    (cert : Certificate) (report : Report),
+    Returns (replayWith prepare f cert) report →
+    ∃ tasks, obligations f = .ok tasks ∧
+      (∀ fn ∈ report.functions, ∀ x ∈ fn.diagnostics,
+        x.issue.tag = "OPEN" ∨ (fn.goals = [] ∧ fn.verdict = .indeterminate) ∨
+          CausedBy f cert tasks x) ∧
+      (report.verdict = .refuted → ∃ x ∈ report.findings, CausedBy f cert tasks x) := rfl
+
+example : VerifyCauses = ∀ (prepare : IO (Obligation → Record → Control Bool))
+    (pkg cert root : FilePath) (report : Report),
+    Returns (verifyWith prepare pkg cert root) report → report.verdict = .refuted →
+    ∃ c tasks, obligations report.current = .ok tasks ∧
+      ∃ x ∈ report.findings, CausedBy report.current c tasks x := rfl
+
+example : PilotEmptyCauses = ∀ (o : Obligation) (r : Record) (strict : Bool),
+    (∃ remaining : IO.Ref Budget, Returns (pilotCheck pilotUnit remaining o r) strict) →
+    ∀ f : Finding,
+      (DomainCause r f → o.model.domain.Empty) ∧
+      (ContradictionCause o.decl r f → ∃ q, o.alternative r.violation = some q ∧ q.Empty) := rfl
+
+example : FunctionCauses := functionCauses
+example : ReportCauses := reportCauses
+example : VerifyCauses := verifyCauses
+example : PilotEmptyCauses := pilotEmptyCauses
 
 /-! ### `diff` and `mutations` -/
 

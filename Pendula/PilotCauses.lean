@@ -110,6 +110,14 @@ def ReportCauses : Prop :=
           CausedBy f cert tasks x) ∧
       (report.verdict = .refuted → ∃ x ∈ report.findings, CausedBy f cert tasks x)
 
+/-- The same promise about what `verify` returns, for the snapshot that it reports. -/
+def VerifyCauses : Prop :=
+  ∀ (prepare : IO (Obligation → Record → Control Bool)) (pkg cert root : System.FilePath)
+    (report : Report),
+    Returns (verifyWith prepare pkg cert root) report → report.verdict = .refuted →
+    ∃ c tasks, obligations report.current = .ok tasks ∧
+      ∃ x ∈ report.findings, CausedBy report.current c tasks x
+
 /-- K/2 only: what a record claims to be empty is empty in the model. -/
 def PilotEmptyCauses : Prop :=
   ∀ (o : Obligation) (r : Record) (strict : Bool),
