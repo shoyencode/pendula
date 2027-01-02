@@ -30,6 +30,9 @@ import Pendula.TranslationConstants
 import Pendula.TranslationNoTable
 import Pendula.TranslationReaderChecked
 import Pendula.TranslationLoop
+import Pendula.TranslationRoot
+import Pendula.TranslationReading
+import Pendula.TranslationFaithful
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -113,6 +116,13 @@ run_cmd do
     `Pendula.Proof.Fixed.value,
     `Pendula.Proof.Still.eval,
     `Pendula.Proof.Leaves.run,
+    `Pendula.Proof.root_clauses,
+    `Pendula.Proof.implementation_sim,
+    `Pendula.Proof.read_stands,
+    `Pendula.Proof.read_params,
+    `Pendula.Proof.read_candidate,
+    `Pendula.Proof.faithful,
+    `Pendula.Proof.translation,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]

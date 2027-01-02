@@ -82,7 +82,9 @@ def Described (unit : UnitK) (o : Obligation) : Prop :=
   ∃ (front back : Program) (syms : List (String × Sym)) (w w' : semantics% Work) (model : Model),
     unit.program = front ++ o.decl :: back ∧ o.decl.constant = false ∧ Kept unit front syms ∧
       ((semantics% describe) (rootContext unit syms o.decl)).run w = .ok (model, w') ∧
-      o.model = model.budgeted ∧ (semantics% Work.sites) w = #[]
+      o.model = model.budgeted ∧
+      (o.sites = if model.fits then (semantics% Work.sites) w'
+        else #[Obligation.overBudgetSite]) ∧ (semantics% Work.sites) w = #[]
 
 private theorem forIn_prefix {α σ : Type} {body : α → σ → Except String (ForInStep σ)}
     (all : List α) (keeps : List α → σ → Prop)
@@ -339,7 +341,7 @@ theorem described_kept (f : Snapshot.Frozen) (tasks : List Obligation)
         rcases member with member | rfl
         · exact holds.described o member
         · exact ⟨front, back, s.1, _, _, model, whole, function, holds.kept, unnamed described, rfl,
-            rfl⟩
+            rfl, rfl⟩
   split at h
   · obtain ⟨_, bad, _⟩ := done_of_bind h
     cases bad

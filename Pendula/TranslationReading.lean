@@ -257,7 +257,7 @@ local elab "evaluator_unfolded% " n:ident : term => do
 private theorem plain_not_math (ty : Ty) (plain : Plain ty) : ty ≠ .math := by
   cases plain <;> simp
 
-private theorem all_bounds (v : Assignment) (xs : List (String × Formula × Sym))
+theorem all_bounds (v : Assignment) (xs : List (String × Formula × Sym))
     (h : ∀ x ∈ xs, x.2.1.eval v = true) :
     ((semantics% boundedBindings) xs).1.eval v = true := by
   have fold : ∀ (ys : List (String × Formula × Sym)) (init : Formula), init.eval v = true →
