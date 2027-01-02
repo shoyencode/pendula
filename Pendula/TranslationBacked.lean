@@ -214,7 +214,7 @@ theorem backed (f : Snapshot.Frozen) (tasks : List Obligation) (h : obligations 
     ∀ o ∈ tasks, o.notBuilt = false → ∀ v, (o.model.entry.run v).accepted = true →
       ∃ v' w, inputs o.decl v' = .ok w ∧ (o.model.entry.run v').accepted = true := by
   intro o member built v accepted
-  obtain ⟨ctx, w, w', model, ran, same, kept, sites⟩ := described f tasks h o member
+  obtain ⟨ctx, w, w', model, ran, same, kept, sites, _⟩ := described f tasks h o member
   have fits : model.fits = true := by
     cases r : model.fits with
     | true => rfl
