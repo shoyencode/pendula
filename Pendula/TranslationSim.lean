@@ -6,7 +6,7 @@ import Pendula.TranslationTyped
 The first part of `Faithful` (issue #170), by induction on the depth of the translation:
 on an assignment, the flow of an expression returns what the evaluator returns, or faults
 where the evaluator stops. This file holds the statement of the induction and what the
-cases share; `TranslationSimple.lean` holds the cases that read no declaration and no operator.
+cases share; `TranslationSimple.lean` and `TranslationOperators.lean` hold cases.
 -/
 
 set_option autoImplicit false
