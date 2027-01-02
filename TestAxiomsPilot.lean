@@ -9,6 +9,8 @@ import Pendula.ComparisonCauseTheorems
 import Pendula.TranslationLemmas
 import Pendula.TranslationDecls
 import Pendula.TranslationFuel
+import Pendula.TranslationCoverage
+import Pendula.TranslationResults
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -47,6 +49,10 @@ run_cmd do
     `Pendula.Proof.readPre_settled,
     `Pendula.Proof.readPost_settled,
     `Pendula.Proof.invoke_settled,
+    `Pendula.Proof.read_enc,
+    `Pendula.Proof.dflt_matches,
+    `Pendula.Proof.read_result,
+    `Pendula.Proof.output_matches,
     -- Lemmas that K/2 adds to the official checker's `Logic.lean`: not on `main` yet.
     `Pendula.Proof.Formula.checkSingletonColumns,
     `Pendula.Proof.Formula.checkColumns]
