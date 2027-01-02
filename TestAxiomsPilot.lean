@@ -27,6 +27,7 @@ import Pendula.TranslationClauses
 import Pendula.TranslationCall
 import Pendula.TranslationInduction
 import Pendula.TranslationConstants
+import Pendula.TranslationNoTable
 
 /-!
 Guard on the axioms of K/2's theorems. It fails when one of them
@@ -101,6 +102,7 @@ run_cmd do
     `Pendula.Proof.call_sim,
     `Pendula.Proof.simulates,
     `Pendula.Proof.constant_translated,
+    `Pendula.Proof.noTable_of_term,
     `Pendula.Proof.Fixed.value,
     `Pendula.Proof.Still.eval,
     `Pendula.Proof.Leaves.run,
