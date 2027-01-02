@@ -222,6 +222,8 @@ private def tableOperation (t : Token) (ty : Ty) (op : Op) (args : List Sym) : B
 private def pre (d : Decl Ty) := d.clauses.filter (·.pre)
 private def post (d : Decl Ty) := d.clauses.filter (!·.pre)
 
+-- Bounds the recursion, so that Lean accepts it. Every level spends a step or ends within two,
+-- so a depth of 2 * maxSymbolicSteps + 2 is never what refuses.
 private def maxDepth := 1000000
 
 mutual
