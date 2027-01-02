@@ -166,7 +166,7 @@ theorem binary_sim (ih : Simulates v rt s depth) (op : String)
        exact ⟨m, first, m1, ran, h⟩)
   obtain ⟨m, first, m1, ranA, h⟩ := turned
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨same, shape⟩ := shape
     have one : Typed s locals a := children (a, 0) (by simp)
     have two : Typed s locals b := children (b, 1) (by simp)
@@ -222,7 +222,7 @@ theorem implies_sim (ih : Simulates v rt s depth) (a b : K)
   have turned := h
   clear h
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨same, shape⟩ := shape
     have typing : a.ty = .bool ∧ ty = .bool := by
       rcases shape with ⟨sign, _⟩ | ⟨order, _⟩ | ⟨equal, _⟩ | ⟨_, boolean, result⟩

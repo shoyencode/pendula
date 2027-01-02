@@ -185,7 +185,7 @@ theorem insert_sim (ih : ∀ d ≤ depth, Simulates v rt s d) (table key quantit
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty .tableInsert [table, key, quantity, holder])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨⟨name, capacity, payload, tableTy⟩, keyTy, quantityTy, holderTy, rfl⟩ := shape
     have one : Typed s locals table := children (table, 0) (by simp)
     have two : Typed s locals key := children (key, 1) (by simp)
@@ -299,7 +299,7 @@ theorem remove_sim (ih : ∀ d ≤ depth, Simulates v rt s d) (table key : K)
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty .tableRemove [table, key])) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨⟨name, capacity, payload, tableTy⟩, keyTy, rfl⟩ := shape
     have one : Typed s locals table := children (table, 0) (by simp)
     have two : Typed s locals key := children (key, 1) (by simp)

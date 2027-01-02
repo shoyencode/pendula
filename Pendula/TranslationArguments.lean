@@ -212,8 +212,8 @@ theorem record_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     Sim v s.calls ty (out.run v)
       (fun d => evaluate rt d values (.node t ty (.record name labels) args)) := by
   cases typed with
-  | node shape children =>
-    obtain ⟨layout, rfl, sized, labelled, each⟩ := shape
+  | node shape _ children =>
+    obtain ⟨layout, rfl, _, sized, labelled, each⟩ := shape
     obtain ⟨distinct, plain⟩ := declared layout rfl
     have typed : ∀ a ∈ args, Typed s locals a := by
       intro a member

@@ -44,7 +44,7 @@ theorem case_sim {v : Assignment} {rt : Runtime} {s : Signature} {depth : Nat}
     Sim v s.calls ty (out.run v) (fun d => evaluate rt d values
       (.node t ty (.cases name errors) (subject :: ok :: branches))) := by
   cases typed with
-  | node shape children =>
+  | node shape _ children =>
     obtain ⟨payload, reasons, kind, _, _, okType, branchTypes⟩ := shape
     have one : Typed s locals subject := by
       have child := children (subject, 0) (by simp)
